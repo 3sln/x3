@@ -1,4 +1,4 @@
-// The first consumers' shell trials (rounds 1 and 2): each x3 bug the first apps hit, reproduced and kept fixed.
+// The first consumers' shell trials (rounds 1 to 3): each x3 bug the first apps hit, reproduced and kept fixed.
 import {expect} from 'chai';
 import {executeServerCommand, sendKeys} from '@web/test-runner-commands';
 import {install} from '../../src/core/install.js';
@@ -7,6 +7,7 @@ import {fillMenu} from '../../src/core/menu.js';
 import {install as installToast} from '../../src/compositions/toast/index.js';
 import {install as installNook} from '../../src/compositions/nook/index.js';
 import {install as installSearch} from '../../src/compositions/app-search/index.js';
+import {install as installFeedback} from '../../src/compositions/feedback/index.js';
 import {phone} from './nook-phone.js';
 
 const sleep = ms => new Promise(r => setTimeout(r, ms));
@@ -531,5 +532,337 @@ describe('consumer trial 2: Escape leaves a field a shortcut focused', () => {
     await sendKeys({press: 'Escape'});
     expect(document.activeElement).to.equal(other);
     expect(other.value).to.equal('x');
+  });
+});
+
+// ---- round 3: the small gaps and three rule changes ----
+
+describe('consumer trial 3: registrations replace by name', () => {
+  it('a second register of a name replaces the first; disposing the replaced one is a no-op', async () => {
+    const warn = console.warn, said = [];
+    console.warn = (...a) => said.push(a.join(' '));
+    try {
+      const a = ui.commands.register({name: 'ct3.dup', label: 'First', run() {}});
+      const b = ui.commands.register({name: 'ct3.dup', label: 'Second', run() {}});
+      cleanup.push(a, b);
+      expect(ui.commands.get('ct3.dup').label).to.equal('Second');
+      expect(ui.commands.list({all: true}).filter(s => s.name === 'ct3.dup').length, 'listed once').to.equal(1);
+      a();
+      expect(ui.commands.has('ct3.dup'), 'disposing the replaced handle leaves the newer one').to.equal(true);
+      expect(ui.commands.get('ct3.dup').label).to.equal('Second');
+      b();
+      expect(ui.commands.has('ct3.dup'), 'disposing the live one removes the name').to.equal(false);
+      // the other order: the replaced registration is gone, so it does not come back when the newer one goes
+      const c = ui.commands.register({name: 'ct3.dup', label: 'Third', run() {}});
+      const d = ui.commands.register({name: 'ct3.dup', label: 'Fourth', run() {}});
+      cleanup.push(c, d);
+      d();
+      expect(ui.commands.has('ct3.dup'), 'the replaced one does not come back').to.equal(false);
+      c();
+      expect(ui.commands.has('ct3.dup')).to.equal(false);
+      await sleep(0);
+      expect(said.filter(s => s.includes('ct3.dup')), 'nothing said in development').to.deep.equal([]);
+    } finally { console.warn = warn; }
+  });
+
+  it('the replaced registration\'s keys go with it: only the newer record runs', async () => {
+    const ran = [];
+    const a = ui.commands.register({name: 'ct3.key', label: 'A', keys: ['Alt+Shift+9'], run: () => ran.push('a')});
+    const b = ui.commands.register({name: 'ct3.key', label: 'B', keys: ['Alt+Shift+8'], run: () => ran.push('b')});
+    cleanup.push(a, b);
+    expect(ui.bindings.keysOf('ct3.key')).to.deep.equal(['Alt+Shift+8']);
+    await ui.commands.invoke('ct3.key');
+    expect(ran).to.deep.equal(['b']);
+    b();
+    expect(ui.bindings.keysOf('ct3.key'), 'the replaced keys do not come back').to.deep.equal([]);
+    a();
+  });
+
+  it('a preference defined again replaces the earlier definition; disposing the replaced one is a no-op', () => {
+    const a = ui.prefs.define({id: 'ct3.size', label: 'Size A', type: 'toggle', default: false});
+    const b = ui.prefs.define({id: 'ct3.size', label: 'Size B', type: 'toggle', default: true});
+    cleanup.push(a, b);
+    expect(ui.prefs.field('ct3.size').label).to.equal('Size B');
+    expect(ui.prefs.cell('ct3.size').getValue()).to.equal(true);
+    expect(ui.prefs.list({all: true}).filter(d => d.id === 'ct3.size').length).to.equal(1);
+    a();
+    expect(ui.prefs.field('ct3.size')?.label, 'the newer one stays').to.equal('Size B');
+    b();
+    expect(ui.prefs.field('ct3.size')).to.equal(null);
+    const c = ui.prefs.define({id: 'ct3.size', label: 'Size C', type: 'toggle', default: false});
+    const d = ui.prefs.define({id: 'ct3.size', label: 'Size D', type: 'toggle', default: true});
+    cleanup.push(c, d);
+    d();
+    expect(ui.prefs.field('ct3.size'), 'the replaced definition does not come back').to.equal(null);
+    c();
+  });
+});
+
+describe('consumer trial 3: the feedback composition is explicit', () => {
+  it('core install and the nook register no feedback.open', async () => {
+    const {ui: fui} = await frame();
+    const n = installNook(fui);
+    cleanup.push(() => n.dispose());
+    expect(fui.commands.has('feedback.open')).to.equal(false);
+  });
+  it('installed, it registers feedback.open with its keys; `shortcuts: false` keeps the command without keys; `command: false` registers none', async () => {
+    for (const [opts, has, keys] of [[{}, true, ['Alt+Shift+F']], [{shortcuts: false}, true, []], [{command: false}, false, null]]) {
+      const {ui: fui} = await frame();
+      const d = installFeedback(fui, {submit: async () => {}, capture: false, share: false, ...opts});
+      cleanup.push(() => d.dispose());
+      expect(fui.commands.has('feedback.open'), JSON.stringify(opts)).to.equal(has);
+      if (keys) expect(fui.bindings.keysOf('feedback.open'), JSON.stringify(opts)).to.deep.equal(keys);
+      expect(typeof d.open).to.equal('function');
+    }
+  });
+});
+
+describe('consumer trial 3: a view can take Escape first', () => {
+  it('Escape is not reserved: binding it says nothing in development and validates clean', () => {
+    const warn = console.warn, said = [];
+    console.warn = (...a) => said.push(a.join(' '));
+    try {
+      cleanup.push(ui.bindings.bind({id: 'ct3.clear', keys: 'Escape', run() {}}));
+      expect(said.filter(s => s.includes('ct3.clear')), 'no reserved warning').to.deep.equal([]);
+      expect(ui.bindings.validate('ct3.other', 'Escape').problems.map(p => p.reason)).to.not.include('reserved');
+    } finally { console.warn = warn; }
+  });
+
+  it('a view binding on Escape runs with nothing open, and never while an overlay is open (the overlay gets it)', async () => {
+    let cleared = 0;
+    const b = mk('<button>Row</button>');
+    cleanup.push(ui.commands.register({name: 'ct3.deselect', label: 'Clear selection', keys: ['Escape'], overLayers: true, run: () => { cleared++; }}));
+    b.focus();
+    await sendKeys({press: 'Escape'});
+    expect(cleared, 'nothing open: the view clears its selection').to.equal(1);
+    const d = mk('<dialog><button>OK</button></dialog>');
+    d.showModal(); // a plain modal x3 never saw
+    await sendKeys({press: 'Escape'});
+    expect(d.open, 'the modal closes').to.equal(false);
+    expect(cleared, 'and the page binding did not run').to.equal(1);
+    const p = mk('<x3-popover label="P"><button>In</button></x3-popover>');
+    p.show(b);
+    expect(await until(() => p.open)).to.equal(true);
+    b.focus();
+    await sendKeys({press: 'Escape'});
+    expect(await until(() => !p.open), 'the popover closes').to.equal(true);
+    expect(cleared).to.equal(1);
+  });
+
+  it('a plain keydown handler that calls preventDefault() keeps Escape from the shell (the field return)', async () => {
+    const view = mk('<div><input type="search" aria-label="Search"></div>'), field = view.firstChild, b = mk('<button>Inbox</button>');
+    view.addEventListener('keydown', e => { if (e.key === 'Escape') e.preventDefault(); });
+    cleanup.push(ui.commands.register({name: 'ct3.search', label: 'Search', keys: ['/'], run: () => field.focus()}));
+    b.focus();
+    await sendKeys({press: '/'});
+    await sendKeys({type: 'ab'});
+    await sendKeys({press: 'Escape'});
+    expect(field.value, 'the view took it').to.equal('ab');
+    expect(document.activeElement).to.equal(field);
+  });
+});
+
+describe('consumer trial 3: flags declare a default', () => {
+  it('a declared default reads before the app sets the flag, with no warning', async () => {
+    const warn = console.warn, said = [];
+    console.warn = (...a) => said.push(a.join(' '));
+    try {
+      ui.flags.define('ct3.ready', {label: 'Ready', default: true});
+      const c = ui.flags.cell('ct3.ready');
+      expect(c.getValue(), 'the default').to.equal(true);
+      expect(ui.flags.has('ct3.ready')).to.equal(true);
+      ui.flags.set('ct3.ready', false);
+      expect(c.getValue(), 'set wins').to.equal(false);
+      await sleep(10);
+      expect(said.filter(s => s.includes('ct3.ready'))).to.deep.equal([]);
+    } finally { console.warn = warn; ui.flags.set('ct3.ready', false); }
+  });
+});
+
+describe('consumer trial 3: data-command works without bindAll', () => {
+  it('a [data-command] control mounted after install runs its command, in the document and in a shadow root', async () => {
+    let ran = 0;
+    cleanup.push(ui.commands.register({name: 'ct3.go', label: 'Go', keys: ['Alt+Shift+G'], run: () => { ran++; }}));
+    const b = mk('<button data-command="ct3.go">Go</button>');
+    b.click();
+    expect(ran, 'a click runs it').to.equal(1);
+    const host = mk('<div></div>'), root = host.attachShadow({mode: 'open'});
+    root.innerHTML = '<button data-command="ct3.go">Go</button>';
+    root.firstChild.click();
+    expect(ran, 'inside a shadow root too').to.equal(2);
+    b.focus();
+    expect(await until(() => b.getAttribute('aria-keyshortcuts') === 'Alt+Shift+G'), 'focused, it shows its shortcut').to.equal(true);
+  });
+  it('an unavailable command is refused, not run', async () => {
+    let ran = 0;
+    cleanup.push(ui.commands.register({name: 'ct3.no', label: 'No', disabled: 'Not now', run: () => { ran++; }}));
+    const b = mk('<button data-command="ct3.no">No</button>');
+    b.click();
+    expect(ran).to.equal(0);
+    expect(b.getAttribute('aria-disabled')).to.equal('true');
+  });
+});
+
+describe('consumer trial 3: menus', () => {
+  it('fillMenu items take a description (a second line) and `danger`; the name stays the label', async () => {
+    const m = mk('<x3-menu label="Create"></x3-menu>');
+    fillMenu(m, [{label: 'Create with Stripe', description: 'Opens their site', value: 's'}, {label: 'Remove passkey', danger: true}]);
+    m.show({x: 40, y: 40});
+    expect(await until(() => m.open)).to.equal(true);
+    const [two, bad] = m.querySelectorAll(':scope > button');
+    const desc = two.querySelector('small'), name = m.querySelector(`#${CSS.escape(two.getAttribute('aria-labelledby') ?? 'none')}`);
+    expect(desc?.textContent).to.equal('Opens their site');
+    expect(name?.textContent, 'the name is the label').to.equal('Create with Stripe');
+    expect(desc.getBoundingClientRect().top, 'on its own line').to.be.at.least(name.getBoundingClientRect().bottom - 1);
+    expect(m.querySelector(`#${CSS.escape(two.getAttribute('aria-describedby'))}`)).to.equal(desc);
+    const probe = mk('<span style="color:var(--x3-danger-text)"></span>');
+    expect(getComputedStyle(bad).color, 'danger: the danger text colour').to.equal(getComputedStyle(probe).color);
+    expect(getComputedStyle(two).color).to.not.equal(getComputedStyle(probe).color);
+    m.hide();
+  });
+
+  it('ui.openMenu opens a menu from code, anchored to an element, and removes a built one when it closes', async () => {
+    const row = mk('<button>Row 3</button>');
+    let picked = null;
+    const m = ui.openMenu([{label: 'Rename', run: () => { picked = 'rename'; }}, {label: 'Delete', danger: true}], {anchor: row, label: 'Row 3'});
+    expect(m.localName).to.equal('x3-menu');
+    expect(await until(() => m.open)).to.equal(true);
+    expect(m.anchor).to.equal(row);
+    expect(m.getAttribute('label')).to.equal('Row 3');
+    expect(await until(() => m.contains(document.activeElement))).to.equal(true);
+    m.querySelector('button').click();
+    expect(picked).to.equal('rename');
+    expect(await until(() => !m.isConnected), 'removed once closed').to.equal(true);
+  });
+
+  it('a menu sheet\'s grip is a "Close" item from the moment it opens, and initial focus is unchanged', async () => {
+    const f = mk('<iframe style="position:fixed;left:0;top:0;width:390px;height:700px;border:0"></iframe>');
+    await new Promise(r => { if (f.contentDocument?.readyState === 'complete') r(); else f.addEventListener('load', r, {once: true}); });
+    const fui = install(f.contentDocument, {app: 'ct3-grip'});
+    cleanup.push(() => fui.dispose());
+    const m = f.contentDocument.createElement('x3-menu');
+    m.setAttribute('label', 'Actions');
+    f.contentDocument.body.append(m);
+    fillMenu(m, [{label: 'One'}, {label: 'Two'}]);
+    m.show({x: 10, y: 10});
+    const g = m.shadowRoot.querySelector('.grip');
+    expect(m.presentation).to.equal('sheet');
+    expect(g.getAttribute('aria-label'), 'named at once, before the drag code loads').to.equal('Close');
+    expect(g.getAttribute('role'), 'an item the menu may own').to.equal('menuitem');
+    await frames(4);
+    expect(m.shadowRoot.activeElement, 'the grip does not take the initial focus').to.not.equal(g);
+    m.hide();
+  });
+});
+
+describe('consumer trial 3: buttons, switch, confirm', () => {
+  const forced = async (win, fn) => {
+    const on = await executeServerCommand('media', {forcedColors: 'active'}).then(() => win.matchMedia('(forced-colors:active)').matches, () => false);
+    try { if (on) fn(); } finally { await executeServerCommand('media', {forcedColors: 'none'}).catch(() => {}); }
+  };
+  it('.x3-ghost: borderless, no ground, accent text; borderless in forced colours too', async () => {
+    const {doc, win} = await frame();
+    doc.body.innerHTML = '<button class="x3-ghost">Add another</button><span style="color:var(--x3-accent-text)"></span>';
+    const [g, probe] = doc.body.children, cs = win.getComputedStyle(g);
+    expect(cs.backgroundColor).to.equal('rgba(0, 0, 0, 0)');
+    expect(parseFloat(cs.borderTopWidth)).to.equal(0);
+    expect(cs.color).to.equal(win.getComputedStyle(probe).color);
+    expect(g.getBoundingClientRect().height, 'a control-height target').to.be.at.least(32);
+    await forced(win, () => expect(parseFloat(win.getComputedStyle(g).borderTopWidth), 'forced colours: still borderless').to.equal(0));
+  });
+
+  it('role=switch: a track that is filled when checked, in forced colours too', async () => {
+    const {doc, win} = await frame();
+    doc.body.innerHTML = '<button role="switch" aria-checked="false" aria-label="Wi-Fi"></button><button role="switch" aria-checked="true" aria-label="Sync"></button><span style="color:var(--x3-accent)"></span>';
+    const [off, on, probe] = doc.body.children, r = off.getBoundingClientRect();
+    expect(r.width, 'a track').to.be.at.least(40);
+    expect(r.width).to.be.above(r.height * 1.4);
+    expect(parseFloat(win.getComputedStyle(off).borderTopLeftRadius)).to.be.at.least(r.height / 2 - 1);
+    expect(win.getComputedStyle(on).backgroundColor, 'checked: the accent').to.equal(win.getComputedStyle(probe).color);
+    expect(win.getComputedStyle(off).backgroundColor).to.not.equal(win.getComputedStyle(on).backgroundColor);
+    await forced(win, () => expect(win.getComputedStyle(off).backgroundColor, 'forced colours: checked and unchecked differ').to.not.equal(win.getComputedStyle(on).backgroundColor));
+  });
+
+  it('ui.confirm `focus`: Cancel first on a plain confirm, or Confirm first on a danger one', async () => {
+    for (const [opts, want] of [[{focus: 'cancel'}, 'cancel'], [{danger: true, focus: 'confirm'}, 'ok'], [{danger: true}, 'cancel'], [{}, 'ok']]) {
+      const answer = ui.confirm({title: 'Remove?', ...opts});
+      expect(await until(() => !!document.activeElement?.closest?.('dialog[open]')), JSON.stringify(opts)).to.equal(true);
+      expect(document.activeElement.value, JSON.stringify(opts)).to.equal(want);
+      document.querySelector('dialog[open] button[value=cancel]').click();
+      expect(await answer).to.equal(false);
+    }
+  });
+});
+
+describe('consumer trial 3: .x3-file-drop has a choose control', () => {
+  it('the whole zone is the file input: a drop or a press lands on it, Tab reaches it and the zone shows focus', async () => {
+    const {doc, win} = await frame();
+    doc.body.innerHTML = '<button>before</button><label class="x3-file-drop">Drop files here or <span class="x3-secondary">Choose files</span><input type="file" multiple></label>';
+    const zone = doc.querySelector('.x3-file-drop'), input = zone.querySelector('input'), z = zone.getBoundingClientRect(), i = input.getBoundingClientRect();
+    expect(z.height, 'a real zone').to.be.at.least(44);
+    for (const k of ['left', 'top', 'right', 'bottom']) expect(Math.abs(i[k] - z[k]), `the input covers it (${k})`).to.be.below(1.5);
+    expect(win.getComputedStyle(input).opacity).to.equal('0');
+    expect(doc.elementFromPoint(z.left + z.width / 2, z.top + z.height / 2), 'a press lands on the input').to.equal(input);
+    expect(win.getComputedStyle(zone.querySelector('.x3-secondary')).display, 'the choose control shows').to.not.equal('none');
+    expect(win.getComputedStyle(zone).borderTopStyle, 'drawn as a zone').to.equal('dashed');
+    doc.querySelector('button').focus();
+    await sendKeys({press: 'Tab'});
+    expect(doc.activeElement).to.equal(input);
+    expect(win.getComputedStyle(zone).outlineStyle, 'the zone shows focus').to.not.equal('none');
+  });
+});
+
+describe('consumer trial 3: an icon\'s box is reserved before its glyph', () => {
+  it('in a server-rendered page, an undefined <x3-icon> already takes its final box', async () => {
+    const f = mk('<iframe style="position:fixed;left:0;top:0;width:300px;height:200px;border:0"></iframe>');
+    await new Promise(r => { if (f.contentDocument?.readyState === 'complete') r(); else f.addEventListener('load', r, {once: true}); });
+    const doc = f.contentDocument;
+    doc.head.innerHTML = `<style data-x3>${styleText()}</style>`;
+    doc.body.innerHTML = '<p style="font-size:16px"><span>Back</span><x3-icon key="back"></x3-icon><span>Next</span></p>';
+    const i = doc.querySelector('x3-icon').getBoundingClientRect();
+    expect(f.contentWindow.customElements.get('x3-icon'), 'not defined in this page').to.equal(undefined);
+    expect(i.width, '1.25em').to.be.closeTo(20, 0.5);
+    expect(i.height).to.be.closeTo(20, 0.5);
+  });
+});
+
+describe('consumer trial 3: the nook handle and its focus flag', () => {
+  let p = null;
+  afterEach(async () => { await p?.dispose(); p = null; });
+  it('the small handle is a 44 px target; only the dot\'s pixels take a press directly (the tap zone arbitrates the rest)', async () => {
+    p = await phone(390, 700, {app: 'ct3-handle', handle: 'small'});
+    const h = p.handle(), r = h.getBoundingClientRect(), cx = r.left + r.width / 2, cy = r.top + r.height / 2;
+    expect(r.width, 'its box').to.be.at.least(44);
+    expect(r.height).to.be.at.least(44);
+    expect(p.f.root.elementFromPoint(cx, cy), 'the dot takes a press').to.equal(h);
+    const inside = p.f.root.elementFromPoint(Math.min(cx, p.win.innerWidth - 1) - 14, Math.min(cy, p.win.innerHeight - 1) - 14);
+    expect(inside, 'the box around the dot does not').to.not.equal(h);
+  });
+  it('`nook.focused` holds while focus is inside the nook', async () => {
+    p = await phone(800, 600, {app: 'ct3-focus', handle: 'small'});
+    expect(p.ui.flags.has('nook.focused')).to.equal(false);
+    expect(p.ui.flags.labelled().some(f => f.id === 'nook.focused'), 'a condition people can pick').to.equal(true);
+    p.win.focus();
+    p.handle().focus();
+    expect(await until(() => p.ui.flags.has('nook.focused')), 'focus is on the handle').to.equal(true);
+    p.doc.getElementById('field').focus();
+    expect(await until(() => !p.ui.flags.has('nook.focused')), 'and left with it').to.equal(true);
+  });
+});
+
+describe('consumer trial 3: frame.mode is a cell', () => {
+  it('frame.mode is a Cell of on/off that tells when it moves', async () => {
+    const p = await phone(390, 700, {app: 'ct3-mode', on: false});
+    try {
+      const m = p.f.mode;
+      expect(typeof m?.onDirty, 'a cell').to.equal('function');
+      expect(m.getValue()).to.equal('off');
+      let told = 0;
+      const off = m.onDirty(() => { told++; });
+      await p.f.setPref({enabled: true});
+      expect(await until(() => m.getValue() === 'on')).to.equal(true);
+      expect(told).to.be.at.least(1);
+      off();
+    } finally { await p.dispose(); }
   });
 });

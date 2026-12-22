@@ -35,3 +35,21 @@ export function single(name, ui, options, make, define) {
   if (ui.doc.defaultView) define?.(ui.win, driver);
   return driver;
 }
+
+const turns = new WeakMap(); // ui -> Map(name -> owners, newest last)
+/**
+ * Register `def` as one of several owners of its command name (a driver and its elements, a layer over the frame): a name has
+ * one registration, so the newest owner's is live, and when it goes the previous owner's is registered again. Returns the off function.
+ */
+export function turn(ui, def) {
+  const m = turns.get(ui) ?? turns.set(ui, new Map()).get(ui), list = m.get(def.name) ?? m.set(def.name, []).get(def.name);
+  const me = {def, off: ui.commands.register(def)};
+  list.push(me);
+  return () => {
+    const i = list.indexOf(me);
+    if (i < 0) return;
+    list.splice(i, 1);
+    me.off(); // a no-op once a newer owner replaced it
+    if (i && i === list.length) { const top = list[i - 1]; top.off = ui.commands.register(top.def); }
+  };
+}

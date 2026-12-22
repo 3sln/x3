@@ -88,3 +88,4 @@ const play = ssr.iconSvg('play');
 - **Iframes** need their own `install(iframe.contentDocument)`: a stylesheet and an element class work only in the window that made them.
 - **One copy per window.** If an app and a library each bundle `@3sln/x3`, the second uses the first's `ui`. Libraries depend on `@3sln/x3` and call `install(document)`.
 - `ui.dispose()` doesn't dispose compositions: call each driver's `dispose()` when tearing down.
+- **Tests in web-test-runner.** Resolve `@3sln/x3` with `nodeResolve: {exportConditions: ['development']}` (the development build adds x3's own checks) rather than an import map. Firefox ignores an import map that comes after a module script, so if your setup needs one, put it in `testRunnerHtml` before the test framework's script.

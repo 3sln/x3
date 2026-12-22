@@ -133,14 +133,16 @@ describe('trial: menu items are styled in any host (D2, design-menu-slotted-styl
     await check(root, 'shadow');
   });
 
-  it('a danger item is not red outside its confirmation; checkbox items reserve the icon column', async () => {
+  it('a danger item takes the danger text colour; checkbox items reserve the icon column', async () => {
     const m = mk('<x3-menu></x3-menu>');
     fillMenu(m, ITEMS());
     m.show({x: 60, y: 60});
     await frames();
     const items = [...m.querySelectorAll(':scope > button')];
     const del = items.at(-1), open = items[0], star = items[2];
-    expect(getComputedStyle(del).color).to.equal(getComputedStyle(open).color);
+    const probe = mk('<span style="color:var(--x3-danger-text)"></span>');
+    expect(getComputedStyle(del).color).to.equal(getComputedStyle(probe).color);
+    expect(getComputedStyle(open).color).to.not.equal(getComputedStyle(probe).color);
     expect(star.querySelector('span').getBoundingClientRect().left).to.be.closeTo(open.querySelector('span').getBoundingClientRect().left, 1);
   });
 });

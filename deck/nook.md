@@ -40,10 +40,18 @@ more.addEventListener('click', () => n.openMenu({anchor: more}));
 
 Keep a menu button of the app's own, such as a "More" tab, that calls `openMenu`. The nook's handle is not a Tab stop, so that button is how screen-reader users reach the menu. It also works while the nook is off.
 
+The frame's `mode` is a cell of `'on'` or `'off'`, and `state` a cell of `{mode, suspended, handle, prefs, position}`, so app UI can follow them (show the app's own tab bar while the nook is off). While focus is in the nook (its handle or one of its surfaces) the [app context flag](./?c=%2Fcommands.md) `nook.focused` holds, for `when` clauses:
+
+```js
+const frame = document.querySelector('x3-nook-frame');
+const tabs = derive([frame.mode], m => m === 'off'); // show the tab bar
+ui.bindings.bind({id: 'list.next', keys: 'j', when: not(ui.flags.cell('nook.focused')), run: next});
+```
+
 ## Options
 
 - **`hint`** (install option): the first-run banner beside the nook that says what it is, with a ✕. It shows until the nook is first opened. `'auto'` (default), `'off'`, or `{text}` for the app's own words.
-- **The handle is the person's choice** (`nook.handle`, in the nook options and the preferences screen; the app does not set it): `'small'` (default), a small dot inside the safe area touching its edge (at a corner, where two safe edges meet); `'large'`, a round button clipped by the screen edge; `'hidden'`, nothing drawn, and the nook opens by a swipe in from the edge, its keys, holding Alt or the app's `openMenu`. While it is hidden the first-run banner does not show.
+- **The handle is the person's choice** (`nook.handle`, in the nook options and the preferences screen; the app does not set it): `'small'` (default), a small dot inside the safe area touching its edge (at a corner, where two safe edges meet), in a 44 px target; `'large'`, a round button clipped by the screen edge; `'hidden'`, nothing drawn, and the nook opens by a swipe in from the edge, its keys, holding Alt or the app's `openMenu`. While it is hidden the first-run banner does not show.
 - **`tutorial`** (install option) and the `tutorial` attribute: the nook tour (below).
 - **Spots.** The nook sits in a corner or at the middle of a long edge. It starts in the bottom corner on the `hand` side (`right` by default, or `left`), and people move it from there. It remembers one spot per orientation.
 - **Blocked spots.** Block the spots where the app's own controls would sit under the handle with `blocked-portrait` and `blocked-landscape` (spot names separated by spaces), or the `blockedPositions` property:
@@ -97,7 +105,7 @@ const n = nook.install(ui, {tutorial: tutorial({
 })});
 ```
 
-The frame's `tutorial` attribute decides how it starts: `auto` starts it once by itself, `offer` shows a banner offering it (in place of the first-run hint), and without the attribute it never starts by itself. People can always replay it from the nook options, and `frame.tour()` starts it from code.
+The frame's `tutorial` attribute decides how it starts: `auto` starts it once by itself, `offer` asks once, through [`ui.acknowledge`](./?c=%2Fdialog.md), whether to take it ("Not now" counts as an answer; in place of the first-run hint), and without the attribute it never starts by itself. People can always replay it from the nook options, and `frame.tour()` starts it from code.
 
 ## Using the nook
 

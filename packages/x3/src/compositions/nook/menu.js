@@ -5,7 +5,7 @@
 // search embedded (the search driver, else a filter over the commands): while a query is active the grid gives way to its detailed results. Unavailable
 // commands stay in the grid, dimmed, with their reason. Back, Backspace (outside a text field with text) and Android Back go
 // back one level (a step, the results, a tile's card). Escape clears a typed query first, and otherwise (in a step too) closes.
-import {sheet} from '../../internal/driver.js';
+import {sheet, turn} from '../../internal/driver.js';
 import {restoreFocus} from '../../core/popover.js';
 import {focusTo} from '../../core/focus.js';
 import {fillMenu} from '../../core/menu.js';
@@ -388,7 +388,7 @@ function build(nook, ui) {
     pick.input.value = '';
     empty();
     anchor?.setAttribute('aria-expanded', 'false');
-    restoreFocus(doc, back ?? (anchor === nook.handle ? null : anchor), within); // never the handle
+    restoreFocus(doc, back ?? (nook.handle?.contains(anchor) ? null : anchor), within); // never the handle
     const name = after, from = anchor;
     after = null;
     if (name) setTimeout(() => cmds.invoke(name, undefined, {source: 'nook', invoker: from}), 0); // once focus is back; what it opens is placed at the nook (or the app's button)
@@ -403,7 +403,7 @@ function build(nook, ui) {
     find() { enter(); },
     show(from, external, place) {
       if (pop.open) return;
-      anchor = from;
+      anchor = nook.handle?.contains(from) ? nook.handle : from; // placed at the dot (the small handle's mark), opened by the handle
       label();
       const r = from.getBoundingClientRect(), right = r.left + r.width / 2 > win.innerWidth / 2; // the handle's physical side
       // inward from the handle's edge; at an app's own control, toward the larger side of the screen
@@ -419,12 +419,12 @@ function build(nook, ui) {
       nook.addEventListener('x3-nook-change', lab);
       offs.push(() => nook.removeEventListener('x3-nook-change', lab));
       // Mod+K reaches the menu's own search while it is open
-      offs.push(cmds.register({name: 'nook.find', label: T('Search'), icon: 'search', group: undefined, keys: ['Mod+K'], allowInEditable: true, overLayers: true, listed: false, priority: 100, run: () => enter()}));
+      offs.push(turn(ui, {name: 'nook.find', label: T('Search'), icon: 'search', group: undefined, keys: ['Mod+K'], allowInEditable: true, overLayers: true, listed: false, priority: 100, run: () => enter()}));
       const thaw = ui.flags.freeze();
       if (thaw) offs.push(thaw);
       pop.show(from);
       back = pop.invoker; // the focus to come back to: the nook itself when it was clicked, else whatever had it
-      from.setAttribute('aria-expanded', 'true');
+      anchor.setAttribute('aria-expanded', 'true');
       empty();
       // a keyboard: focus the grid; touch: no keyboard popping up
       if (!ui.env().touch) { calm = true; focusTo(at); }

@@ -407,10 +407,9 @@ describe('app search: <x3-app-search> and search.open()', () => {
     expect(document.querySelectorAll('div[data-x3-surface]').length, 'the pick is disposed with the element').to.equal(0);
   });
 
-  it('two elements with the same name stack: removing the second does not orphan the first', async () => {
+  it('two elements with the same name take it in turn: removing the second does not orphan the first', async () => {
     const a = mount('<x3-app-search keys="Mod+Alt+F8"></x3-app-search>');
     const b = mount('<x3-app-search keys="Mod+Alt+F8"></x3-app-search>');
-    expect(ui.commands.depth('appSearch.open')).to.equal(2);
     b.remove();
     expect(ui.commands.has('appSearch.open'), 'the first is still live').to.equal(true);
     a.remove();

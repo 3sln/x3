@@ -10,6 +10,8 @@ const X3_HOSTS = 'x3-popover,x3-menu,x3-tooltip,x3-toasts';
 // Menu items are light-DOM children: their rules live here, not in a ::slotted() rule that any outer
 // author rule (the norm button reset included) would beat across the shadow boundary.
 const M = ':where(x3-menu)', I = ':is(button,[role^=menuitem])';
+// the role classes with a ground (R), and with the lightest one (RP)
+const R = '.x3-primary,.x3-secondary,.x3-quiet,.x3-danger,.x3-ghost', RP = R + ',.x3-plain';
 
 // CSS comments, kept out of the shipped string:
 //  Safari drops list semantics: add role=list where it matters (or use .x3-prose)
@@ -41,7 +43,11 @@ const NORM = `@layer x3.norm{
 //  Shortcut hints only where a keyboard-ish pointer exists (iPad + trackpad keeps them).
 //  Links: styled in prose and when asked (Q2 default: prose only), not on every <a>.
 //  Styling hooks are CLASSES (x3- prefix, one class per role); attributes only carry behaviour or state.
-//  Buttons: native <button> or <a>, opt in with ONE role class: .x3-primary | .x3-secondary | .x3-quiet | .x3-danger (+ .x3-round). No wrapper element, no base class to forget.
+//  Buttons: native <button> or <a>, opt in with ONE role class: .x3-primary | .x3-secondary | .x3-quiet | .x3-danger | .x3-ghost (+ .x3-round). No wrapper element, no base class to forget.
+//  .x3-ghost: tertiary, accent text with no ground and no border (none in forced colours either).
+//  role=switch (a button or a checkbox): a track whose thumb is a gradient, so a checkbox needs no pseudo-element; a filled system-colour track in forced colours.
+//  .x3-file-drop: a <label> whose file input covers it (invisible): a drop, a press or a key on it picks files without script; the visible choose control is the author's text.
+//  An undefined <x3-icon> (before its element loads, or a server-rendered page) already takes its box.
 //  Role classes reset the UA button's border, block padding and font themselves, so they look the same in a shadow root without the norm sheet.
 //  .x3-plain: the lightest role, plain muted text (no ground, no box) that underlines on hover; its ::after keeps the hit area.
 //  Icon-only = labelled + a lone icon. Unlabelled icon buttons stay text-shaped (and fail review).
@@ -69,34 +75,51 @@ const BASE = `@layer x3.base{
   :where(hr){border-color:var(--x3-line);}
   :where([role^=menuitem]) kbd{margin-inline-start:auto;padding:0;background:none;box-shadow:none;font-size:var(--x3-text-xs);color:var(--x3-fg-subtle);font-variant-numeric:tabular-nums}
   ${touch(':where(button,[role=menuitem]) kbd{display:none}', 'not (any-pointer:fine)')}
-  :is([role^=menuitem],.x3-primary,.x3-secondary,.x3-quiet,.x3-danger):dir(rtl)>kbd{margin-inline:0 auto;}
-  :where(.x3-primary,.x3-secondary,.x3-quiet,.x3-danger) kbd{margin-inline-start:auto;font-weight:var(--x3-weight-regular);background:var(--x3-tint);color:inherit;box-shadow:none;opacity:.8}
+  :is([role^=menuitem],${R}):dir(rtl)>kbd{margin-inline:0 auto;}
+  :where(${R}) kbd{margin-inline-start:auto;font-weight:var(--x3-weight-regular);background:var(--x3-tint);color:inherit;box-shadow:none;opacity:.8}
 
   :where(.x3-prose a:not([class]),.x3-link){color:var(--x3-accent-text);text-decoration:underline;
     text-decoration-thickness:1px;text-underline-offset:.2em;text-decoration-color:var(--x3-underline);}
 
-  :where(.x3-primary,.x3-secondary,.x3-quiet,.x3-danger,.x3-plain){position:relative;display:inline-flex;align-items:center;justify-content:center;
+  :where(${RP}){position:relative;display:inline-flex;align-items:center;justify-content:center;
     gap:var(--x3-control-gap);min-block-size:var(--x3-control-h);padding:0 var(--x3-control-px);border:0;
     font-family:inherit;font-size:var(--x3-control-text);font-weight:var(--x3-weight-strong);line-height:1;white-space:nowrap;
     border-radius:var(--x3-radius-control);--x3-role-fg:var(--x3-fg);color:var(--x3-role-fg);background-color:var(--x3-surface-2);text-decoration:none;
     --x3-icon-size:var(--x3-icon-control);user-select:none;
     transition:background-color var(--x3-duration-2) var(--x3-ease-standard),scale var(--x3-duration-1) var(--x3-ease-standard),color var(--x3-duration-2);}
-  :where(.x3-primary,.x3-secondary,.x3-quiet,.x3-danger,.x3-plain)::after{content:"";position:absolute;
+  :where(${RP})::after{content:"";position:absolute;
     inset:min(0px,calc((var(--x3-control-h) - var(--x3-hit)) / 2));}
-  ${hover(':where(.x3-primary,.x3-secondary,.x3-quiet,.x3-danger):where(:hover:not(:disabled)){background-image:linear-gradient(var(--x3-state-hover),var(--x3-state-hover));}:where(.x3-link):hover{text-decoration-color:currentColor;}')}
-  :where(.x3-primary,.x3-secondary,.x3-quiet,.x3-danger):where(:active:not(:disabled)){background-image:linear-gradient(var(--x3-state-press),var(--x3-state-press));scale:calc(1 - .03 * var(--x3-motion-scale));}
+  ${hover(`:where(${R}):where(:hover:not(:disabled)){background-image:linear-gradient(var(--x3-state-hover),var(--x3-state-hover));}:where(.x3-link):hover{text-decoration-color:currentColor;}`)}
+  :where(${R}):where(:active:not(:disabled)){background-image:linear-gradient(var(--x3-state-press),var(--x3-state-press));scale:calc(1 - .03 * var(--x3-motion-scale));}
   :where(.x3-primary){background-color:var(--x3-accent);--x3-role-fg:var(--x3-accent-ink);}
   :where(.x3-quiet,.x3-plain){background-color:transparent;--x3-role-fg:var(--x3-fg-muted);}
+  :where(.x3-ghost){background-color:transparent;--x3-role-fg:var(--x3-accent-text);}
   :where(.x3-danger){background-color:var(--x3-danger);--x3-role-fg:var(--x3-danger-ink);}
-  a:where(.x3-primary,.x3-secondary,.x3-quiet,.x3-danger,.x3-plain){color:var(--x3-role-fg)!important}
+  a:where(${RP}){color:var(--x3-role-fg)!important}
   :where(.x3-plain){padding:0 .25em;font:inherit;}
   ${hover(':where(.x3-primary:hover:not(:disabled)){background-color:var(--x3-accent-hover);background-image:none;}:where(.x3-quiet,.x3-plain):where(:hover){--x3-role-fg:var(--x3-fg);}:where(.x3-plain:hover){text-decoration:underline;}')}
-  :where(:is(.x3-primary,.x3-secondary,.x3-quiet,.x3-danger)[aria-label]:has(>x3-icon:only-child,>svg.x3-icon:only-child)){inline-size:var(--x3-control-h);padding:0;}
+  :where(:is(${R})[aria-label]:has(>x3-icon:only-child,>svg.x3-icon:only-child)){inline-size:var(--x3-control-h);padding:0;}
   :where(.x3-round){border-radius:var(--x3-radius-full);}
-  :where(:is(.x3-primary,.x3-secondary,.x3-quiet,.x3-danger)[aria-pressed=true]){background-color:var(--x3-accent-soft);--x3-role-fg:var(--x3-accent-soft-ink);--x3-icon-fill:currentColor;}
-  :where(:is(.x3-primary,.x3-secondary,.x3-quiet,.x3-danger,.x3-plain):is(:disabled,[aria-disabled=true])){opacity:.45;cursor:not-allowed;}
-  :where(:is(.x3-primary,.x3-secondary,.x3-quiet,.x3-danger,.x3-plain)[aria-busy=true]){opacity:.7;cursor:progress;}
+  :where(:is(${R})[aria-pressed=true]){background-color:var(--x3-accent-soft);--x3-role-fg:var(--x3-accent-soft-ink);--x3-icon-fill:currentColor;}
+  :where(:is(${RP}):is(:disabled,[aria-disabled=true])){opacity:.45;cursor:not-allowed;}
+  :where(:is(${RP})[aria-busy=true]){opacity:.7;cursor:progress;}
   :where(.x3-tone-danger){color:var(--x3-danger-text);--x3-role-fg:var(--x3-danger-text);}
+
+  :where([role=switch]:is(button,input)){appearance:none;position:relative;flex:none;inline-size:2.75rem;block-size:1.6rem;padding:0;
+    border:1px solid var(--x3-line-strong);border-radius:999px;cursor:pointer;--x3-thumb:var(--x3-fg-muted);
+    background:radial-gradient(circle closest-side,var(--x3-thumb) 95%,#0000) .15rem 50%/1.3rem 1.3rem no-repeat var(--x3-surface-3);
+    transition:background-color var(--x3-duration-2) var(--x3-ease-standard),background-position var(--x3-duration-2) var(--x3-ease-standard);}
+  :where(button[role=switch])::before{content:"";position:absolute;inset:-.6rem -.2rem;}
+  :where([role=switch]:is([aria-checked=true],:checked)){background-color:var(--x3-accent);border-color:var(--x3-accent);--x3-thumb:var(--x3-accent-ink);background-position-x:calc(100% - .15rem);}
+  :where([role=switch]:dir(rtl)){scale:-1 1;}
+  :where([role=switch]:is(:disabled,[aria-disabled=true])){opacity:.45;cursor:not-allowed;}
+
+  :where(.x3-file-drop){position:relative;display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:var(--x3-space-2);
+    min-block-size:6rem;padding:var(--x3-space-4);border:1px dashed var(--x3-line-strong);border-radius:var(--x3-radius-2);color:var(--x3-fg-muted);text-align:center;}
+  :where(.x3-file-drop)>[type=file]{position:absolute;inset:0;inline-size:100%;block-size:100%;opacity:0;cursor:pointer;}
+  :where(.x3-file-drop:has(>:focus-visible)){outline:var(--x3-focus-width) solid var(--x3-focus);outline-offset:var(--x3-focus-offset);}
+  ${hover(':where(.x3-file-drop:hover){border-color:var(--x3-accent);background:var(--x3-state-hover);}')}
+  :where(.x3-file-drop:has(>:disabled)){opacity:.45;}
 
   :where(input:not([type=checkbox],[type=radio],[type=range],[type=color],[type=file],[type=hidden],[type=button],[type=submit]),select,textarea){
     min-block-size:var(--x3-control-h);padding:0 calc(var(--x3-control-px) * .75);max-inline-size:100%;
@@ -144,7 +167,7 @@ const BASE = `@layer x3.base{
   :where(.x3-prose) :where(blockquote){padding-inline-start:1em;border-inline-start:3px solid var(--x3-line);color:var(--x3-fg-muted)}
   :where(.x3-prose) :where(code){padding:.1em .3em;border-radius:var(--x3-radius-1);background:var(--x3-surface-2);font-size:.9em}
 
-  :where(svg.x3-icon){display:inline-block;inline-size:var(--x3-icon-size,1.25em);block-size:var(--x3-icon-size,1.25em);
+  :where(svg.x3-icon,x3-icon:not(:defined)){display:inline-block;inline-size:var(--x3-icon-size,1.25em);block-size:var(--x3-icon-size,1.25em);
     vertical-align:-.25em;vertical-align:calc((1cap - var(--x3-icon-size,1.25em)) / 2);flex:none;fill:none;stroke:currentColor;
     stroke-width:calc(var(--x3-icon-stroke,1.5px) * var(--x3-icon-stroke-scale,1));stroke-linecap:round;stroke-linejoin:round;transform-origin:50% 50%;}
   :where(svg.x3-icon *){vector-effect:non-scaling-stroke;}
@@ -161,6 +184,9 @@ const BASE = `@layer x3.base{
   ${M}>${I}{display:flex;align-items:center;gap:var(--x3-space-3);inline-size:100%;min-block-size:var(--x3-row-h);padding:0 var(--x3-space-3);
     border-radius:calc(var(--x3-radius-float) - var(--x3-space-1));text-align:start;font-size:var(--x3-control-text);color:var(--x3-fg);
     --x3-icon-size:var(--x3-icon-control);--x3-icon-color:var(--x3-fg-muted);}
+  ${M}>${I} small{display:block;font-size:var(--x3-text-xs);line-height:var(--x3-leading-tight);color:var(--x3-fg-muted);}
+  ${M}>${I}:has(small){padding-block:var(--x3-space-2);}
+  ${M}>.x3-tone-danger{color:var(--x3-danger-text);--x3-icon-color:currentColor;}
   ${M}>${I}:is(:focus-visible,[aria-expanded=true]){background:var(--x3-state-hover);outline-offset:-2px;}
   ${hover(`${M}>${I}:hover{background:var(--x3-state-hover);outline-style:none;}`)}
   ${M}>:is(:disabled,[aria-disabled=true]){color:var(--x3-fg-subtle);--x3-icon-color:currentColor;cursor:default;}
@@ -185,7 +211,9 @@ const BASE = `@layer x3.base{
     :where(.x3-primary){forced-color-adjust:none;background:ButtonText;--x3-role-fg:ButtonFace}
     :where(.x3-primary:focus-visible){outline-color:Highlight}
     :where(:is(.x3-primary,.x3-secondary,.x3-quiet,.x3-danger)[aria-busy=true]){border-style:dashed;}
-    :where([aria-pressed=true],[aria-current]:not([aria-current=false]),[aria-checked=true],[aria-selected=true]){
+    :where([role=switch]){forced-color-adjust:none;border-color:ButtonText;background-color:Canvas;--x3-thumb:ButtonText;}
+    :where([role=switch]:is([aria-checked=true],:checked)){border-color:Highlight;background-color:Highlight;--x3-thumb:HighlightText;}
+    :where([aria-pressed=true],[aria-current]:not([aria-current=false]),[aria-checked=true]:not([role=switch]),[aria-selected=true]){
       forced-color-adjust:none!important;background:Highlight!important;color:HighlightText!important;}
     :where(dialog,[popover]:not(${X3_HOSTS})){border:1px solid CanvasText;}
     :where(.x3-grip)::before{background:CanvasText;}

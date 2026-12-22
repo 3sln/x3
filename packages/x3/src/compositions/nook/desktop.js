@@ -1,8 +1,8 @@
 // Nook's keyboard layer. Loaded lazily by the frame when there is a fine pointer (or no coarse one),
 // and attached with `nook.use(attach)`. It adds no second key dispatcher and no second hold controller:
 //
-//   - default keys for every nook surface, as commands registrations of its own (stacked over the
-//     frame's key-less `nook.menu` / `nook.options`), so the keymap editor lists and remaps them:
+//   - default keys for every nook surface, as commands registrations of its own (taking `nook.menu` / `nook.options` from the
+//     frame's key-less ones in turn), so the keymap editor lists and remaps them:
 //     Alt+M menu, Alt+, options, Mod+K find (below search and the palette, which own it when loaded),
 //     ? shortcuts, and `quick.1..9` on Alt+1..9 (slot N in strip order);
 //   - HOLD Alt: the keymap driver's hold controller (it already refuses Alt+Shift, VoiceOver, Option-click
@@ -22,7 +22,7 @@
 // The hold controller, hints, editor and the user's remaps (`keymap.load(app)` unless the app loaded its
 // own) come from the `keymap` driver nook was installed with; without one, only the keys above work.
 import {install} from '../../core/install.js';
-import {sheet as built} from '../../internal/driver.js';
+import {sheet as built, turn} from '../../internal/driver.js';
 import {aria} from '../../core/keys-identity.js';
 import {anchors} from '../../internal/anchors.js';
 import {derive} from '../../internal/cells.js';
@@ -88,7 +88,7 @@ export default function attach(nook) {
     hasValue: () => true,
   });
   const surface = (name, view, keys, more) => ({name, keys, group, overLayers: false, disabled: off, run: () => nook.open(view), ...more});
-  offs.push(cmds.register([
+  const turns = [
     surface('nook.menu', 'menu', ['Alt+M'], {label: C('Open menu'), icon: 'nook', listed: false}),
     // the keyboard's strips: Alt+Left/Right the quick items, Alt+Up/Down the groups (lists.js)
     {name: 'nook.across', keys: ['Alt+ArrowLeft', 'Alt+ArrowRight'], group, overLayers: false, listed: false, label: C('Quick items'), disabled: off, run: () => list('quick')},
@@ -103,7 +103,8 @@ export default function attach(nook) {
       disabled: slot(i),
       run: () => quick(i, 'alt-digit'),
     })),
-  ]));
+  ].map(d => turn(ui, d));
+  offs.push(() => turns.forEach(f => f()));
 
   // The slots, read once per task: `nook.quick()` lists every command, these nine included, so a fresh read
   // per `quick.N` state would recurse (the placeholder answers the nested reads; quick.* are never slots).
@@ -130,7 +131,7 @@ export default function attach(nook) {
     provideFast(fl, ui);
     if (fs.length === 1 && fl.presentation(f, {surface: 'nook', input: 'keyboard'}) === 'hint') return hint(s, f, source === 'alt-digit');
     const {present} = await import('./present.js');
-    await present(nook, s, {ui, input: 'keyboard', ...dockPoint(nook.position, nook.handle.getBoundingClientRect())});
+    await present(nook, s, {ui, input: 'keyboard', ...dockPoint(nook.position, nook.anchor.getBoundingClientRect())});
   }
 
   /* ---- the keyboard lists (lists.js, lazy) ---- */
@@ -252,7 +253,7 @@ export default function attach(nook) {
     if (dead) return;
     const hh = nook.prefs.holdHints;
     if (km && typeof hh === 'boolean' && hh !== km.configure().holdHints) km.configure({holdHints: hh}); // the person's switch
-    const want = ready && nook.isConnected && nook.mode !== 'off' && km.configure().holdHints; // it turns the sequence hints off too
+    const want = ready && nook.isConnected && nook.mode.getValue() !== 'off' && km.configure().holdHints; // it turns the sequence hints off too
     if (want && !hints) {
       seq = bindings.configure().sequenceTimeout;
       bindings.configure({sequenceTimeout: Infinity});

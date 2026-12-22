@@ -263,6 +263,7 @@ export default {
     'No quick items': 'مورد سریعی نیست',
     Nook: 'nook',
     'Nook is off': 'nook خاموش است',
+    'Nook is focused': 'nook در فوکوس است',
     'Nook options': 'گزینه‌های nook',
     Normal: 'معمولی',
     'Not while a dialog is open': 'تا وقتی کادر گفتگو باز است ممکن نیست',

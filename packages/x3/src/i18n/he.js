@@ -284,6 +284,7 @@ export default {
     "No quick items": "אין פריטים מהירים",
     "Nook": "nook",
     "Nook is off": "ה-nook כבוי",
+    "Nook is focused": "ה-nook בפוקוס",
     "Nook options": "אפשרויות ה-nook",
     "Normal": "רגילה",
     "Not while a dialog is open": "לא כשתיבת דו-שיח פתוחה",

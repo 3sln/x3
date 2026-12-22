@@ -41,7 +41,7 @@ if (result === 'save') rename(dlg.querySelector('input').value);
 if (await ui.confirm({title: 'Send the invoice to Ana?', confirm: 'Send'})) send();
 ```
 
-`title`, `body`, `confirm` and `cancel` are strings or `tr => string`. `danger: true` styles the confirm button as destructive and focuses Cancel. Use a confirmation only for what cannot be undone; for the rest, act at once and offer **Undo** in a [toast](./?c=%2Ftoast.md).
+`title`, `body`, `confirm` and `cancel` are strings or `tr => string`. `danger: true` styles the confirm button as destructive and focuses Cancel. `focus: 'cancel'` or `focus: 'confirm'` chooses which button takes focus first. Use a confirmation only for what cannot be undone; for the rest, act at once and offer **Undo** in a [toast](./?c=%2Ftoast.md).
 
 `ui.acknowledge(id, {title, text, version})` asks once; every later call resolves `true` with no UI, until `version` changes. Pass `record(detail)` to store the acceptance on your server: if it throws, the modal stays open and asks the user to try again.
 

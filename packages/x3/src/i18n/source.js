@@ -60,6 +60,7 @@ export const source = {
   nook0: nook("Nook"),
   nook1: nook("More"),
   nook2: nook("Nook is off"),
+  nook2f: nook("Nook is focused"),
   nook3: nook("Not while a dialog is open"),
   nook4: nook("Show the nook, a small handle at the edge of the screen"),
   nook5: nook("Open menu"),

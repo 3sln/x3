@@ -264,6 +264,7 @@ export default {
     'No quick items': 'কোনও কুইক আইটেম নেই',
     Nook: 'nook',
     'Nook is off': 'nook বন্ধ আছে',
+    'Nook is focused': 'nook-এ ফোকাস আছে',
     'Nook options': 'nook-এর বিকল্প',
     Normal: 'সাধারণ',
     'Not while a dialog is open': 'ডায়ালগ খোলা থাকলে নয়',

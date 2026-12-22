@@ -320,8 +320,8 @@ describe('x3-nook-frame: first-run hint, preferences (P3.4)', () => {
     expect(hintOf(f).getAttribute('role')).to.equal('note');
     const labels = [...hintOf(f).querySelectorAll('button')].map(b => b.getAttribute('aria-label'));
     expect(labels).to.deep.equal(['Dismiss'], 'only the ✕');
-    const h = handleOf(f).getBoundingClientRect(), r = hintOf(f).getBoundingClientRect();
-    expect(r.bottom).to.be.at.most(h.top + 1, 'above the handle');
+    const h = f.anchor.getBoundingClientRect(), r = hintOf(f).getBoundingClientRect();
+    expect(r.bottom).to.be.at.most(h.top + 1, 'above the dot');
     hintOf(f).querySelector('button').click();
     expect(hintOf(f)).to.equal(null);
     expect(await until(() => f.prefs.hinted), 'stored once dismissed').to.equal(true);
@@ -693,7 +693,7 @@ describe('x3-nook-frame: anchors and disconnect', () => {
   it('provides hints beside the handle and status only on narrow screens', async () => {
     const f = mount({on: true});
     await frames(2);
-    const cell = f.handle;
+    const cell = f.anchor; // the dot
     const h = A.resolve('hints', {shape: 'row'});
     expect(h.id).to.equal('nook');
     expect(h.rect.x).to.be.closeTo(cell.getBoundingClientRect().left, 1);

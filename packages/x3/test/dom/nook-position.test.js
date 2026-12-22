@@ -200,7 +200,7 @@ describe('nook position: openMenu({anchor}) reuses the menu from an app\'s own c
     more.textContent = 'More';
     more.style.cssText = 'position:fixed;left:300px;bottom:0;inline-size:80px;block-size:48px';
     p.doc.body.append(more);
-    expect(p.f.mode).to.equal('off');
+    expect(p.f.mode.getValue()).to.equal('off');
     p.win.focus();
     more.focus();
     expect(p.doc.activeElement, 'the control has focus').to.equal(more);
@@ -314,14 +314,14 @@ describe('nook: on by default, and the app decides whether it can be turned off 
   it('on by default, with no attribute at all, and not optional', async () => {
     p = await phone(390, 800);
     expect(p.f.optional).to.equal(false);
-    expect(p.f.mode).to.equal('on');
+    expect(p.f.mode.getValue()).to.equal('on');
     expect(p.f.handle).to.not.equal(null);
   });
 
   it('not optional: no off item in nook options or the preferences, and a stored off is ignored and cleared', async () => {
     localStorage.setItem(key, 'false');
     p = await phone(390, 800);
-    expect(p.f.mode, 'a remembered off is ignored').to.equal('on');
+    expect(p.f.mode.getValue(), 'a remembered off is ignored').to.equal('on');
     expect(await until(() => localStorage.getItem(key) === null || JSON.parse(localStorage.getItem(key)) !== false), 'and cleared').to.equal(true);
     expect(await optionsText()).to.not.contain('Turn the nook off');
     expect(p.ui.prefs.list().map(f => f.id), 'not in the preferences screen').to.not.include('nook.enabled');
@@ -336,9 +336,9 @@ describe('nook: on by default, and the app decides whether it can be turned off 
     expect(await until(() => p.ui.commands.has('nook.toggle')), 'the nook registers its on/off command').to.equal(true);
     expect(p.ui.commands.has('nook.enabled'), 'nook.enabled is a preference only').to.equal(false);
     await p.f.setPref({enabled: false});
-    expect(await until(() => p.f.mode === 'off')).to.equal(true);
+    expect(await until(() => p.f.mode.getValue() === 'off')).to.equal(true);
     expect(JSON.parse(localStorage.getItem(key))).to.equal(false);
     p.f.optional = false;
-    expect(await until(() => p.f.mode === 'on'), 'the app took the choice away').to.equal(true);
+    expect(await until(() => p.f.mode.getValue() === 'on'), 'the app took the choice away').to.equal(true);
   });
 });

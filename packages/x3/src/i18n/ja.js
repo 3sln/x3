@@ -264,6 +264,7 @@ export default {
     'No quick items': 'クイック項目なし',
     Nook: 'nook',
     'Nook is off': 'nook はオフです',
+    'Nook is focused': 'nook にフォーカスがあります',
     'Nook options': 'nook のオプション',
     Normal: '標準',
     'Not while a dialog is open': 'ダイアログが開いている間は使用できません',

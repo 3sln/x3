@@ -25,7 +25,7 @@ Any sheet you add wins over the default theme; to switch themes, replace that on
 
 - `schemesFor(accent)`: light and dark seeds from one accent, on the default ground. The common case.
 - `schemesFor(accent, ground)`: the same on another ground. `ground` is `{h, c}`, the hue and chroma of the neutrals (background, surfaces, text, lines), from `0` to `GROUND_CHROMA_MAX` (0.006) for chroma. `GROUNDS` has `slate` (the default, `{h: 265, c: 0.004}`), `warm` (`{h: 75, c: 0.004}`) and `neutral` (chroma 0). Lightness stays the default's, so contrast holds on any ground.
-- `{light: {bg, accent}, dark: {bg, accent}}`: your own grounds for each scheme, any colour.
+- `{light: {bg, accent}, dark: {bg, accent}}`: your own grounds for each scheme, any colour. `schemesFor` derives the dark accent from the light one; to choose a specific dark accent, pass these explicit seeds: `{light: {bg: '#fbfbfd', accent: '#c8581f'}, dark: {bg: '#16171b', accent: '#f08a4b'}}`.
 - `{bg, accent}`: one fixed scheme that ignores the reader's light or dark setting (a publisher's page, a sepia preset).
 - `overrides`: replace any colour token, for example `{'--x3-accent-text': '#7a2e2e'}`. Overrides are checked like derived values; a failing one is kept and reported, or replaced with the nearest passing value when `fixOverrides: true`.
 

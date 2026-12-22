@@ -298,6 +298,7 @@ export default {
     "No quick items": "لا توجد عناصر سريعة",
     "Nook": "nook",
     "Nook is off": "nook متوقف",
+    "Nook is focused": "التركيز على nook",
     "Nook options": "خيارات nook",
     "Normal": "عادية",
     "Not while a dialog is open": "غير ممكن أثناء فتح مربع حوار",

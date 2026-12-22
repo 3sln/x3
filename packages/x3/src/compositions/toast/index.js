@@ -178,7 +178,7 @@ function createToasts(ui, {anchor} = {}) {
     el.addEventListener('pointerleave', () => ui.env().hover && arm(2000));
     el.addEventListener('focusin', e => { clearTimeout(timer); if (!from && e.relatedTarget && !el.contains(e.relatedTarget)) from = e.relatedTarget; });
     el.addEventListener('focusout', () => arm(2000));
-    el.addEventListener('keydown', e => { if (e.key === 'Escape') { e.stopPropagation(); dismiss(); } });
+    el.addEventListener('keydown', e => { if (e.key === 'Escape' && !e.defaultPrevented) { e.stopPropagation(); dismiss(); } });
     items.add(dismiss);
     while (items.size > MAX) items.values().next().value();
     // appended after the region is laid out, so screen readers announce the first message too

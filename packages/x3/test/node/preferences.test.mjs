@@ -224,17 +224,17 @@ test('prefs: a store cell that throws shows as an error with its reason', () => 
   assert.deepEqual(p2.status('a').getValue(), {state: 'error', reason: 'quota'});
 });
 
-test('prefs: definitions stack; the newest is live and disposing it brings the previous back; listeners are released', () => {
+test('prefs: defining an id again replaces it; disposing the replaced one does nothing; listeners are released', () => {
   const sync = remote();
   const {prefs} = make({stores: {account: sync}});
   const a = prefs.define({id: 'nook.enabled', type: 'toggle', default: false, scope: 'account'});
   const b = prefs.define({id: 'nook.enabled', type: 'toggle', default: true, scope: 'account'});
   sync.load();
   assert.equal(prefs.cell('nook.enabled').getValue(), true);
-  b();
-  assert.equal(prefs.cell('nook.enabled').getValue(), false);
   assert.equal(sync.listeners(), 1, 'one subscription per live definition');
   a();
+  assert.equal(prefs.cell('nook.enabled').getValue(), true, 'the replaced one is gone already');
+  b();
   assert.equal(prefs.cell('nook.enabled').hasValue(), false);
   assert.equal(sync.listeners(), 0);
 });

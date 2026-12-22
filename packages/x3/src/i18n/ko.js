@@ -263,6 +263,7 @@ export default {
     'No quick items': '빠른 항목 없음',
     Nook: 'nook',
     'Nook is off': 'nook이 꺼져 있습니다',
+    'Nook is focused': 'nook에 포커스가 있습니다',
     'Nook options': 'nook 옵션',
     Normal: '보통',
     'Not while a dialog is open': '대화상자가 열려 있는 동안 사용할 수 없습니다',

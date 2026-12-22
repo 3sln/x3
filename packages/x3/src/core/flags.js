@@ -83,7 +83,7 @@ export const fromAttribute = (flags, src) => {
 
 export function createFlags({window: win = globalThis} = {}) {
   const t = {};
-  const defs = new Map();     // id -> {label, not, kind}
+  const defs = new Map();     // id -> {label, not, kind, default}
   const manual = new Map();   // id -> boolean | Cell
   const follows = new Map();  // id -> unsubscribe from the cell a manual flag follows
   const tracked = new Map();  // name -> Set<record>
@@ -144,7 +144,7 @@ export function createFlags({window: win = globalThis} = {}) {
     const k = kind(id), n = baseOf(id);
     if (k === 'focus' && tracked.has(n)) return focused.has(n);
     if (k === 'visible' && tracked.has(n)) return [...tracked.get(n)].some(r => r.visibleNow);
-    const v = manual.get(id);
+    const v = manual.has(id) ? manual.get(id) : defs.get(id)?.default; // a manual flag nobody set yet reads its declared default
     if (!isCell(v)) return !!v;
     try { return ready(v) && !!v.getValue(); } catch (e) { if (strict) throw e; return false; }
   }
@@ -175,8 +175,8 @@ export function createFlags({window: win = globalThis} = {}) {
   }
 
   Object.assign(t, {
-    /** Declare a flag's chip label: define('table.editing', {label, not, kind?}). Returns the flags. */
-    define(id, {label: l, not, kind} = {}) { defs.set(id, {label: l, not, kind}); changed(); return t; },
+    /** Declare a flag: define('table.editing', {label, not, kind?, default?}). `default` is a manual flag's value until it is set. Returns the flags. */
+    define(id, {label: l, not, kind, default: v = false} = {}) { defs.set(id, {label: l, not, kind, default: !!v}); changed(); return t; },
 
     /** Set a manual flag to a boolean, or make it follow a cell (truthy = on). */
     set(id, v = true) {
@@ -276,7 +276,7 @@ export function createFlags({window: win = globalThis} = {}) {
         if (focused.has(n)) out.push(`${n}.focused`);
         if ([...s].some(r => r.visibleNow)) out.push(`${n}.visible`);
       }
-      for (const id of manual.keys()) if (has(id)) out.push(id);
+      for (const id of new Set([...manual.keys(), ...[...defs.keys()].filter(i => defs.get(i).default)])) if (has(id) && !out.includes(id)) out.push(id);
       return out.map(id => ({id, label: label(id)}));
     },
 

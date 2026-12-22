@@ -6,7 +6,7 @@
 // A command with params asks them in the same field, one step per field; a plain command
 // runs after the palette has closed (focus and flags are back where the user was). A leading `>` is
 // ignored, so the same text works in a search that offers commands too.
-import {single, uiOf, driverOf, sheet} from '../../internal/driver.js';
+import {single, uiOf, driverOf, sheet, turn} from '../../internal/driver.js';
 import {fold, install as picker} from '../pick/index.js';
 import {commandRow, runCommand} from '../pick/commands.js'; // shared with search
 import {prepare, score} from '../app-search/lexical.js'; // the same matcher search uses: abbreviations, a transposition
@@ -123,7 +123,7 @@ export function createPalette(ui, {keymap = null, shortcuts = KEYS, showUnavaila
     dispose() { offs.splice(0).forEach(f => f()); off(); pick?.dispose(); },
   };
   offs.push(commands.configure({ask: name => api.ask(name)}));
-  const off = shortcuts === false ? () => {} : commands.register({
+  const off = shortcuts === false ? () => {} : turn(ui, {
     name: 'palette.open', label: ui.i18n.cell(ui.doc.body, t => t('Command palette'), 'x3.command-palette'), icon: 'command', group: ui.i18n.cell(ui.doc.body, t => t('App'), 'x3'), keys: shortcuts,
     allowInEditable: true, listed: false, run: () => api.open(),
     priority: -10, // below <x3-app-search>'s Mod+K (priority 0): with both loaded Mod+K opens search; palette keeps Mod+Shift+P
@@ -134,7 +134,7 @@ export function createPalette(ui, {keymap = null, shortcuts = KEYS, showUnavaila
 function define(win) {
   if (win.customElements.get('x3-command-palette')) return;
   // <x3-command-palette keys="Mod+K, Mod+Shift+P" show-unavailable presentation="dialog">: its own palette, so
-  // removing a second element leaves the first (and `palette.open`) intact: command registrations stack.
+  // removing a second element leaves the first (and `palette.open`) intact: the palettes take `palette.open` in turn.
   win.customElements.define('x3-command-palette', class extends win.HTMLElement {
     #p = null;
     get palette() { return this.#p; }

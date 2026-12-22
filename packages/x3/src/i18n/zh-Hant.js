@@ -262,6 +262,7 @@ export default {
     'No quick items': '沒有常用項目',
     Nook: 'nook',
     'Nook is off': 'nook 已關閉',
+    'Nook is focused': 'nook 已取得焦點',
     'Nook options': 'nook 選項',
     Normal: '標準',
     'Not while a dialog is open': '對話框開啟時無法使用',

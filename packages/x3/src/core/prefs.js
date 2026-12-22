@@ -10,7 +10,7 @@
 //   prefs.changed(id) whether the value differs from the default
 //   prefs.configure({stores, scope, link})   the stores by scope token, the default scope, the default link
 //
-// Defining an id again stacks: the newest definition is live, disposing it brings the previous one back.
+// Defining an id again replaces its definition (in place in the list); disposing a replaced definition does nothing.
 import {DEV} from '#dev';
 import {isCell, ready, listeners} from '../internal/cells.js';
 import {createSchema, read} from './fields.js';
@@ -39,14 +39,14 @@ export function createPrefs({fields = createSchema(), local = null, stores = loc
     tokens = Object.keys(stores);
     fallback = scope ?? (tokens.length === 1 ? tokens[0] : null);
     if (DEV && scope != null && !stores[scope]) throw new TypeError(`@3sln/x3 prefs: the default scope ${JSON.stringify(scope)} has no store (stores: ${tokens.join(', ')})`);
-    for (const s of defs.values()) for (const d of s) { d.scope = own.get(d) ?? fallback; known(d, 'prefs.configure'); }
+    for (const d of defs.values()) { d.scope = own.get(d) ?? fallback; known(d, 'prefs.configure'); }
     for (const id of defs.keys()) retop(id, true);
     if (defs.size) changed();
   }
   let queued = false;
   const emit = (type, detail) => t.dispatchEvent(Object.assign(new Event(type), {detail}));
   const changed = () => { if (!queued) { queued = true; queueMicrotask(() => { queued = false; emit('change'); }); } };
-  const top = id => defs.get(id)?.at(-1) ?? null;
+  const top = id => defs.get(id) ?? null;
   const storeOf = d => stores[d.scope] ?? stores[fallback] ?? stores[tokens[0]];
   const dflt = d => read(d.default);
 
@@ -104,22 +104,16 @@ export function createPrefs({fields = createSchema(), local = null, stores = loc
     configure,
     /** The store preference `id` lives in, or null. */
     storeOf: id => (top(id) ? storeOf(top(id)) : null),
-    /** Define preferences (one or a list). Returns a disposer; the same id stacks. */
+    /** Define preferences (one or a list). Returns a disposer; defining an id again replaces it. */
     define(list) {
       const arr = [].concat(list).map(norm);
-      for (const d of arr) { (defs.get(d.id) ?? defs.set(d.id, []).get(d.id)).push(d); retop(d.id); }
+      for (const d of arr) { defs.set(d.id, d); retop(d.id); }
       emit('registry');
       let on = true;
       return () => {
         if (!on) return;
         on = false;
-        for (const d of arr) {
-          const s = defs.get(d.id), i = s?.indexOf(d) ?? -1;
-          if (i < 0) continue;
-          s.splice(i, 1);
-          if (!s.length) defs.delete(d.id);
-          retop(d.id);
-        }
+        for (const d of arr) if (defs.get(d.id) === d) { defs.delete(d.id); retop(d.id); }
         emit('registry');
       };
     },
@@ -130,7 +124,7 @@ export function createPrefs({fields = createSchema(), local = null, stores = loc
     /** The live definition of `id`, or null. */
     field: top,
     /** Listed preferences whose `when` holds, in definition order (`{all: true}`: every defined one). */
-    list: ({all = false} = {}) => [...defs.values()].map(s => s.at(-1)).filter(d => all || visible(d)),
+    list: ({all = false} = {}) => [...defs.values()].filter(d => all || visible(d)),
     /**
      * Store `value` for `id` (undefined: back to the default). The cell shows the new value at once; with an
      * async store the status is pending until the write settles, and a failed write reverts and shows the error.

@@ -1,23 +1,13 @@
 // @3sln/x3/nook/tutorial: the nook's guided tour, built on @3sln/x3/tour. Optional: the nook never imports this file. An app that
 // wants the tour imports it and hands it to the nook (`install(ui, {tutorial: tutorial(options)})`), so an app that does not
-// carries none of it. The `tutorial` attribute on <x3-nook-frame> says how it starts: `auto`, `offer` or (absent) never by itself.
+// carries none of it. The `tutorial` attribute on <x3-nook-frame> says how it starts: `auto`, `offer` (asked once through
+// `ui.acknowledge`) or (absent) never by itself.
 // See deck/nook.md.
 import {tour} from '../tour/index.js';
-import {sheet} from '../../internal/driver.js';
 import {matches} from '../../core/keys-identity.js';
 import {showKeys} from '../../core/keys-display.js';
 import {inwardOf} from './position.js';
 import {uiOf} from '../../internal/driver.js';
-
-export const TUTORIAL_CSS = `
-.tut{inset:auto;margin:0;max-inline-size:min(19rem,calc(100vw - 32px));padding:var(--x3-space-3);border:0;border-radius:var(--x3-radius-float);
-  background:var(--x3-surface-inverse);color:var(--x3-fg-inverse);box-shadow:var(--x3-elevation-float);font:var(--x3-text-sm)/1.4 var(--x3-font-ui)}
-.tut p{margin:0 0 var(--x3-space-2)}
-.tut div{display:flex;flex-wrap:wrap;gap:var(--x3-space-1)}
-.tut button{min-block-size:2.75rem;padding:0 var(--x3-space-3);border:1px solid currentColor;border-radius:var(--x3-radius-2);background:none;color:inherit;font:inherit;font-weight:600;cursor:pointer}
-.tut button:last-child{margin-inline-start:auto;border-color:transparent;background:var(--x3-accent);color:var(--x3-accent-ink)}
-@media (forced-colors:active){.tut{border:1px solid CanvasText}.tut button,.tut button:last-child{border-color:ButtonText}}
-`;
 
 /**
  * Which tour a person gets: `'touch'` or `'desktop'`. It follows the input the device has (the primary pointer is coarse), never the
@@ -28,6 +18,7 @@ export const medium = ui => (ui.env().touch ? 'touch' : 'desktop');
 const MODIFIER = /^(Alt|Control|Meta|Shift|AltGraph)$/;
 const KEYS = {'nook.menu': ['Alt+M'], 'nook.across': ['Alt+ArrowLeft', 'Alt+ArrowRight'], 'nook.down': ['Alt+ArrowUp', 'Alt+ArrowDown'], 'nook.find': ['Mod+K'], 'nook.options': ['Alt+,'],
   'quick.1': ['Alt+1'], 'quick.9': ['Alt+9']};
+const ACK = 'ack.nook.tour'; // the offer's answer (ui.acknowledge's preference): Reset nook clears it
 const SETTLE = 800; // ms the app must stay ready (nook on screen, nothing open, no press) before a tour starts or is offered
 
 /**
@@ -109,7 +100,7 @@ export function tutorial(options = {}) {
     const surfaces = () => {
       const out = [], top = doc.querySelector('x3-toasts:popover-open');
       for (const p of frame.root.querySelectorAll(':popover-open')) {
-        if (p.matches('.tut,.hint')) continue;
+        if (p.matches('.hint')) continue;
         if (p.matches('.ml')) out.push(...p.children);
         else if (p.matches('.mv')) out.push(...p.querySelectorAll('.cp,.sp'));
         else if (p.matches('x3-popover.menu')) out.push(p.shadowRoot?.querySelector('[part=grip]')); // the menu itself is the step's target, or not on screen
@@ -190,58 +181,37 @@ export function tutorial(options = {}) {
       tours.set(frame, t = {get active() { return instance.active; }, run});
       return run;
     },
-    /** Called by the frame when it connects: starts or offers the tour by itself when the app asked (`tutorial="auto"` or `"offer"`). Returns the cleanup. */
+    /**
+     * Called by the frame when it connects: starts or offers the tour by itself when the app asked (`tutorial="auto"` or `"offer"`).
+     * The offer is a question through `ui.acknowledge` (Show me / Not now); either answer counts as seen. Returns the cleanup.
+     */
     attach(frame, ui) {
       const a = api(frame, ui), {doc, win} = a;
-      let timer = 0, banner = null, pressed = false, off = false, tried = false, was = false;
+      let timer = 0, asking = false, pressed = false, off = false, tried = false, was = false;
       const press = e => { pressed = e.type === 'pointerdown'; };
       for (const t of ['pointerdown', 'pointerup', 'pointercancel']) win.addEventListener(t, press, {capture: true, passive: true});
-      const busy = () => !!frame.root.querySelector(':popover-open:not(.tut)') || tours.get(frame)?.active;
+      const busy = () => !!frame.root.querySelector(':popover-open') || tours.get(frame)?.active;
       const ready = () => !off && frame.isConnected && frame.tutorial !== 'off' && frame.prefs && !frame.prefs.toured && !!frame.handle && !frame.suspended
-        && !doc.hidden && doc.readyState === 'complete' && !pressed && !busy() && !banner;
+        && !doc.hidden && doc.readyState === 'complete' && !pressed && !busy() && !asking;
       const wants = () => !off && !tried && frame.isConnected && frame.tutorial !== 'off' && !frame.prefs.toured;
       const check = () => {
         win.clearTimeout(timer);
         const now = !!frame.prefs.toured;
-        if (was && !now) tried = false; // "Reset nook for this app": the tour may start again
+        if (was && !now) { tried = false; if (ui.prefs.field(ACK)) ui.prefs.reset(ACK); } // "Reset nook for this app": the tour may start (or ask) again
         was = now;
         if (!wants()) return;
         // ready now: settle, then go if still ready; not ready: look again in a moment (a menu closes, a press ends, the tab returns)
         timer = win.setTimeout(() => { if (!ready()) return check(); tried = true; frame.tutorial === 'auto' ? driver.start(frame) : offer(); }, ready() ? SETTLE : 2000);
       };
       const offer = () => {
-        const h = frame.handle, T = a.T, pop = doc.createElement('div'), row = doc.createElement('div'), offs = [];
-        const root = frame.root, s = sheet(ui, TUTORIAL_CSS);
-        if (!root.adoptedStyleSheets.includes(s)) root.adoptedStyleSheets = [...root.adoptedStyleSheets, s];
-        pop.className = 'tut';
-        pop.setAttribute('popover', 'manual');
-        pop.setAttribute('role', 'note');
-        pop.dataset.x3Layer = 'none';
-        const p = doc.createElement('p');
-        p.textContent = T('Want a quick tour of the nook?');
-        const btn = (text, run) => { const b = doc.createElement('button'); b.type = 'button'; b.textContent = text; b.addEventListener('click', run); row.append(b); };
-        const close = (seen = true) => {
-          offs.splice(0).forEach(f => f());
-          if (pop.matches(':popover-open')) pop.hidePopover();
-          pop.remove();
-          banner = null;
-          if (seen) frame.setPref({toured: true, hinted: true});
-        };
-        btn(T('Not now'), () => close());
-        btn(T('Show me'), () => { close(); driver.start(frame); });
-        pop.append(p, row);
-        const on = (t, type, fn) => { t.addEventListener(type, fn); offs.push(() => t.removeEventListener(type, fn)); };
-        on(frame, 'x3-nook-open', () => close()); // the person found the nook on their own
-        on(h, 'pointerdown', () => close());
-        const vis = v => () => { pop.style.visibility = v; };
-        let stop = null;
-        const follow = () => { stop?.(); stop = frame.handle ? ui.place.track(pop, frame.handle, {placement: frame.placement, offset: 12, onClose: vis('hidden'), onPlace: vis('')}) : (close(false), null); };
-        offs.push(() => stop?.());
-        on(frame, 'x3-nook-change', follow);
-        root.append(pop);
-        banner = pop;
-        pop.showPopover();
-        follow();
+        const T = a.T;
+        asking = true;
+        ui.acknowledge('nook.tour', {text: T('Want a quick tour of the nook?'), accept: T('Show me'), decline: T('Not now')}).then(yes => {
+          asking = false;
+          if (off) return;
+          frame.setPref({toured: true, hinted: true});
+          if (yes) driver.start(frame);
+        });
       };
       frame.addEventListener('x3-nook-change', check);
       doc.addEventListener('visibilitychange', check);
@@ -254,7 +224,6 @@ export function tutorial(options = {}) {
         frame.removeEventListener('x3-nook-change', check);
         doc.removeEventListener('visibilitychange', check);
         win.removeEventListener('load', check);
-        banner?.remove();
         tours.get(frame)?.active && frame.close();
       };
     },

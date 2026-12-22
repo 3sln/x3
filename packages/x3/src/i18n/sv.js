@@ -279,6 +279,7 @@ export default {
     'No quick items': 'Inga snabbval',
     Nook: 'Nook',
     'Nook is off': 'Nooken är avstängd',
+    'Nook is focused': 'Nooken har fokus',
     'Nook options': 'Alternativ för nooken',
     Normal: 'Normal',
     'Not while a dialog is open': 'Inte medan en dialogruta är öppen',

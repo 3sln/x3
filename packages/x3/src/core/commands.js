@@ -3,8 +3,8 @@
 // surfaces (buttons, palette, strip) are WHERE. Every surface calls `invoke`.
 // `install(document)` makes one per document over `ui.bindings` and `ui.flags`, and defines <x3-command>.
 //
-// Registrations STACK per name: the newest is live, and disposing it (or any other) leaves
-// the rest intact, so a route mount, a lazy panel or an HMR reload cannot orphan a survivor.
+// A name has one registration: registering it again replaces the earlier one (its keys and cells go with it), and
+// disposing a replaced handle does nothing, so a route that re-registers on every visit never stacks duplicates.
 // Presentation and availability fields (label, icon, disabled, …) are cells or constants: the registry subscribes to a
 // registration's cells while it is registered and repaints when one fires. Two events: `change`
 // (state may have changed: repaint in place) and `registry` (names were added, removed or
@@ -19,6 +19,7 @@ import {uiOf} from './popover.js';
 import {isCell, ready} from '../internal/cells.js';
 import {holds, chips, fromAttribute} from './flags.js';
 import {createSchema} from './fields.js';
+import {delegate} from './delegate.js';
 
 /** The fields that may be cells (`when` is one too, read on its own). */
 const STATE = ['label', 'description', 'icon', 'group', 'disabled', 'unavailable', 'current', 'href', 'whenLabel'];
@@ -37,7 +38,7 @@ const isNative = el => el.matches?.('button,a[href],input,select,summary,textare
  */
 export function createCommands({flags = null, bindings = null, fields = createSchema(), layers = null, i18n = defaultI18n, doc = null} = {}) {
   const t = new EventTarget();
-  const stacks = new Map(); // name -> rec[] (last = live)
+  const regs = new Map(); // name -> its registration
   let order = 0, pendState = false, pendReg = false, host = layers;
   const askers = []; // configure({ask}) stacks: the newest answers, removing it brings the previous back
   const cleanups = [];
@@ -64,7 +65,7 @@ export function createCommands({flags = null, bindings = null, fields = createSc
   let unlayers = hookLayers(layers);
 
   const tx = (w, p) => String(i18n?.for?.((doc ?? globalThis.document)?.documentElement, 'x3.commands')?.(w, p) ?? w.replace('{list}', p?.list)); // no i18n: the English text
-  const live = name => stacks.get(name)?.at(-1);
+  const live = name => regs.get(name);
   const groups = new Map(); // group name -> {icon}
 
   /** Subscribe to a registration's cells (and its when-clause) until it leaves the registry. */
@@ -142,7 +143,7 @@ export function createCommands({flags = null, bindings = null, fields = createSc
       quick: d.quick ?? false, quickRank: d.quick === true ? 0 : d.quick?.rank ?? (Number(d.quick) || 0), quickCtx: !!d.quick?.when, quickOn: !d.quick?.when || holds(d.quick.when), groupIcon: groups.get(s.group ?? 'General')?.icon, listed: d.listed !== false, params: d.params ?? null, ask: d.ask,
       keys: ks, display: displayOf(ks),
       when: d.when, whenLabel: s.whenLabel, whenLabels: labelsOf(d, s).map(c => c.label),
-      aliases: list(d.aliases), element: rec.element ?? null, depth: stacks.get(name).length,
+      aliases: list(d.aliases), element: rec.element ?? null,
     };
   }
 
@@ -151,8 +152,8 @@ export function createCommands({flags = null, bindings = null, fields = createSc
    * command's id (remaps survive because the id is the name); each `{keys, args?, when?, id?}` entry is its own.
    */
   function activate(name) {
-    for (const r of stacks.get(name) ?? []) { r.keyOff?.(); r.keyOff = null; }
     const rec = live(name);
+    rec?.keyOff?.();
     if (!rec || !bindings) return;
     const ks = list(rec.def.keys), offs = [bindings.bind({id: name, command: name, keys: ks.filter(k => typeof k === 'string')})];
     ks.forEach((k, i) => { if (typeof k === 'object') offs.push(bindings.bind({id: `${name}#${i}`, ...k, command: name})); });
@@ -199,49 +200,45 @@ export function createCommands({flags = null, bindings = null, fields = createSc
   /**
    * register(def | def[], {layer?, element?}) -> dispose. `dispose.update(patch)` patches
    * this registration in place (a `change`, not a re-registration; the name cannot change).
-   * Registering the very same `def` object again adds a reference instead of a second entry:
-   * the entry leaves the stack when its last reference is disposed.
+   * A name has one registration: a new one replaces it (keeping its place in lists), and disposing the
+   * replaced handle is a no-op. Registering the very same `def` object again adds a reference instead:
+   * the registration goes when its last reference is disposed.
    */
   function register(def, opts = {}) {
     if (Array.isArray(def)) {
       const offs = def.map(d => register(d, opts));
       return Object.assign(() => offs.forEach(f => f()), {update: undefined});
     }
-    const d = normalize(def);
-    const stack = stacks.get(d.name) ?? stacks.set(d.name, []).get(d.name);
-    let rec = stack.find(r => r.src === def);
-    if (rec) rec.refs++;
+    const d = normalize(def), was = live(d.name);
+    let rec = was;
+    if (was?.src === def) was.refs++;
     else {
-      rec = {src: def, def: d, layer: opts.layer ?? null, element: opts.element ?? null, refs: 1, order: ++order};
-      stack.push(rec);
+      if (was) drop(was);
+      rec = {src: def, def: d, layer: opts.layer ?? null, element: opts.element ?? null, refs: 1, order: was?.order ?? ++order};
+      regs.set(d.name, rec);
       watch(rec);
       activate(d.name);
       regChanged();
     }
     let done = false;
+    const mine = () => !done && live(d.name) === rec;
     const dispose = () => {
-      if (done) return;
-      done = true;
-      if (--rec.refs > 0) return;
-      const s = stacks.get(d.name), i = s?.indexOf(rec) ?? -1;
-      if (i < 0) return;
-      rec.keyOff?.(); rec.keyOff = null;
-      unwatch(rec);
-      s.splice(i, 1);
-      if (!s.length) stacks.delete(d.name);
-      else if (i === s.length) activate(d.name);
+      if (!mine() || (done = true, --rec.refs > 0)) return;
+      drop(rec);
+      regs.delete(d.name);
       regChanged();
     };
     dispose.update = patch => {
-      if (done) return;
+      if (!mine()) return;
       const {name, ...rest} = patch;
       Object.assign(rec.def, normalize({...rec.def, ...rest}));
       watch(rec);
-      if (live(d.name) === rec) activate(d.name);
+      activate(d.name);
       changed();
     };
     return dispose;
   }
+  const drop = rec => { rec.keyOff?.(); rec.keyOff = null; unwatch(rec); };
 
   /**
    * The one entry point every surface calls. Resolves `{ok, payload, result}` or `{ok: false, why}`. A command with
@@ -309,11 +306,12 @@ export function createCommands({flags = null, bindings = null, fields = createSc
    * value. Pressed state (Bold, Play) is the app's own: it sets `aria-pressed` from its own cell. Binding a control again
    * replaces the earlier binding (never a double invoke).
    */
-  function bind(control, name) {
+  function bind(control, name, found = false) {
     bound.get(control)?.();
     const authored = control.hasAttribute('aria-label') || control.textContent.trim() !== '';
-    const own = control.children.length || control.textContent.trim() !== '' || !control.ownerDocument ? null : {icon: null};
-    const paint = () => { const s = stateOf(name); if (s) reflect(control, s, authored, own); };
+    const own = found || control.children.length || control.textContent.trim() !== '' || !control.ownerDocument ? null : {icon: null};
+    // a control the delegation found lets go once it has left the document
+    const paint = () => { if (found && !control.isConnected) return off(); const s = stateOf(name); if (s) reflect(control, s, authored, own); };
     const act = ev => {
       const s = stateOf(name);
       if (!s) return;
@@ -358,7 +356,12 @@ export function createCommands({flags = null, bindings = null, fields = createSc
     return {[f.id]: v ?? raw};
   };
 
-  /** bindAll(root = document, attr = 'data-command') -> unbind all. A one-shot pass (call it again for new markup). */
+  // Any [data-command] control (in a shadow root too) is bound the first time it is pointed at, focused, clicked or pressed,
+  // so markup mounted later works without bindAll: one capture delegation per registry, before the control's own listeners
+  const find = e => { const c = e.composedPath().find(n => n.nodeType === 1 && n.hasAttribute('data-command')); if (c && !bound.has(c)) bind(c, c.getAttribute('data-command'), true); };
+  if (doc) cleanups.push(delegate(doc, {pointerover: find, focusin: find, click: find, keydown: find}, true));
+
+  /** bindAll(root = document, attr = 'data-command') -> unbind all. Shows every control's state at once (the delegation binds one when it is first used). */
   const bindAll = (root = globalThis.document, attr = 'data-command') =>
     ((offs) => () => offs.forEach(f => f()))([...root.querySelectorAll(`[${attr}]`)].map(el => bind(el, el.getAttribute(attr))));
 
@@ -376,10 +379,8 @@ export function createCommands({flags = null, bindings = null, fields = createSc
     bind: {value: bind},
     bindAll: {value: bindAll},
     get: {value: stateOf},
-    has: {value: name => stacks.has(name)},
-    /** How many registrations are stacked under a name. */
-    depth: {value: name => stacks.get(name)?.length ?? 0},
-    list: {value: ({all = false, names = null} = {}) => [...stacks.keys()].filter(n => !names || names(n)).map(stateOf).sort((a, b) => a.order - b.order).filter(s => all || !s.suspended)},
+    has: {value: name => regs.has(name)},
+    list: {value: ({all = false, names = null} = {}) => [...regs.keys()].filter(n => !names || names(n)).map(stateOf).sort((a, b) => a.order - b.order).filter(s => all || !s.suspended)},
     /**
      * configure({layers, ask}): `ask(name, meta)` is called instead of running a command with params that a key or a
      * bound control triggered with no payload (the command palette sets it: the params are asked as steps). Returns a
@@ -390,8 +391,8 @@ export function createCommands({flags = null, bindings = null, fields = createSc
       if (ask) { askers.push(ask); return () => { const i = askers.lastIndexOf(ask); if (i >= 0) askers.splice(i, 1); }; }
     }},
     dispose: {value() {
-      for (const rec of [...stacks.values()].flat()) { rec.keyOff?.(); unwatch(rec); }
-      stacks.clear(); unlayers?.(); cleanups.splice(0).forEach(f => f?.());
+      regs.forEach(drop);
+      regs.clear(); unlayers?.(); cleanups.splice(0).forEach(f => f?.());
     }},
   });
 }

@@ -264,6 +264,7 @@ export default {
     'No quick items': 'Hızlı öğe yok',
     Nook: 'nook',
     'Nook is off': 'nook kapalı',
+    'Nook is focused': 'nook odakta',
     'Nook options': 'nook seçenekleri',
     Normal: 'Normal',
     'Not while a dialog is open': 'İletişim kutusu açıkken olmaz',

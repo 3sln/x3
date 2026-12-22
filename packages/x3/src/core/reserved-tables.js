@@ -8,7 +8,6 @@ export const RESERVED = {
     'Mod+Shift+W': 'closes the window', 'Mod+Shift+Q': 'quits the browser',
     'Ctrl+Tab': 'switches tabs', 'Ctrl+Shift+Tab': 'switches tabs', F5: 'reloads the page', F11: 'toggles full screen',
     F12: 'opens developer tools', Tab: 'moves keyboard focus', 'Shift+Tab': 'moves keyboard focus',
-    Escape: 'closes what is open and stops loading',
     'Ctrl+PageUp': 'switches tabs', 'Ctrl+PageDown': 'switches tabs', 'Ctrl+Shift+PageUp': 'moves the tab', 'Ctrl+Shift+PageDown': 'moves the tab',
   },
   mac: {

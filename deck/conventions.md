@@ -23,7 +23,14 @@ Use `<button>`, `<a>`, `<input>`, `<dialog>` and `[popover]` directly, and add o
 <a class="x3-link" href="/help">Help</a>
 ```
 
-- Buttons: `.x3-primary` (one per view), `.x3-secondary`, `.x3-quiet`, `.x3-danger`, and `.x3-plain` for an action nobody needs to notice first (Not now). A role class looks the same on an `<a>` as on a `<button>`. In forced colours `.x3-primary` stays filled, so the main action still stands out. Add `.x3-round` for transport buttons.
+- Buttons: `.x3-primary` (one per view), `.x3-secondary`, `.x3-quiet`, `.x3-danger`, `.x3-ghost` for a tertiary action in the accent colour with no ground or border (Add another, Learn more), and `.x3-plain` for an action nobody needs to notice first (Not now). A role class looks the same on an `<a>` as on a `<button>`. In forced colours `.x3-primary` stays filled, so the main action still stands out, and `.x3-ghost` stays borderless. Add `.x3-round` for transport buttons.
+- Switches: `role="switch"` on a `<button>` (with `aria-checked`) or an `<input type="checkbox">` draws a track and thumb; name it with `aria-label` or a `<label>`. Checked, the track fills with the accent (Highlight in forced colours). It mirrors in right-to-left text.
+- File drop: a `<label class="x3-file-drop">` holding the text, a visible choose control and an `<input type="file">`. The input covers the whole zone, so a dropped file, a tap, a click or Enter on it all pick files, with no script, and the zone shows the focus ring.
+
+```html
+<label class="x3-file-drop">Drop files here or <span class="x3-secondary">Choose files</span>
+  <input type="file" name="files" multiple></label>
+```
 - Text: `.x3-link` for a standalone link, `.x3-prose` for long-form text, `.x3-sr-only` for text only screen readers read.
 - An icon-only button is a role class, an `aria-label` and one icon.
 

@@ -263,6 +263,7 @@ export default {
     'No quick items': 'Tidak ada item cepat',
     Nook: 'Nook',
     'Nook is off': 'Nook nonaktif',
+    'Nook is focused': 'Nook sedang difokuskan',
     'Nook options': 'Opsi nook',
     Normal: 'Normal',
     'Not while a dialog is open': 'Tidak saat dialog terbuka',

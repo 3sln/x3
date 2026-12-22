@@ -32,7 +32,10 @@ toaster.show('Deleted 3 items', {undo: () => restore()});
 
 ```js
 toaster.show('Could not save: you are offline', {kind: 'error', timeout: 0, action: {label: 'Retry', run: save}});
+toaster.show('Playing in another tab', {timeout: 0, action: {label: 'Use here', run: takeOver}});
 ```
+
+An action is any one thing that answers the message: **Retry** after a failure, **Use here** to take a live session over from another tab, **View** for something just made. The toast closes and then `run` runs.
 
 ## Gotchas
 

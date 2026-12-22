@@ -191,6 +191,8 @@ export function createKeys({window: win = globalThis, layers = null, platform, l
       if (NAV.has(e.key) || modified) reset(); else { reset(prefixOf(pending)); e.preventDefault(); return; }
       if (!modified) return;
     }
+    // Escape is the overlays' first (each consumes the one that closes it): a binding gets it only with nothing open
+    if (e.key === 'Escape' && blocker?.all?.some(l => !l.passive)) return;
     const pool = eligible(e, origin).flatMap(b => parsed(b).map(p => ({b, combo: p.combo, chords: p.chords})));
     const first = pool.filter(c => c.chords[0].canon === sig);
     if (!first.length) return;

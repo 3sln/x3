@@ -1,5 +1,5 @@
 // @3sln/x3/feedback: a feedback form for any app. `install(ui, {submit, ...})` returns the driver
-// `{open({anchor}), close(), isOpen, dispose()}` and registers the command `feedback.open` (Alt+Shift+F).
+// `{open({anchor}), close(), isOpen, dispose()}` and registers the command `feedback.open` (Alt+Shift+F; `command: false` for none).
 // The composer (a popover at its anchor, or a bottom sheet on a phone), its attachments and the screenshot session load on
 // first open (./view.js). The app owns delivery: `submit(report, {signal})` resolves on success, throws on failure.
 import {DEV} from '#dev';
@@ -17,7 +17,8 @@ export const KEYS = ['Alt+Shift+F'];
  * `context` (object or function for `report.context`), `attachments: false`, `successMessage`,
  * `toast` (the toast driver: success is a toast instead of an in-form message), `account` (a Cell of the signed-in account's
  * id: one draft per account; null or unset: one for the app),
- * `shortcuts` (default Alt+Shift+F, `false` for none), `share: false` (do not watch for files shared from the system share sheet),
+ * `command: false` (no `feedback.open` command: the app opens the composer with `open()`), `shortcuts` (the command's keys: default
+ * Alt+Shift+F, `false` for none), `share: false` (do not watch for files shared from the system share sheet),
  * `notice` (`{text, title?, version?, accept?, decline?, record?, onDecide?, scope?}`: accepted once through `ui.acknowledge`
  * before the first send; the report's `context.notice` is then `{id, version, hash}`).
  */
@@ -26,7 +27,7 @@ export function install(ui, options = {}) {
 }
 
 function create(ui, options) {
-  const {shortcuts = KEYS} = options;
+  const {shortcuts = KEYS, command = true} = options;
   if (DEV && typeof options.submit !== 'function') throw new TypeError('@3sln/x3/feedback: install(ui, {submit}) needs a submit function');
   const options0 = options;
   let view = null, gen = 0, opening = null;
@@ -75,8 +76,8 @@ function create(ui, options) {
     if (marked(win.location.href)) drain();
     win.launchQueue?.setConsumer?.(p => { if (p?.targetURL && marked(p.targetURL)) drain(); });
   }
-  const off = shortcuts === false ? () => {} : ui.commands.register({
-    name: 'feedback.open', label: i18n.cell(ui.doc.body, t => t('Send feedback'), 'x3.feedback'), icon: 'flag', group: i18n.cell(ui.doc.body, t => t('App'), 'x3'), keys: shortcuts,
+  const off = command === false ? () => {} : ui.commands.register({
+    name: 'feedback.open', label: i18n.cell(ui.doc.body, t => t('Send feedback'), 'x3.feedback'), icon: 'flag', group: i18n.cell(ui.doc.body, t => t('App'), 'x3'), keys: shortcuts || [],
     allowInEditable: true, run: (p, meta) => api.open({anchor: meta?.invoker}),
   });
   return api;

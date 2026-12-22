@@ -31,14 +31,14 @@ export default driver => {
 
     // One item list per row, built when the menu opens.
     const itemsFor = row => [
-      {label: 'Open', icon: 'external', run: () => say(`Opened "${name(row)}".`)},
+      {label: 'Open', icon: 'external', description: 'In a new tab', run: () => say(`Opened "${name(row)}" in a new tab.`)},
       {label: 'Rename', icon: 'edit', run: () => say(`An app would rename "${name(row)}" here.`)},
       {label: 'Move to', icon: 'folder', items: FOLDERS.map(f => ({label: f, disabled: f === row.dataset.folder, run: () => {
         row.dataset.folder = f; row.querySelector('.meta').textContent = f;
       }}))},
       {label: 'Star', checked: row.dataset.starred === 'true', run: () => { row.dataset.starred = String(row.dataset.starred !== 'true'); }},
       '-',
-      {label: 'Delete', icon: 'delete', keys: 'Mod+Backspace', run: () => del(row)},
+      {label: 'Delete', icon: 'delete', keys: 'Mod+Backspace', danger: true, run: () => del(row)},
     ];
 
     // ⋯ button: fill the shared menu for its row just before popovertarget opens it (or moves it there).

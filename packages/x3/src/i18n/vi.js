@@ -262,6 +262,7 @@ export default {
     'No quick items': 'Không có mục nhanh',
     Nook: 'Nook',
     'Nook is off': 'nook đang tắt',
+    'Nook is focused': 'nook đang có tiêu điểm',
     'Nook options': 'Tùy chọn nook',
     Normal: 'Bình thường',
     'Not while a dialog is open': 'Không dùng được khi đang mở hộp thoại',

@@ -37,67 +37,72 @@ test('the real ui.keys accepts the bindings (default keys, remappable)', () => {
   keys.dispose();
 });
 
-test('review bug 1: removing a duplicate pops back to the survivor, not to nothing', async () => {
+test('a name has one registration: the newest replaces it, and the replaced one does not come back', async () => {
   const {c} = make();
   const a = c.register({name: 'x', label: 'A', run: () => 'a'});
   const b = c.register({name: 'x', label: 'B', run: () => 'b'});
   assert.equal(c.get('x').label, 'B');
-  assert.equal(c.depth('x'), 2);
+  assert.equal(c.list({all: true}).length, 1);
   b();
-  assert.equal(c.has('x'), true);
-  assert.equal(c.get('x').label, 'A');
-  assert.equal((await c.invoke('x')).result, 'a');
-  a();
   assert.equal(c.has('x'), false);
   assert.deepEqual(await c.invoke('x'), {ok: false, why: 'unknown command'});
+  a(); // replaced: a no-op
+  assert.equal(c.has('x'), false);
 });
 
-test('removing the OLDER duplicate leaves the newest live, and a double dispose is harmless', () => {
+test('disposing the replaced handle leaves the newest live, and a double dispose is harmless', () => {
   const {c} = make();
   const a = c.register({name: 'x', label: 'A'});
   c.register({name: 'x', label: 'B'});
   a();
   a();
   assert.equal(c.get('x').label, 'B');
-  assert.equal(c.depth('x'), 1);
 });
 
-test('registering the same def object again is a refcount, not a second entry', () => {
+test('a replacement keeps the name\'s place in lists', () => {
+  const {c} = make();
+  c.register({name: 'x', label: 'X'});
+  c.register({name: 'y', label: 'Y'});
+  c.register({name: 'x', label: 'X2'});
+  assert.deepEqual(c.list().map(s => s.label), ['X2', 'Y']);
+});
+
+test('registering the same def object again is a refcount, not a replacement', () => {
   const {c} = make();
   const def = {name: 'x', label: 'A'};
   const one = c.register(def), two = c.register(def);
-  assert.equal(c.depth('x'), 1);
   one();
   assert.equal(c.has('x'), true);
   two();
   assert.equal(c.has('x'), false);
 });
 
-test('keys follow the live registration; the survivor gets its default keys back', () => {
+test('keys follow the live registration; a replaced one\'s keys go with it', () => {
   const {c, bound} = make();
   const a = c.register({name: 'x', keys: ['A']});
   const b = c.register({name: 'x', keys: ['B']});
   assert.deepEqual(bound.get('x').keys, ['B']);
-  b();
-  assert.deepEqual(bound.get('x').keys, ['A']);
   a();
+  assert.deepEqual(bound.get('x').keys, ['B']);
+  b();
   assert.equal(bound.has('x'), false);
 });
 
-test('review bug 6: update() patches in place: a change, never a registry event, same stack slot', async () => {
+test('review bug 6: update() patches in place: a change, never a registry event; a replaced handle\'s update does nothing', async () => {
   const {c} = make();
   const reg = count(c, 'registry'), chg = count(c, 'change');
   const a = c.register({name: 'x', label: 'one'});
-  c.register({name: 'x', label: 'top'});
   await tick();
   reg.n = 0;
   chg.n = 0;
-  a.update({label: 'two'}); // not live: stays under the newest
+  a.update({label: 'two'});
   await tick();
-  assert.equal(c.get('x').label, 'top');
-  assert.equal(c.depth('x'), 2);
+  assert.equal(c.get('x').label, 'two');
   assert.equal(reg.n, 0);
   assert.equal(chg.n, 1);
+  c.register({name: 'x', label: 'top'});
+  a.update({label: 'three'}); // replaced: nothing
+  assert.equal(c.get('x').label, 'top');
 });
 
 // A foreign cell (any library's) that counts its listeners, to prove the registry lets go.
@@ -150,15 +155,16 @@ test('the registry subscribes while registered and lets go on dispose, update an
   const {c} = make();
   const a = counted('A'), b = counted(true), d = counted(false);
   const offA = c.register({name: 'x', label: a, description: b});
-  c.register({name: 'x', label: a}); // stacked: subscribed too, so popping back needs no resubscribe
-  assert.equal(a.listeners, 2);
+  assert.equal(a.listeners, 1);
   assert.equal(b.listeners, 1);
   offA.update({description: d});
   assert.equal(b.listeners, 0, 'update drops the replaced cell');
   assert.equal(d.listeners, 1);
-  offA();
+  c.register({name: 'x', label: a}); // replaces it: the replaced registration's cells are let go
   assert.equal(a.listeners, 1);
   assert.equal(d.listeners, 0);
+  offA();
+  assert.equal(a.listeners, 1, 'disposing the replaced handle touches nothing');
   const e = counted(1);
   c.register({name: 'y', disabled: e, when: e});
   assert.equal(e.listeners, 2);

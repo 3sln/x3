@@ -382,7 +382,7 @@ test('validate: invalid, reserved with reasons, duplicate, context, prefix', () 
   assert.deepEqual(v('Mod+W').problems, [{combo: 'Mod+W', reason: 'reserved', note: 'closes the tab', with: []}]);
   assert.equal(v('Mod+W').ok, false);
   assert.equal(v('Hyper+W').problems[0].reason, 'invalid');
-  assert.equal(v('Escape').ok, false);
+  assert.equal(v('Escape').ok, true, 'Escape is not reserved: a view may bind it (it runs only with no overlay open)');
   assert.equal(v('g Mod+w').problems[0].reason, 'reserved', 'a reserved chord anywhere in a sequence');
   assert.equal(v('Mod+o', {when: 'a'}).problems[0].reason, 'duplicate');
   assert.equal(v('Mod+o', {when: 'a'}).ok, true, 'a duplicate is reported, not refused');

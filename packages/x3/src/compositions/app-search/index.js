@@ -9,7 +9,7 @@
 // `ui.commands` are results (`>`, the top hit) and `ui.prefs` a section of their own, with their live controls.
 // Sources are sections: scores are never compared across them. Failure, timeout and "still searching"
 // are the pick's contract (one final per source), so a failing source reads "unavailable", never "No results".
-import {single, driverOf, uiOf} from '../../internal/driver.js';
+import {single, driverOf, uiOf, turn} from '../../internal/driver.js';
 import {install as picker} from '../pick/index.js';
 import {DEV} from '#dev';
 import {commandRow as cmdRow, runCommand} from '../pick/commands.js'; // shared with the palette
@@ -268,7 +268,7 @@ function define(win) {
       this.sheet = () => sheet;
       const keys = (g('keys') ?? 'Mod+K').split(',').map(k => k.trim()).filter(Boolean);
       const cmds = ui.commands;
-      this.off = keys.length ? cmds.register({
+      this.off = keys.length ? turn(ui, {
         name: `appSearch.open${this.id ? `.${this.id}` : ''}`, label: ui.i18n.cell(this, tr => tr('Search'), 'x3'), icon: 'search', group: ui.i18n.cell(this, tr => tr('App'), 'x3'),
         keys, allowInEditable: true, listed: false, run: () => {
           if (!inline) return p.open();

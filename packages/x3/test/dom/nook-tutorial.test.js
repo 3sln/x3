@@ -77,7 +77,7 @@ async function rig({attrs = {}, kind = 'desktop', steps, plain = false, cmds = [
     title: () => (q('[part=title]')?.hidden ? '' : q('[part=title]')?.textContent ?? ''),
     text: () => q('[part=text]')?.textContent ?? '',
     showing: () => !!q('.x3tour-callout') && !q('.x3tour-callout').hidden,
-    banner: () => f.root.querySelector('.tut'),
+    asked: () => doc.querySelector('dialog[open]'),
     hint: () => f.root.querySelector('.hint'),
     menu: () => f.root.querySelector('x3-popover.menu'),
     click: part => q(`[part=${part}]`).click(),
@@ -114,7 +114,7 @@ describe('nook tour: optional, and how it starts', function () {
     expect(r.f.tutorial).to.equal('off');
     await sleep(1400);
     expect(r.showing(), 'nothing starts by itself').to.equal(false);
-    expect(r.banner()).to.equal(null);
+    expect(r.asked(), 'nor asks').to.equal(null);
     expect(await until(() => r.hint())).to.equal(true, 'the plain first-run hint is untouched');
     r.f.open('options');
     await until(() => r.f.root.querySelector('x3-menu')?.open);
@@ -152,24 +152,26 @@ describe('nook tour: optional, and how it starts', function () {
     expect(await until(r.showing, 6000)).to.equal(true);
   });
 
-  it('offer shows a banner beside the handle; "Not now" counts as seen, "Show me" starts the tour', async () => {
+  it('offer asks once through ui.acknowledge (a modal question, no banner over the page); "Not now" counts as seen, "Show me" starts the tour', async () => {
     const r = await rig({attrs: {tutorial: 'offer'}});
-    expect(await until(r.banner, 6000)).to.equal(true);
+    expect(await until(r.asked, 6000), 'asked').to.equal(true);
+    expect(r.f.root.querySelector('.tut'), 'no banner beside the handle').to.equal(null);
     expect(r.hint()).to.equal(null);
-    const b = r.banner().getBoundingClientRect(), vw = r.win.innerWidth, vh = r.win.innerHeight;
-    expect(b.left >= 0 && b.right <= vw && b.top >= 0 && b.bottom <= vh, 'inside the viewport').to.equal(true);
-    const [no, yes] = r.banner().querySelectorAll('button');
+    const d = r.asked();
+    expect(d.textContent).to.include('Want a quick tour of the nook?');
+    const [no, yes] = d.querySelectorAll('button');
     expect([no.textContent, yes.textContent]).to.deep.equal(['Not now', 'Show me']);
     no.click();
-    expect(r.banner()).to.equal(null);
-    expect(toured(r.f)).to.equal(true);
+    expect(await until(() => toured(r.f)), 'declining counts as seen').to.equal(true);
     expect(r.showing()).to.equal(false);
+    await sleep(2400);
+    expect(r.asked(), 'never asked again').to.equal(null);
 
     const s = await rig({attrs: {tutorial: 'offer'}});
-    expect(await until(s.banner, 6000)).to.equal(true);
-    s.banner().querySelectorAll('button')[1].click();
+    expect(await until(s.asked, 6000)).to.equal(true);
+    s.asked().querySelectorAll('button')[1].click();
     expect(await until(s.showing)).to.equal(true);
-    expect(s.banner()).to.equal(null);
+    expect(s.asked()).to.equal(null);
   });
 
   it('does not start under a modal, and starts when it closes', async () => {

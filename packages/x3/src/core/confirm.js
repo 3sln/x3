@@ -10,7 +10,8 @@ let ids = 0;
 /**
  * Resolves true on confirm, false on cancel, Escape or scrim. `title`, `body`, `confirm` and
  * `cancel` are strings or `tr => message`; the button defaults are the translated OK and Cancel.
- * `danger` styles the confirm button as destructive and focuses Cancel. On a compact screen it is a centred alert (never a sheet) and the
+ * `danger` styles the confirm button as destructive and focuses Cancel; `focus: 'cancel' | 'confirm'` chooses the button that
+ * takes focus first (default: Cancel with `danger`, else Confirm). On a compact screen it is a centred alert (never a sheet) and the
  * buttons fill the row. If the opener is gone or hidden once the caller has acted (a deleted row), focus moves
  * to the first visible control of the nearest ancestor that has one (through shadow hosts), never <body>.
  */
@@ -21,7 +22,7 @@ export const confirm = (ui, dialog, opts) => ask(ui, dialog, opts).then(r => r.o
  * and their `locale`. `gate(shown)`, when given, runs on confirm with the modal still open: it closes once the gate
  * resolves; if the gate throws, `fail` shows under the text and the modal stays open for another try.
  */
-async function ask(ui, dialog, {title, body, confirm: ok, cancel, danger = false, presentation = 'dialog', gate, fail} = {}) {
+async function ask(ui, dialog, {title, body, confirm: ok, cancel, danger = false, focus = danger ? 'cancel' : 'confirm', presentation = 'dialog', gate, fail} = {}) {
   const doc = ui.doc, from = deepActive(doc), up = [];
   for (let n = from; n; n = n.nodeType === 11 ? n.host : n.parentNode) up.push(n); // kept in case the answer removes the opener
   const host = ui.layers.topModal?.container ?? doc.body; // inside an open modal, or it would be inert
@@ -52,7 +53,7 @@ async function ask(ui, dialog, {title, body, confirm: ok, cancel, danger = false
   yes.className = danger ? 'x3-danger' : 'x3-primary'; yes.value = 'ok';
   no.textContent = shown.decline = t(cancel ?? (tr => tr('Cancel')));
   yes.textContent = shown.accept = t(ok ?? (tr => tr('OK')));
-  (danger ? no : yes).setAttribute('autofocus', '');
+  (focus === 'cancel' ? no : yes).setAttribute('autofocus', '');
   row.append(no, yes);
   form.append(row);
   el.append(form);

@@ -18,13 +18,6 @@ import {schemaOf, validate, read, resolved} from '../../core/fields.js';
 export {BUILTIN, FALLBACK, PRESENTATIONS, FAST, defaultRule, paramsOf, read, resolved} from './schema.js';
 
 export const FIELDS_CSS = `
-.x3f-switch{position:relative;flex:none;inline-size:2.75rem;block-size:1.6rem;padding:0;border:1px solid var(--x3-line-strong);border-radius:999px;background:var(--x3-surface-3);cursor:pointer;
-  transition:background-color var(--x3-duration-2) var(--x3-ease-standard)}
-.x3f-switch::before{content:"";position:absolute;inset:-.6rem -.2rem}
-.x3f-switch::after{content:"";position:absolute;inset-block:.15rem;inset-inline-start:.15rem;aspect-ratio:1;border-radius:50%;background:var(--x3-fg-muted);
-  transition:inset-inline-start var(--x3-duration-2) var(--x3-ease-standard)}
-.x3f-switch[aria-checked=true]{background:var(--x3-accent);border-color:var(--x3-accent)}
-.x3f-switch[aria-checked=true]::after{inset-inline-start:calc(100% - 1.45rem);background:var(--x3-accent-ink)}
 .x3f-range{display:inline-flex;align-items:center;gap:var(--x3-space-2)}
 .x3f-c,.x3f-range{inline-size:var(--x3-field-inline-size,auto)}
 .x3f-range input{flex:1;min-inline-size:0}
@@ -33,7 +26,6 @@ export const FIELDS_CSS = `
 .x3f-color{inline-size:var(--x3-field-inline-size,3rem);block-size:2rem;padding:0;border:1px solid var(--x3-fg-muted);border-radius:var(--x3-radius-2);background:none}
 [aria-invalid=true]{border-color:var(--x3-danger)}
 .x3f-reason{display:block;flex:1 0 100%;color:var(--x3-danger-text);font-size:var(--x3-text-sm)}
-@media (forced-colors:active){.x3f-switch{border-color:ButtonText}.x3f-switch[aria-checked=true]{background:Highlight}.x3f-switch::after{background:ButtonText}}
 `;
 
 /** The fields driver for `ui` (one per `ui`): see deck/adaptive-fields.md. */

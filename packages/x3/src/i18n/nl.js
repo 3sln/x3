@@ -264,6 +264,7 @@ export default {
     'No quick items': 'Geen snelle acties',
     Nook: 'nook',
     'Nook is off': 'nook staat uit',
+    'Nook is focused': 'nook heeft de focus',
     'Nook options': 'nook-opties',
     Normal: 'Normaal',
     'Not while a dialog is open': 'Niet terwijl er een dialoogvenster open is',

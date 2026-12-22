@@ -36,3 +36,4 @@ const off = ui.gesture.drag(seekBar, {
 
 - Don't build a drag from `pointermove` on `window`, and don't `preventDefault` the click after it: the claim already swallows it.
 - Each finger is its own pointer; a second finger on a control that already owns one is ignored.
+- A drag claims its pointer with pointer capture, which a synthetic `PointerEvent` cannot take, so tests drive drags with real input: touch through the Chrome DevTools Protocol (`Input.dispatchTouchEvent`) in Chromium, or the test runner's real mouse (Playwright's `page.mouse`) in Firefox.

@@ -936,7 +936,7 @@ describe('nook desktop: the dot\'s arrowed tooltip lands on the dot', () => {
       expect(await until(() => tip()?.matches(':popover-open') && tip().dataset.x3Arrow), `${spot}: shown with an arrow`).to.equal(true);
       await sleep(60);
       const b = h.getBoundingClientRect();
-      expect(b.width, `${spot}: the 16 px dot`).to.be.closeTo(16, 0.5);
+      expect(b.width, `${spot}: the 44 px target around the 16 px dot`).to.be.closeTo(44, 0.5);
       expectAimed(tip(), b, {x: b.left + b.width / 2, y: b.top + b.height / 2}, 2, `${spot} tooltip`);
       h.blur();
       r.ui.tooltips?.hide();

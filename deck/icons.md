@@ -46,7 +46,14 @@ A pin names one exact vendor glyph and ignores the chain: `<x3-icon key="materia
 
 ## Loading
 
-The most common icons ship with the library; the rest load on first use in small groups, keeping their size while empty. A failed one gets `:state(error)` and fires `x3-icon-error`. Use `ui.icons.preload(['play', 'pause'])` before a screen that needs them at once.
+The most common icons ship with the library; the rest load on first use in small groups. An icon takes its final size before its glyph arrives, and before the element itself is defined (a server-rendered page, a script still loading), so text beside it never moves. A failed one gets `:state(error)` and fires `x3-icon-error`.
+
+To have a view's icons drawn on its first frame, preload the keys it shows before you switch to it:
+
+```js
+await ui.icons.preload(['back', 'key', 'delete']); // resolves once their groups have loaded
+showSettings();
+```
 
 On the server, `ssr.iconSvg(key, {label, size, sets})` returns an inline `<svg>`; `await ssr.loadIcons(keys, {sets})` first for icons outside the core set. Pass the set chain in `sets`, since a server cannot read CSS.
 

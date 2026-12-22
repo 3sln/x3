@@ -294,6 +294,7 @@ export default {
     'No quick items': 'Brak szybkich elementów',
     Nook: 'Nook',
     'Nook is off': 'Nook jest wyłączony',
+    'Nook is focused': 'Nook ma fokus',
     'Nook options': 'Opcje nooka',
     Normal: 'Normalna',
     'Not while a dialog is open': 'Niedostępne, gdy otwarte jest okno dialogowe',

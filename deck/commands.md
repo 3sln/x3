@@ -27,10 +27,10 @@ ui.commands.register({
   run: () => playing.setValue(!playing.getValue()),
 });
 
-ui.commands.bindAll(document); // <button data-command="player.toggle"></button>
+// <button data-command="player.toggle">Play</button> anywhere in the page runs it
 ```
 
-`register` returns a function that removes the command; `off.update({label: 'New'})` changes it in place. Pass an array to register several at once.
+`register` returns a function that removes the command; `off.update({label: 'New'})` changes it in place. Pass an array to register several at once. Registering a name again replaces the earlier registration (its keys and cells go with it), and calling the replaced one's remove function does nothing, so a view that registers its commands on every visit never makes duplicates.
 
 A command holds no value. A value the user chooses and keeps (text size, theme) is a [preference](./?c=%2Fpreferences.md); a "Toggle theme" command sets the preference. Content state, such as whether the player is playing, is your app's: a label or icon may follow it, and a toggle button sets its own `aria-pressed`.
 
@@ -58,6 +58,7 @@ flags.track(tableEl, 'table');                                   // table.focuse
 flags.track(playerEl, 'player', {focus: false, visible: true});  // player.visible: on screen
 flags.define('table.editing', {label: 'Editing a cell'});
 flags.set('table.editing', true);                                // a manual flag
+flags.define('history.undo', {label: 'Can undo', default: false}); // its value until the app sets it
 flags.set('history.undo', derive([history], h => h.length > 0)); // or one that follows an app cell
 
 ui.commands.register({
@@ -67,7 +68,7 @@ ui.commands.register({
 });
 ```
 
-`track` returns a function that stops tracking; with dodo, call it in `$detach`. `flags.target(name)` is the tracked element that holds focus. `flags.cell(id)` is the same cell every time.
+`track` returns a function that stops tracking; with dodo, call it in `$detach`. `flags.target(name)` is the tracked element that holds focus. `flags.cell(id)` is the same cell every time. A manual flag reads its `default` (`false` unless you declare one) until the app sets it, so a `when` can use it before the app has booted.
 
 Build a `when` with `all`, `any` and `not` from `@3sln/x3`, so the palette and the [keymap](./?c=%2Fkeymap.md) editor can show its conditions as chips ("Table is focused"). Any other app cell works too; name it with `whenLabel`.
 
@@ -96,6 +97,13 @@ ui.commands.register({
 Keys are skipped while the user types in a text field (unless `allowInEditable`), during IME composition, under a modal or a sheet the command is not in (`overLayers: true` keeps a command's keys working there), and when Space, Enter or an arrow lands on a control that uses it. A shortcut matches the same press on any keyboard layout, and `ui.bindings.format('Mod+Shift+P')` shows it as `⇧⌘P` on Mac and `Ctrl+Shift+P` elsewhere.
 
 When a key moves focus into a text field on the page (`/` to search), Escape there clears what was typed, and the next Escape (or the first, in an empty field) returns focus to where the key was pressed, so the page's letter keys work again. A field that handles Escape itself (`preventDefault()`) keeps it.
+
+**Escape in a view.** Open overlays (dialogs, popovers, menus, sheets, tooltips, the nook) take Escape first: each closes and consumes it. With none open, a view may use Escape for itself, such as clearing its selection before the app steps back. Either bind it (`keys: ['Escape']`: the binding runs only while no overlay is open, whatever its `overLayers`) or handle `keydown` on the view's element and call `preventDefault()`; x3's own page-level Escape handling (the field return above) then leaves the key alone.
+
+```js
+ui.commands.register({name: 'list.deselect', label: 'Clear selection', keys: ['Escape'],
+  when: flags.cell('list.selected'), run: clearSelection});
+```
 
 For a key that runs no command, bind it directly:
 
@@ -135,7 +143,7 @@ A command is unavailable while its `when` does not hold, while it is `disabled`,
 
 ### Buttons
 
-`ui.commands.bind(el, name)` binds one control; `bindAll(root)` binds every `[data-command]` under it (call it again for new markup). A bound control runs the command on click, and shows its state: `aria-disabled` and the reason while unavailable (it stays focusable), `aria-keyshortcuts`, and the command's label and icon when it has no content of its own. For a command with one param, a `<button value>` or a range input supplies it.
+Any control with `data-command="name"` runs that command: x3 binds it the first time it is pointed at, focused, clicked or pressed, in the document and in open shadow roots, so markup you mount later needs no extra call. `ui.commands.bind(el, name)` binds one control yourself, and `bindAll(root)` binds every `[data-command]` under it at once, so each shows its state before anyone touches it (an empty one gets its icon). A bound control runs the command on click, and shows its state: `aria-disabled` and the reason while unavailable (it stays focusable), `aria-keyshortcuts`, and the command's label and icon when it has no content of its own. For a command with one param, a `<button value>` or a range input supplies it.
 
 ### `<x3-command>`
 
@@ -162,6 +170,15 @@ Writes a command's current shortcut into text, for the platform and following th
 
 ## Recipes
 
+**A live value that starts from what the page already knows.** A cell with no value yet makes its commands "Loading…" until it has one. When the page already holds the first value (rendered by the server, or in the boot payload), start the cell with it and let the live source update it from then on:
+
+```js
+const inbox = cell(boot.inbox);                       // the first value, at once
+socket.addEventListener('inbox', e => inbox.setValue(e.detail));
+ui.commands.register({name: 'inbox.next', label: 'Next message', keys: ['j'],
+  disabled: derive([inbox], i => (i.unread ? false : 'Nothing unread')), run: next});
+```
+
 **A command that lives in a dialog.** A `<x3-command>` inside a dialog or popover is available only while that layer is open and on top, so the palette and shortcuts skip it otherwise. From code, pass `register(def, {layer: dialogEl})`.
 
 **Undo that is available only when there is something to undo.** Make a flag follow your history cell and use it as `when`, as in the demo above:
@@ -175,6 +192,5 @@ ui.commands.register({name: 'note.undo', label: 'Undo', keys: ['Mod+Z'], allowIn
 ## Gotchas
 
 - `label`, `icon`, `disabled` and the other display fields take a cell or a constant, never a function: `register` throws in development. So do `value`, `checked`, `options`, `min` and `max` on a command: give it `params`, or make the value a preference.
-- Registering a name that exists stacks the new registration on top; removing it brings the previous one back. Route mounts, two palettes and hot reloads are safe, but the newest registration wins.
 - A palette, search box or menu takes focus, which would turn off the focus flags of the place it was opened from. They call `flags.freeze()` while open, so the commands keep the context the user was in. Do the same in your own command surface, or mark it `data-x3-surface`.
 - Each document has its own `ui`, so an iframe has its own commands, flags and bindings.

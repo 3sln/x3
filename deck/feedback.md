@@ -28,7 +28,7 @@ const fb = feedback.install(ui, {
 helpButton.addEventListener('click', () => fb.open({anchor: helpButton}));
 ```
 
-Install also registers the `feedback.open` command (`Alt+Shift+F`), so it is in the [command palette](./?c=%2Fcommand-palette.md) and the [nook](./?c=%2Fnook.md). On desktop the composer is a popover at its anchor; on a phone it is a bottom sheet above the keyboard.
+Installing the composition registers the `feedback.open` command (`Alt+Shift+F`), so it is in the [command palette](./?c=%2Fcommand-palette.md) and the [nook](./?c=%2Fnook.md). Pass `shortcuts: false` for the command without keys, or `command: false` for no command at all (open it with `fb.open()`). Nothing else in x3 installs it. On desktop the composer is a popover at its anchor; on a phone it is a bottom sheet above the keyboard.
 
 The report is `{type, message, attachments: [{kind: 'screenshot' | 'file', file}], context}`, where `context` holds the page address, title, language, window size and time.
 
@@ -43,6 +43,7 @@ The report is `{type, message, attachments: [{kind: 'screenshot' | 'file', file}
 - `attach(files, {signal})`: prepare or upload picked files; return the files to keep.
 - `maxFiles`, `maxFileBytes`, `accept`: attachment limits and the file picker's filter.
 - `capture: false` or `attachments: false`: no screenshots, or no attachments at all.
+- `command: false`, `shortcuts`: no `feedback.open` command, or its keys (`false` for none).
 
 The draft, attachments included, is kept on this device (IndexedDB, per app, or per account with `account`) until it is sent or discarded, so closing the composer or reloading loses nothing. `fb.addToDraft(files, {kind})` adds files your app got some other way and opens the composer.
 

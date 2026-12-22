@@ -262,6 +262,7 @@ export default {
     'No quick items': 'ไม่มีรายการด่วน',
     Nook: 'nook',
     'Nook is off': 'nook ปิดอยู่',
+    'Nook is focused': 'nook ได้รับโฟกัสอยู่',
     'Nook options': 'ตัวเลือก nook',
     Normal: 'ปกติ',
     'Not while a dialog is open': 'ใช้ไม่ได้ขณะที่กล่องโต้ตอบเปิดอยู่',

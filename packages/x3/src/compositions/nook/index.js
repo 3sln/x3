@@ -35,6 +35,8 @@ export function install(ui, options = {}) {
       preferenceDefs: own.defs,
       /** A cell: whether the connected frame lets people turn the nook off (it gates the `nook.enabled` preference). */
       optional: own.optional,
+      /** A cell: `nook.enabled`'s default (false while the connected frame has `default="off"`). */
+      onByDefault: own.onByDefault,
       blocked: own.blocked,
       css: {frame: sheet(ui, NOOK_CSS)},
       scope: (name, defs, o) => scope(ui, name, defs, o),

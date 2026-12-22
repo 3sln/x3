@@ -263,6 +263,7 @@ export default {
     'No quick items': 'Keine Schnellzugriffe',
     Nook: 'nook',
     'Nook is off': 'nook ist aus',
+    'Nook is focused': 'nook ist fokussiert',
     'Nook options': 'Optionen des nook',
     Normal: 'Normal',
     'Not while a dialog is open': 'Nicht, solange ein Dialog geöffnet ist',

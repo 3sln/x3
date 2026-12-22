@@ -13,6 +13,7 @@
 // Custom states: :state(sheet), :state(top), :state(flip) (placed on the far side), :state(free) (no anchor: centred).
 import {place} from './place.js';
 import {focusTo} from './focus.js';
+import {i18n} from './i18n.js';
 
 export const KEY = Symbol.for('@3sln/x3');
 /** The `ui` installed for the node's document (an element anywhere, in a shadow root too, or the document itself), or null. */
@@ -88,6 +89,7 @@ export function makePopover(win) {
     refreshText() {
       const label = this.getAttribute('label');
       this.shadowRoot.querySelector('.head').textContent = this.#pres === 'sheet' ? label || '' : '';
+      this.shadowRoot.querySelector('.grip').ariaLabel = i18n.text(this, tr => tr('Close'), 'x3'); // named from the start (a sheet's grip closes it)
       if (label) this.setAttribute('aria-label', label);
     }
 

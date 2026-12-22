@@ -17,10 +17,12 @@ const ENABLED = ':is(button,[role=menuitem],[role=menuitemcheckbox],[role=menuit
 const ITEM = ':scope > ' + ENABLED;
 const isMenu = n => n.localName === 'x3-menu';
 
+let ids = 0;
 /**
  * Build menu children from items: `'-'` (separator), `{group}`, or
- * `{label, value?, icon?, keys?, checked?, disabled?, run?, items?}`.
- * `label` is a string or `tr => message` (translated for the menu's locale). `items` is a submenu.
+ * `{label, description?, value?, icon?, keys?, checked?, disabled?, danger?, run?, items?}`.
+ * `label` and `description` (a second, quieter line) are strings or `tr => message` (translated for the menu's locale).
+ * `danger` marks a destructive item. `items` is a submenu.
  */
 export function fillMenu(menu, items) {
   const doc = menu.ownerDocument, ui = uiOf(menu);
@@ -42,6 +44,15 @@ export function fillMenu(menu, items) {
     const label = doc.createElement('span');
     label.textContent = text(it.label);
     b.append(label);
+    if (it.description != null) { // a second line: the name stays the label, the line describes it
+      const n = doc.createElement('span'), d = doc.createElement('small'), id = `x3-mi-${++ids}`;
+      n.id = `${id}-l`; d.id = `${id}-d`;
+      n.textContent = label.textContent; d.textContent = text(it.description);
+      label.replaceChildren(n, d);
+      b.setAttribute('aria-labelledby', n.id);
+      b.setAttribute('aria-describedby', d.id);
+    }
+    if (it.danger) b.classList.add('x3-tone-danger');
     if (it.keys) {
       const k = doc.createElement('kbd');
       k.textContent = showKeys(it.keys, menu);
@@ -58,7 +69,7 @@ export function fillMenu(menu, items) {
       b.setAttribute('aria-haspopup', 'menu');
       b.setAttribute('aria-expanded', 'false');
       const sub = doc.createElement('x3-menu');
-      sub.setAttribute('label', label.textContent); // its name, and its sheet's title
+      sub.setAttribute('label', text(it.label)); // its name, and its sheet's title
       fillMenu(sub, it.items);
       out.push(sub);
     }
@@ -95,7 +106,7 @@ export function makeMenu(win, Popover) {
         this.setAttribute('aria-label', i18n.text(this, tr => tr('Menu'), 'x3'));
       }
     }
-    connectedCallback() { super.connectedCallback(); this.setAttribute('role', 'menu'); }
+    connectedCallback() { super.connectedCallback(); this.setAttribute('role', 'menu'); this.shadowRoot.querySelector('.grip').setAttribute('role', 'menuitem'); } // a menu owns items: its sheet's Close is one
     /** Enabled, visible items of this menu (not those of a submenu). */
     get items() { return [...this.querySelectorAll(ITEM)]; }
 
@@ -201,6 +212,27 @@ export function makeMenu(win, Popover) {
   };
 }
 
+/**
+ * Open a menu from code (a row's menu from a keyboard shortcut): `menu` is an `<x3-menu>` or an item list (built, then
+ * removed once it closes, inside an open modal when there is one). `anchor` is an element or a point `{x, y}`; `label`
+ * names it and titles its sheet. Returns the menu, or null when there is nothing to show or it is already open.
+ */
+export function openMenu(ui, menu, {anchor, label, placement = 'bottom-start'} = {}) {
+  if (!menu || (Array.isArray(menu) && !menu.length)) return null;
+  let el = menu;
+  if (Array.isArray(menu)) {
+    el = ui.doc.createElement('x3-menu');
+    (ui.layers.topModal?.container ?? ui.doc.body).append(el); // inside an open modal, or it would be inert
+    fillMenu(el, menu);
+    el.addEventListener('toggle', e => { if (e.newState === 'closed') el.remove(); });
+  }
+  if (el.open) return null;
+  el.setAttribute('placement', el.getAttribute('placement') || placement);
+  if (label) el.setAttribute('label', label);
+  el.show(anchor);
+  return el;
+}
+
 export const LONG_PRESS = 480;
 
 /**
@@ -212,7 +244,7 @@ export const LONG_PRESS = 480;
  * carries `x3-pressing` while held and while its menu is open. Returns a disposer.
  */
 export function contextMenu(ui, target, menu, {onOpen, for: selector, placement = 'bottom-start', label} = {}) {
-  const win = ui.win, doc = ui.doc;
+  const win = ui.win;
   const ac = new win.AbortController(), o = {signal: ac.signal};
   const added = !target.classList.contains('x3-context');
   if (added) target.classList.add('x3-context'); // -webkit-touch-callout:none (inherited), so iOS's callout does not race ours
@@ -223,22 +255,11 @@ export function contextMenu(ui, target, menu, {onOpen, for: selector, placement 
   const open = (pt, item, source) => {
     const ctx = {item, x: pt.x, y: pt.y, source};
     const made = typeof menu === 'function' ? menu(ctx) : menu;
-    if (!made || (Array.isArray(made) && !made.length)) return press(null);
-    let el = made;
-    if (Array.isArray(made)) {
-      el = doc.createElement('x3-menu');
-      (ui.layers.topModal?.container ?? doc.body).append(el); // inside an open modal, or it would be inert
-      fillMenu(el, made);
-      el.addEventListener('toggle', e => { if (e.newState === 'closed') el.remove(); });
-    }
-    if (el.open) return press(null);
+    if (!made || made.open || (Array.isArray(made) && !made.length)) return press(null);
     onOpen?.(source, item);
-    el.setAttribute('placement', el.getAttribute('placement') || placement);
-    const name = typeof label === 'function' ? label(ctx) : label ?? (item.getAttribute('aria-label') || item.innerText?.trim().split('\n')[0]);
-    if (name) el.setAttribute('label', name);
     press(item);
+    const el = openMenu(ui, made, {anchor: pt, placement, label: typeof label === 'function' ? label(ctx) : label ?? (item.getAttribute('aria-label') || item.innerText?.trim().split('\n')[0])});
     el.addEventListener('x3-close', () => held === item && press(null), {once: true});
-    el.show(pt);
     return el;
   };
 

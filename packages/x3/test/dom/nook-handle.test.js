@@ -51,8 +51,8 @@ const zoneCentre = () => {
   const [x, y] = pts.reduce((b, q) => (Math.hypot(q[0] - c.x, q[1] - c.y) > Math.hypot(b[0] - c.x, b[1] - c.y) ? q : b));
   return {x, y};
 };
-/** The dot as a circle {x, y, r} (client px). */
-const circle = () => { const r = p.f.handle.getBoundingClientRect(); return {x: r.left + r.width / 2, y: r.top + r.height / 2, r: r.width / 2, box: r}; };
+/** The dot as a circle {x, y, r} (client px): what the surfaces are placed against (the small handle's mark is the dot; the large handle is its box). */
+const circle = () => { const r = p.f.anchor.getBoundingClientRect(); return {x: r.left + r.width / 2, y: r.top + r.height / 2, r: r.width / 2, box: r}; };
 /** Emulate the safe area as a page can: core's `--x3-inset-*` on the root (null: the platform's again). */
 const safe = ins => { for (const k of ['left', 'right', 'top', 'bottom']) ins ? p.doc.documentElement.style.setProperty(`--x3-inset-${k}`, `${ins[k]}px`) : p.doc.documentElement.style.removeProperty(`--x3-inset-${k}`); };
 /** The edge a swipe in starts from at `spot`: the side edge at the corners and side middles, the top or bottom at those middles. */
@@ -78,6 +78,7 @@ describe('nook handle: the dot', () => {
     await p.ui.prefs.set('nook.handle', undefined);
     expect(p.f.prefs.handle, 'the default: nothing stored, no app option').to.equal('small');
     expect(DOT, 'small').to.equal(16);
+    expect(h.getBoundingClientRect().width, 'its box is a 44 px target around the dot').to.be.closeTo(44, 0.5);
     expect(c.box.width, 'a circle DOT px across').to.be.closeTo(DOT, 0.5);
     expect(c.box.height).to.be.closeTo(DOT, 0.5);
     expect(c.box.right, 'against the side edge (no inset)').to.be.closeTo(W, 1);
@@ -175,7 +176,7 @@ describe('nook handle: the tap zone', () => {
         expect(a.r - a.l, `${spot}: wide`).to.be.at.least(TAP.min - 0.5);
         expect(a.b - a.t, `${spot}: tall`).to.be.at.least(TAP.min - 0.5);
         expect(a.l >= 0 && a.t >= 0 && a.r <= w && a.b <= h, `${spot}: on screen`).to.equal(true);
-        const r = p.f.handle.getBoundingClientRect();
+        const r = circle().box;
         expect(r.left >= a.l - 0.5 && r.right <= a.r + 0.5 && r.top >= a.t - 0.5 && r.bottom <= a.b + 0.5, `${spot}: holds the dot`).to.equal(true);
       }
       await p.dispose(); p = null;
@@ -189,7 +190,7 @@ describe('nook handle: the tap zone', () => {
     for (const spot of p.f.spots) {
       await p.f.setPosition(spot);
       await frames(2);
-      const a = tapArea(p.f, p.win), r = p.f.handle.getBoundingClientRect(), W = p.win.innerWidth, H = p.win.innerHeight;
+      const a = tapArea(p.f, p.win), r = circle().box, W = p.win.innerWidth, H = p.win.innerHeight;
       expect(a.l >= ins.left - 0.5 && a.r <= W - ins.right + 0.5 && a.t >= ins.top - 0.5 && a.b <= H - ins.bottom + 0.5, `${spot}: in the safe area`).to.equal(true);
       expect(r.left >= a.l - 0.5 && r.right <= a.r + 0.5 && r.top >= a.t - 0.5 && r.bottom <= a.b + 0.5, `${spot}: holds the dot`).to.equal(true);
     }

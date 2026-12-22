@@ -20,6 +20,7 @@ import {DEFAULTS} from './preferences.js';
 import {quickSlots, menuGroups, capFor, quickContext, pinned, prefItems} from './model.js';
 import {SPOTS, ALL, orientationOf, resolveSpot, allowedSpot, edgeOf, placementOf} from './position.js';
 import {cell, derive} from '../../internal/cells.js';
+import {turn} from '../../internal/driver.js';
 
 // Three handles (`nook.handle`, the person's choice). Large: a full circle (`--x3-nook-size` across, 64px by default) centred on the safe area's
 // corner point or on the line of a safe edge, so the viewport clips it to the quarter or half that shows; the element is a
@@ -30,11 +31,13 @@ import {cell, derive} from '../../internal/cells.js';
 // corners and side middles, the top or bottom edge at those middles); a corner dot sits where the two safe edges meet. The
 // safe area is the only source of truth: nothing guesses where a rounded corner is. It is drawn as a small target: an
 // accent ring and centre (`--x3-nook-bg`, else `--x3-accent-graphic`) around a core in the page's background, with a ring of
-// the background outside it, so it stays apart from accent-coloured controls under it. The element is the dot's box, only its drawn pixels take
+// the background outside it, so it stays apart from accent-coloured controls under it. The element is a TARGET px box centred on the dot (the target size), only the dot's drawn pixels take
 // presses, and the mark (hidden) is at its centre, where the hint's tail, the hold ring and the swipe zone measure from. A
 // tap near it is the tap zone's (zone.js). They overlay the app. The move preview and the landing outlines use the same
 // shapes, a little bigger, on the same centres.
 export const DOT = 16;
+/** The small handle's box: a 44 px target around the dot; only the dot takes a press, the tap zone the rest of it. */
+export const TARGET = 44;
 export const NOOK_CSS = `
 :host{display:contents;--nl:var(--x3-inset-left);--nr:var(--x3-inset-right);--nt:var(--x3-inset-top);--nb:var(--x3-inset-bottom)}
 .sp{--s:var(--x3-nook-size,64px);--bw:max(96px,var(--s));--bh:var(--bw);--qx:calc(var(--s) / 4);--qy:var(--qx);--pi:calc((var(--bw) - var(--s)) / 2);position:fixed;z-index:var(--x3-z-chrome);box-sizing:border-box;inline-size:var(--bw);block-size:var(--bh);padding:0;border:0;background:none;color:var(--x3-nook-fg,var(--x3-fg));display:grid;place-items:center;
@@ -53,7 +56,7 @@ export const NOOK_CSS = `
 .sp[data-pos=left-center],.sp[data-pos=right-center]{top:calc(50% + (var(--nt) - var(--nb)) / 2 - var(--bh) / 2)}
 .sp[data-pos=left-center]{left:calc(var(--nl) - var(--bw) / 2);--mx:var(--qx);--my:0px}
 .sp[data-pos=right-center]{right:calc(var(--nr) - var(--bw) / 2);--mx:calc(var(--qx) * -1);--my:0px}
-:host(:not([data-handle=large])) .sp{--d:${DOT}px;--e:calc(${DOT / 2}px - var(--d) / 2);--x3-icon-size:0px;--bw:var(--d);--bh:var(--d);--pi:0px;--mx:0px;--my:0px}
+:host(:not([data-handle=large])) .sp{--d:${TARGET}px;--e:calc(${DOT / 2}px - var(--d) / 2);--x3-icon-size:${DOT}px;--bw:var(--d);--bh:var(--d);--pi:${(TARGET - DOT) / 2}px;--mx:0px;--my:0px}
 :host(:not([data-handle=large])) .sp[data-pos*=right]{right:calc(var(--nr) + var(--e))}
 :host(:not([data-handle=large])) .sp[data-pos*=left]{left:calc(var(--nl) + var(--e))}
 :host(:not([data-handle=large])) .sp[data-pos^=top]{top:calc(var(--nt) + var(--e))}
@@ -141,7 +144,7 @@ function build(win, ui, D) {
 
   win.customElements.define('x3-nook-frame', class X3NookFrame extends win.HTMLElement {
     static observedAttributes = ['app', 'default', 'optional', 'hand', 'blocked-portrait', 'blocked-landscape', 'swipe-zone', 'hint'];
-    #blocked = null; #int; #ov; #root; #handle; #prefs = null; #offs = []; #provide = null; #key = ''; #own = null; #vp = null;
+    #blocked = null; #int; #ov; #root; #handle; #prefs = null; #offs = []; #provide = null; #key = ''; #vp = null;
     #state = cell({mode: 'off', suspended: false, handle: false, prefs: {}, position: null});
     #susp = false; #ix = new Set(); #layers = []; #wired = new Map(); #surf = new Map(); #gen = 0; #idle = null; #hint = null; #says = 0; #tap = null;
 
@@ -160,8 +163,10 @@ function build(win, ui, D) {
     /** The app id: the `app` attribute, else `install(document, {app})`'s (the keymap's saved shortcuts are read for it). */
     get app() { return this.getAttribute('app') || ui.app || 'app'; }
     get prefs() { return {...this.#prefs}; }
-    /** 'on' or 'off': whether the person has the nook on in this app. */
-    get mode() { return this.#prefs && (this.optional ? this.#prefs.enabled : true) ? 'on' : 'off'; }
+    get #mode() { return this.#prefs && (this.optional ? this.#prefs.enabled : true) ? 'on' : 'off'; }
+    #modeCell = null;
+    /** A cell of 'on' or 'off': whether the person has the nook on in this app (the `mode` of `state`). */
+    get mode() { return this.#modeCell ??= derive([this.#state], s => s.mode); }
     /**
      * Whether the app lets people turn the nook off (the `optional` attribute). By default the nook is essential: it is on, there is no
      * off switch in its options, the preferences screen or search, and a remembered "off" is cleared. Allow it only when the app has
@@ -174,7 +179,9 @@ function build(win, ui, D) {
     get state() { return this.#state; }
     /** The scope whose modal the nook is mounted in, or null. */
     /** The element the user reaches the nook by now: the handle (null while off or suspended). */
-    get handle() { return !this.isConnected || this.mode === 'off' || this.#susp ? null : this.#handle; }
+    get handle() { return !this.isConnected || this.#mode === 'off' || this.#susp ? null : this.#handle; }
+    /** What the nook's surfaces are placed against: the dot (the small or hidden handle's mark, the dot's size), or the large handle. */
+    get anchor() { const h = this.handle; return h && this.#ov.dataset.handle !== 'large' ? h.firstChild : h; }
     /** The shadow root the handle and surfaces live in (it never moves). */
     get root() { return this.#root; }
     /** Translate nook chrome text. */
@@ -347,7 +354,7 @@ function build(win, ui, D) {
         if (other) { this.#shut(); other.open(); return opened(other); }
         view = 'menu';
       }
-      const g = this.#gen, from = anchor ?? this.handle, was = this.#surf.get(view);
+      const g = this.#gen, from = anchor ?? this.anchor, was = this.#surf.get(view);
       if (was?.modal && was.isOpen) return was; // nook's own dialog stays one dialog
       const mod = await (view === 'menu' ? import('./menu.js') : view === 'move' ? import('./move.js') : import('./options.js'));
       if (g !== this.#gen || !ok()) return null;
@@ -406,13 +413,13 @@ function build(win, ui, D) {
       const off = derive([st, T('Nook is off'), T('Not while a dialog is open')], (s, no, modal) => (s.mode === 'off' ? no : s.suspended ? modal : false));
       // the options are preferences (nook.*): follow them, here and from other tabs or devices
       this.#defaults();
-      this.#offs.push(() => { this.#own?.(); this.#own = null; });
+      this.#offs.push(() => D?.onByDefault.setValue(true));
       for (const k of Object.keys(DEFAULTS)) this.#offs.push(ui.prefs.cell(`nook.${k}`).onDirty(() => this.#load()));
-      this.#offs.push(ui.commands.register([
+      this.#offs.push(...[
         {name: 'nook.menu', label: T('Open menu'), icon: 'nook', group, listed: false, overLayers: false, disabled: off, run: () => this.open('menu')},
         {name: 'nook.options', label: T('Nook options'), icon: 'settings', group, overLayers: false, disabled: off, run: () => this.open('options')},
         {name: 'nook.move', label: T('Move nook'), icon: 'move', group, overLayers: false, disabled: derive([off, T('Every spot is taken by the app')], (o, no) => o || (this.movable ? false : no)), run: () => this.open('move')},
-      ]));
+      ].map(d => turn(ui, d)));
       const on = (target, type, fn) => { target.addEventListener(type, fn); this.#offs.push(() => target.removeEventListener(type, fn)); };
       on(ui.layers, 'change', this.#sync);
       on(S, 'change', this.#sync); // a scope came or went
@@ -424,6 +431,12 @@ function build(win, ui, D) {
       // the person found the nook: opened by any route (the handle, the tap zone, a swipe, a key, the app's own button), so the
       // first-run hint never shows again; the tour is not the person opening it (it marks it itself when it ends)
       on(this, 'x3-nook-open', e => { if (e.detail?.view !== 'tour' && this.#prefs && !this.#prefs.hinted) this.setPref({hinted: true}); });
+      // `nook.focused`: focus is in the nook (its handle or a surface), for `when` clauses
+      ui.flags.define('nook.focused', {label: ui.i18n.text(this, t => t('Nook is focused'), 'x3.nook'), kind: 'focus'});
+      const focus = e => ui.flags.set('nook.focused', e.type === 'focusin' || this.#root.contains(e.relatedTarget));
+      on(this.#root, 'focusin', focus);
+      on(this.#root, 'focusout', focus);
+      this.#offs.push(() => ui.flags.set('nook.focused', false));
       this.#offs.push(ui.i18n.watch(this.#ov, () => { this.#key = ''; this.#sync(); }));
       this.#load();
       const g = this.#gen, mq = ui.mq;
@@ -461,13 +474,9 @@ function build(win, ui, D) {
       if (mine && mine !== 'auto' && this.#allowed(o).length && mine !== this.position) this.setPref({[o]: this.position});
     }
 
-    // `default="off"` (with `optional`) is the default of nook.enabled while it is connected (a definition stacked on nook's
-    // own). `hand` is the side of the default spot, the bottom corner on the person's side.
-    #defaults() {
-      this.#own?.(); this.#own = null;
-      const defs = D?.preferenceDefs;
-      if (defs && this.getAttribute('default') === 'off') this.#own = ui.prefs.define([{...defs.enabled, default: false}]);
-    }
+    // `default="off"` (with `optional`) is the default of nook.enabled while it is connected (the driver's `onByDefault`
+    // cell). `hand` is the side of the default spot, the bottom corner on the person's side.
+    #defaults() { D?.onByDefault.setValue(this.getAttribute('default') !== 'off'); }
 
     #load() {
       const s = ui.prefs, p = {};
@@ -499,7 +508,7 @@ function build(win, ui, D) {
       const p = this.#prefs, top = ui.layers.topModal, T = s => this.t(s);
       this.#susp = !!top; // a modal dialog or sheet: the handle stays in its spot under the scrim, inert
       this.#migrate();
-      const mode = this.mode, h = this.#handle, spot = this.position;
+      const mode = this.#mode, h = this.#handle, spot = this.position;
       const kind = p.handle === 'large' || p.handle === 'hidden' ? p.handle : 'small', key = `${mode}|${this.#susp}|${spot}|${kind}`;
 
       this.#wire(h);
@@ -529,7 +538,7 @@ function build(win, ui, D) {
       // anchors: hints (the hold strip) and status (toasts, on narrow screens) beside the handle
       this.#provide?.();
       const pl = this.placement;
-      const A = anchors(ui), el = () => this.handle, up = () => !!this.handle;
+      const A = anchors(ui), el = () => this.anchor, up = () => !!this.handle;
       const offs = [
         A.provide('hints', {id: 'nook', priority: 10, element: el, when: up, placement: {row: pl, column: pl}, offset: 10}),
         A.provide('status', {id: 'nook', priority: 10, element: el, when: () => up() && (ui.env().compact || this.#says > 0), placement: pl, offset: 12}),
@@ -538,11 +547,11 @@ function build(win, ui, D) {
       this.#emit();
     };
     #publish() {
-      const s = {mode: this.mode, suspended: this.#susp, handle: !!this.handle, prefs: this.prefs, position: this.position};
+      const s = {mode: this.#mode, suspended: this.#susp, handle: !!this.handle, prefs: this.prefs, position: this.position};
       if (JSON.stringify(s) !== JSON.stringify(this.#state.getValue())) this.#state.setValue(s);
     }
     #emit() {
-      this.#publish(); this.dispatchEvent(new win.CustomEvent('x3-nook-change', {bubbles: true, composed: true, detail: {mode: this.mode, suspended: this.#susp, prefs: this.prefs, position: this.position, orientation: this.orientation}})); }
+      this.#publish(); this.dispatchEvent(new win.CustomEvent('x3-nook-change', {bubbles: true, composed: true, detail: {mode: this.#mode, suspended: this.#susp, prefs: this.prefs, position: this.position, orientation: this.orientation}})); }
 
     /* idle fade of the handle: 45% while a mouse is more than 160 px away */
     #idleOn() {

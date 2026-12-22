@@ -52,7 +52,7 @@ export function hint(nook, ui, own) {
   let stop = null;
   const end = () => {
     stop?.();
-    const a = nook.handle;
+    const a = nook.anchor;
     if (!a || nook.prefs.hinted || nook.prefs.handle === 'hidden') return close(false); // the nook went away, was found, or the person hid the handle
     // a callout aimed at the handle mark's centre (the dot's, or the visible part of the large circle)
     stop = ui.place.track(pop, a, {placement: nook.placement, arrow: {aim: () => { const m = nook.handle?.firstChild?.getBoundingClientRect(); return m && {x: m.left + m.width / 2, y: m.top + m.height / 2}; }},

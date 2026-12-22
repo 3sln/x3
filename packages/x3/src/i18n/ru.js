@@ -287,6 +287,7 @@ export default {
     'No quick items': 'Нет быстрых действий',
     Nook: 'Nook',
     'Nook is off': 'Nook выключен',
+    'Nook is focused': 'Nook в фокусе',
     'Nook options': 'Параметры nook',
     Normal: 'Обычная',
     'Not while a dialog is open': 'Недоступно, пока открыто диалоговое окно',

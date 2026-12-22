@@ -48,46 +48,43 @@ describe('<x3-command>: lifecycle', () => {
     expect(reg.has('t.late2')).to.equal(true);
   });
 
-  it('review bug 1: duplicates stack, and removing the newest pops back to the survivor', () => {
+  it('a second element with the same name replaces the first; removing the newer one removes the name', () => {
     const a = mount('<x3-command name="t.dup" label="A"></x3-command>');
     const b = mount('<x3-command name="t.dup" label="B"></x3-command>');
     expect(reg.get('t.dup').label).to.equal('B');
     b.remove();
-    expect(reg.has('t.dup')).to.equal(true);
-    expect(reg.get('t.dup').label).to.equal('A');
+    expect(reg.has('t.dup'), 'the replaced registration does not come back').to.equal(false);
     a.remove();
     expect(reg.has('t.dup')).to.equal(false);
   });
 
-  it('review bug 1: removing the older duplicate keeps the newest live', () => {
+  it('removing the replaced element keeps the newest live', () => {
     const a = mount('<x3-command name="t.dup2" label="A"></x3-command>');
     mount('<x3-command name="t.dup2" label="B"></x3-command>');
     a.remove();
     expect(reg.get('t.dup2').label).to.equal('B');
-    expect(reg.depth('t.dup2')).to.equal(1);
   });
 
-  it('review bug 1: a JS registration and an element stack together', () => {
+  it('an element replaces a JS registration of the same name (and the other way round)', () => {
     const off = reg.register({name: 't.mix', label: 'JS', run: () => {}});
     offs.push(off);
     const h = mount('<x3-command name="t.mix" label="El"></x3-command>');
     expect(reg.get('t.mix').label).to.equal('El');
+    off();
+    expect(reg.get('t.mix').label, 'disposing the replaced JS handle is a no-op').to.equal('El');
     h.remove();
-    expect(reg.get('t.mix').label).to.equal('JS');
+    expect(reg.has('t.mix')).to.equal(false);
   });
 
   it('review bug 6: a state attribute (disabled) is a patch, not a re-registration', async () => {
-    const lower = mount('<x3-command name="t.tog" label="Lower"></x3-command>');
     const h = mount('<x3-command name="t.tog" label="Top"></x3-command>');
     await tick();
     const registry = count('registry'), change = count('change');
     const rec = reg.get('t.tog');
     h.firstElementChild.setAttribute('disabled', 'Not now');
-    lower.firstElementChild.setAttribute('disabled', ''); // the buried one, too
     await tick();
     expect(registry.n).to.equal(0);
     expect(change.n).to.be.greaterThan(0);
-    expect(reg.depth('t.tog')).to.equal(2);
     expect(reg.get('t.tog').element === rec.element).to.equal(true); // still the same live registration, same order
     expect(reg.get('t.tog').order).to.equal(rec.order);
     expect(reg.get('t.tog').unavailable).to.equal('Not now');
@@ -95,19 +92,20 @@ describe('<x3-command>: lifecycle', () => {
     expect(reg.get('t.tog').enabled).to.equal(true);
   });
 
-  it('a label or keys attribute patches in place and keeps its stack position', async () => {
+  it('a label or keys attribute patches in place; on a replaced element it changes nothing', async () => {
     const lower = mount('<x3-command name="t.pos" label="Lower" keys="Alt+Shift+Y"></x3-command>');
-    mount('<x3-command name="t.pos" label="Top"></x3-command>');
     await tick();
     const registry = count('registry');
     lower.firstElementChild.setAttribute('label', 'Changed');
     lower.firstElementChild.setAttribute('keys', 'Alt+Shift+Z');
     await tick();
     expect(registry.n).to.equal(0);
-    expect(reg.get('t.pos').label).to.equal('Top'); // the newest is still live
-    lower.nextElementSibling.remove();
     expect(reg.get('t.pos').label).to.equal('Changed');
     expect(reg.get('t.pos').keys).to.deep.equal(['Alt+Shift+Z']);
+    mount('<x3-command name="t.pos" label="Top"></x3-command>');
+    lower.firstElementChild.setAttribute('label', 'Again');
+    await tick();
+    expect(reg.get('t.pos').label, 'the newest is live').to.equal('Top');
   });
 
   it('review bug 2: `hidden` keeps the app meaning; `unlisted` is what hides it from lists', () => {
@@ -203,7 +201,7 @@ describe('<x3-command>: x3-invoke', () => {
 });
 
 describe('keys: default bindings, remappable', () => {
-  it('a keys attribute runs the command; the survivor takes the key back after a duplicate leaves', async () => {
+  it('a keys attribute runs the command; a replaced element\'s key goes with it', async () => {
     const seen = [];
     const l = e => seen.push(e.target.getAttribute('label'));
     document.addEventListener('x3-invoke', l);
@@ -214,7 +212,7 @@ describe('keys: default bindings, remappable', () => {
     await sendKeys({press: 'Alt+Shift+K'});
     b.remove();
     await sendKeys({press: 'Alt+Shift+K'});
-    expect(seen).to.deep.equal(['B', 'A']);
+    expect(seen).to.deep.equal(['B']);
   });
 
   it('remapping through the key-bindings driver moves the binding; a disabled command ignores its key', async () => {
@@ -320,15 +318,14 @@ describe('bind and bindAll', () => {
     expect(got).to.deep.equal([1, 2]);
   });
 
-  it('a bound control follows the stack: the survivor repaints it after the duplicate leaves', async () => {
+  it('a bound control follows the live registration: a replacement repaints it', async () => {
     offs.push(reg.register({name: 't.b4', label: 'Under'}));
-    const top = reg.register({name: 't.b4', label: 'Over'});
     const btn = mount("<button><i></i></button>").firstElementChild;
     offs.push(reg.bind(btn, 't.b4'));
-    expect(btn.getAttribute('aria-label')).to.equal('Over');
-    top();
-    await tick();
     expect(btn.getAttribute('aria-label')).to.equal('Under');
+    offs.push(reg.register({name: 't.b4', label: 'Over'}));
+    await tick();
+    expect(btn.getAttribute('aria-label')).to.equal('Over');
   });
 
   it('review bug 20: a role=button div is activated with Space and Enter', async () => {

@@ -292,7 +292,6 @@ describe('palette: <x3-command-palette>', () => {
   it('review bug 1: removing a second palette element leaves palette.open working', async () => {
     const a = mount('<x3-command-palette keys="Alt+Shift+J"></x3-command-palette>');
     const b = mount('<x3-command-palette keys="Alt+Shift+K"></x3-command-palette>');
-    expect(cmds.depth('palette.open')).to.equal(3); // the service's, a's and b's
     expect(ui.bindings.keysOf('palette.open')).to.deep.equal(['Alt+Shift+K']);
     b.remove();
     expect(ui.bindings.keysOf('palette.open')).to.deep.equal(['Alt+Shift+J']);

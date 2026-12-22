@@ -60,7 +60,7 @@ async function page({w = 390, h = 560, hint, attr, dir = 'ltr', touch = false, t
 const markOf = p => { const m = p.f.handle.firstChild.getBoundingClientRect(); return {x: m.left + m.width / 2, y: m.top + m.height / 2}; };
 /** The arrow faces the handle and its tip lands on the handle's centre less the gap (4 px off the handle's box); the banner is on screen. */
 function aimed(p, label) {
-  const s = expectAimed(p.hint(), p.f.handle.getBoundingClientRect(), markOf(p), 4, label), a = tapArea(p.f, p.win), m = markOf(p);
+  const s = expectAimed(p.hint(), p.f.anchor.getBoundingClientRect(), markOf(p), 4, label), a = tapArea(p.f, p.win), m = markOf(p);
   expect(Math.hypot(s.tip.x - m.x, s.tip.y - m.y), `${label}: the tip is by the dot`).to.be.below(24);
   expect(s.tip.x, `${label}: toward the tap zone`).to.be.within(a.l - 6, a.r + 6);
   expect(s.tip.y, `${label}: toward the tap zone`).to.be.within(a.t - 6, a.b + 6);
@@ -227,7 +227,7 @@ describe('nook first-run banner: where it is', () => {
     for (const spot of ['bottom-right', 'bottom-left', 'top-left', 'top-right']) {
       await p.f.setPosition(spot);
       await frames(4);
-      const r = p.f.handle.getBoundingClientRect();
+      const r = p.f.anchor.getBoundingClientRect();
       expect(spot.startsWith('top') ? r.top : p.win.innerHeight - r.bottom, `${spot}: on the end safe edge`).to.be.closeTo(spot.startsWith('top') ? 47 : 34, 1);
       aimed(p, `safe ${spot}`);
     }

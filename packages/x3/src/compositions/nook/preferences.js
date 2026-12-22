@@ -24,6 +24,7 @@ export function nookPreferences(ui, {fields: fl, keymap}) {
   const spots = o => derive([blocked[o], C('Automatic'), ...SPOTS[o].map(p => C(NAMES[p]))], (b, auto, ...labels) =>
     [{value: 'auto', label: auto}, ...SPOTS[o].map((p, i) => ({value: p, label: labels[i]})).filter(x => !b.split(' ').includes(x.value))]);
   const group = C('Nook'), optional = cell(false); // whether the app lets people turn the nook off (the frame sets it)
+  const onByDefault = cell(DEFAULTS.enabled); // `nook.enabled`'s default: false while the frame says `default="off"` (the frame sets it)
   // what can fill a quick slot: the commands and the preferences that ask for the nook (`quick`)
   const items = () => [...commands.list({all: true}), ...prefItems(preferences, g => commands.groupInfo(g)?.icon)];
   const offType = fl.type('nook.slots', slotsType(ui, items, [commands, preferences]));
@@ -50,7 +51,7 @@ export function nookPreferences(ui, {fields: fl, keymap}) {
   ];
   const defs = {}, now = [], on = derive([preferences.cell('nook.enabled')], v => v !== false); // while the nook is off, its own options are hidden
   for (const {touch: t, keys: k, ...d} of list) {
-    defs[d.id] = {group, default: DEFAULTS[d.id], ...(d.id === 'enabled' ? {} : {when: on}), ...d, id: `nook.${d.id}`};
+    defs[d.id] = {group, default: d.id === 'enabled' ? onByDefault : DEFAULTS[d.id], ...(d.id === 'enabled' ? {} : {when: on}), ...d, id: `nook.${d.id}`};
     // touch-only options where there is a touch screen (the touch layer adds them when attached elsewhere)
     if (t ? touch && (d.id !== 'haptics' || 'vibrate' in win.navigator) : !k || (keymap && !touchOnly)) now.push(defs[d.id]);
   }
@@ -70,7 +71,7 @@ export function nookPreferences(ui, {fields: fl, keymap}) {
   };
   const offOptional = optional.onDirty(() => sync()), unwatch = ui.i18n.watch(ui.doc.documentElement, () => sync(true));
   sync();
-  return {defs, optional, blocked, dispose() { offOptional(); unwatch(); reg?.(); off(); offType(); for (const [t, type] of [[ui.bindings, 'change'], [commands, 'registry']]) t.removeEventListener(type, rekey); }};
+  return {defs, optional, onByDefault, blocked, dispose() { offOptional(); unwatch(); reg?.(); off(); offType(); for (const [t, type] of [[ui.bindings, 'change'], [commands, 'registry']]) t.removeEventListener(type, rekey); }};
 }
 
 const list = v => Array.isArray(v) && v.every(n => typeof n === 'string');
