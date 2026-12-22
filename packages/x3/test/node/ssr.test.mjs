@@ -198,3 +198,75 @@ test('the page kit loads neither the registries nor the sheets module (its CSS c
   const banned = ['sheets', 'flags', 'bindings', 'commands', 'prefs', 'stores', 'fields', 'registries', 'install'].map(n => `core/${n}.js`);
   assert.deepEqual(graph.filter(f => banned.includes(f)), []);
 });
+
+// ---- P5.107: status pieces ----
+
+test('base styles the status pieces with no script; tones come after the pieces they recolour; no color-mix', () => {
+  const base = baseCss();
+  for (const s of ['.x3-badge', '.x3-callout', '.x3-state', ':where(progress,meter,.x3-segments)', '::-webkit-progress-value', '::-moz-progress-bar',
+    '::-webkit-meter-optimum-value', ':-moz-meter-sub-optimum', '.x3-segments', '.x3-legend', '.x3-meter', '.x3-spinner',
+    '@keyframes x3-sweep', '@keyframes x3-spin', '@keyframes x3-pulse', '@media (prefers-reduced-motion:reduce)']) assert.ok(base.includes(s), s);
+  const tone = base.indexOf(':where(.x3-tone-info)');
+  for (const piece of [':where(.x3-badge){', ':where(.x3-callout){', ':where(progress,meter,.x3-segments){']) assert.ok(base.indexOf(piece) < tone, piece);
+  assert.ok(base.includes(':where(.x3-tone-attention){--x3-tone-soft:var(--x3-danger-soft);--x3-tone-text:var(--x3-danger-text)'), 'attention is the status red');
+  assert.ok(!base.includes('x3-tone-danger){--x3-tone'), 'no danger tone for status');
+  const forced = base.slice(base.lastIndexOf('@media (forced-colors:active){'));
+  for (const s of ['.x3-badge', ':where(progress,meter,.x3-segments){forced-color-adjust:none', ':where(.x3-spinner){forced-color-adjust:none']) assert.ok(forced.includes(s), s);
+  assert.ok(!/color-mix/.test(base));
+  assert.ok(!styleText().includes('@container'), 'the server sheet still has no container queries');
+});
+
+test('badge: a span with the tone class and an optional icon, escaped; neutral has no class; an unknown tone throws', () => {
+  assert.equal(ssr.badge('Trial'), '<span class="x3-badge">Trial</span>');
+  assert.equal(ssr.badge('Trial', {tone: 'neutral'}), '<span class="x3-badge">Trial</span>');
+  assert.equal(ssr.badge('<b>', {tone: 'attention'}), '<span class="x3-badge x3-tone-attention">&lt;b&gt;</span>');
+  assert.match(ssr.badge('Past due', {tone: 'warning', icon: 'warning'}), /^<span class="x3-badge x3-tone-warning"><svg class="x3-icon"[^>]*aria-hidden="true">.*<\/svg>Past due<\/span>$/);
+  assert.throws(() => ssr.badge('x', {tone: 'danger'}), TypeError);
+});
+
+test('callout: the tone icon, title, text, actions (link, posted form, button) and a dismiss', () => {
+  const html = ssr.callout({tone: 'warning', title: 'Storage almost full', text: 'You have used 9.1 GB.', id: 'c',
+    actions: [{label: 'Manage', href: '/storage?a=1&b=2'}, {label: 'Upgrade', action: '/upgrade', name: 'plan', value: 'pro', primary: true}, {label: 'Later', attrs: {'data-command': 'n.later'}}],
+    dismiss: {action: '/dismiss', name: 'notice', value: 'storage'}});
+  assert.ok(html.startsWith(`<div class="x3-callout x3-tone-warning" id="c">${ssr.iconSvg('warning')}`), html);
+  assert.ok(html.includes('<div><div><strong>Storage almost full</strong><p>You have used 9.1 GB.</p></div>'), html);
+  assert.ok(html.includes('<a class="x3-secondary" href="/storage?a=1&amp;b=2">Manage</a>'));
+  assert.ok(html.includes('<form method="post" action="/upgrade"><button type="submit" class="x3-primary" name="plan" value="pro">Upgrade</button></form>'));
+  assert.ok(html.includes('<button type="button" class="x3-secondary" data-command="n.later">Later</button>'));
+  assert.ok(html.endsWith(`</div><form method="post" action="/dismiss"><button type="submit" class="x3-quiet" aria-label="Dismiss" name="notice" value="storage">${ssr.iconSvg('close')}</button></form></div>`), 'the dismiss form is last');
+  const live = ssr.callout({text: 'Saved', icon: false, role: 'status', dismiss: {label: 'Close'}});
+  assert.ok(live.startsWith('<div class="x3-callout" role="status"><div><div><p>Saved</p></div></div>'), live);
+  assert.ok(live.includes('<button type="button" class="x3-quiet" aria-label="Close" data-x3-dismiss hidden>'), 'script-only: hidden until the page kit');
+  for (const [t, key] of [['info', 'info'], ['success', 'check'], ['attention', 'error'], [undefined, 'info']]) {
+    assert.ok(ssr.callout({tone: t, text: 'x'}).includes(ssr.iconSvg(key)), `${t}: ${key}`);
+  }
+});
+
+test('progress and spinner: a labelled native progress with its value line; indeterminate without a value', () => {
+  assert.equal(ssr.progress({label: 'Uploading', value: 3, max: 8, text: '3 of 8 files', id: 'up'}),
+    '<div class="x3-meter"><label for="up">Uploading</label><span id="up-value">3 of 8 files</span>'
+    + '<progress id="up" max="8" value="3" aria-describedby="up-value"></progress></div>');
+  assert.ok(ssr.progress({label: 'Export', id: 'ex'}).includes('<progress id="ex"></progress>'), 'indeterminate');
+  assert.ok(ssr.progress({label: 'Sync', value: 0, id: 's', tone: 'attention'}).includes('<progress id="s" class="x3-tone-attention" value="0">'));
+  assert.equal(ssr.spinner({label: 'Saving'}), '<progress class="x3-spinner" aria-label="Saving"></progress>');
+  assert.equal(ssr.spinner(), '<span class="x3-spinner" aria-hidden="true"></span>');
+});
+
+test('meter: native thresholds and its value line; with parts, a segmented bar of shares and a legend as its text', () => {
+  assert.equal(ssr.meter({label: 'Storage', value: 9.1, max: 10, low: 7, high: 9, optimum: 0, text: '9.1 GB of 10 GB', id: 'st'}),
+    '<div class="x3-meter"><label for="st">Storage</label><span id="st-value">9.1 GB of 10 GB</span>'
+    + '<meter id="st" max="10" low="7" high="9" optimum="0" value="9.1" aria-describedby="st-value"></meter></div>');
+  const parts = ssr.meter({label: 'Storage', max: 10, text: '7.5 GB of 10 GB', id: 'sg',
+    parts: [{label: 'Mail', value: 4.5, text: '4.5 GB'}, {label: 'Files <x>', value: 2 / 3}, {label: 'Over', value: 20}]});
+  assert.ok(parts.startsWith('<div class="x3-meter" role="group" aria-labelledby="sg-label"><span id="sg-label">Storage</span><span>7.5 GB of 10 GB</span>'), parts);
+  assert.ok(parts.includes('<div class="x3-segments" aria-hidden="true"><span style="--x3-share:45%"></span><span style="--x3-share:6.67%"></span><span style="--x3-share:100%"></span></div>'));
+  assert.ok(parts.endsWith('<ul class="x3-legend"><li>Mail 4.5 GB</li><li>Files &lt;x&gt;</li><li>Over</li></ul></div>'));
+});
+
+test('state: a content state with an icon or a spinner, words and actions', () => {
+  assert.equal(ssr.state({busy: true, title: 'Connecting…', role: 'status'}),
+    '<div class="x3-state" role="status"><span class="x3-spinner" aria-hidden="true"></span><strong>Connecting…</strong></div>');
+  const away = ssr.state({icon: 'warning', title: 'Open in another tab', text: 'Use it here?', actions: [{label: 'Use here', primary: true, attrs: {'data-command': 'live.useHere'}}]});
+  assert.ok(away.startsWith(`<div class="x3-state">${ssr.iconSvg('warning')}<strong>Open in another tab</strong><p>Use it here?</p><div>`), away);
+  assert.ok(away.includes('<button type="button" class="x3-primary" data-command="live.useHere">Use here</button>'));
+});

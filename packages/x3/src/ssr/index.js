@@ -6,6 +6,7 @@ import {styleText as sheetsText} from '../core/sheets.js';
 import {themeCss} from '../theme/css.js';
 import {iconSvg, iconPreloads, loadIcons, iconData} from './icons.js';
 import {esc, select, textarea, choices, stepper, secret, toast} from './fields.js';
+import {badge, callout, progress, spinner, meter, state} from './status.js';
 
 /**
  * norm + default tokens + base + anim: exactly what install() would adopt. With `theme` (what `themeCss` takes, such as
@@ -31,6 +32,8 @@ export const ssr = {
   /** The loaded glyphs of `keys` as a JSON `<script>`, so script on the page draws them with no shard load. */
   iconData,
   select, textarea, choices, stepper, secret, toast,
+  /** Status pieces: badges, callouts, progress bars and spinners, meters, and content states (empty, error, connecting). */
+  badge, callout, progress, spinner, meter, state,
   /** The app's scheme key, `x3:v1:app:<app>:scheme`. */
   schemeKey,
   /** Applies the app's stored `color-scheme` ('light' | 'dark', under `schemeKey(app)`) to <html> before first paint. */

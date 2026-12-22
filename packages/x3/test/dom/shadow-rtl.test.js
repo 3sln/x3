@@ -43,9 +43,11 @@ import tooltip from '../../../../deck/demos/tooltip.js';
 import ownedInput from '../../../../deck/demos/owned-input.js';
 import serverPage from '../../../../deck/demos/server-page.js';
 import tableDemo from '../../../../deck/demos/table.js';
+import statusDemo from '../../../../deck/demos/status.js';
+import connectionDemo from '../../../../deck/demos/connection.js';
 
 const DEMOS = {commands, 'app-context-flags': appContextFlags, 'complex-views': complexViews, dialog, gesture, i18n: i18nDemo, icons, install: installDemo, keymap: keymapDemo, menu, 'menu-grid': menuGrid, motion, nook, 'nook-desktop': nookDesktop, 'nook-touch': nookTouch, 'nook-lab': nookLab, 'place-basic': placeBasic,
-  'command-palette': commandPalette, pick, popover, 'theme-playground': themePlayground, toast, tour: tourDemo, tokens, tooltip, toolbar, 'app-search': appSearch, 'adaptive-fields': adaptiveFields, select: selectDemo, preferences: preferencesDemo, feedback: feedbackDemo, 'owned-input': ownedInput, 'server-page': serverPage, table: tableDemo};
+  'command-palette': commandPalette, pick, popover, 'theme-playground': themePlayground, toast, tour: tourDemo, tokens, tooltip, toolbar, 'app-search': appSearch, 'adaptive-fields': adaptiveFields, select: selectDemo, preferences: preferencesDemo, feedback: feedbackDemo, 'owned-input': ownedInput, 'server-page': serverPage, table: tableDemo, status: statusDemo, connection: connectionDemo};
 
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const frames = (n = 3) => new Promise(r => { const f = () => (n-- > 0 ? requestAnimationFrame(f) : r()); f(); });

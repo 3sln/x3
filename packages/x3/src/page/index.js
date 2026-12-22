@@ -2,7 +2,7 @@
 // sets up the `ui` object without the registries (no commands, key bindings, flags or preferences), icons, tooltips,
 // gestures or menus built from code, so server-rendered
 // `<x3-menu>`, `<x3-popover>` and `<x3-dialog>` upgrade, and enhances the markup the ssr helpers write: notices
-// become toasts, dialog invokers open sheets on phones, Copy and the stepper's buttons appear where they work.
+// become toasts, dialog invokers open sheets on phones, Copy, the stepper's buttons and a callout's dismiss appear where they work.
 // The shadow roots' sheets are read from the server's `<style data-x3>`, so this bundle carries no copy of x3's CSS.
 // A later `install(document)` adds the rest to the same `ui`.
 import {openUi, registryOf} from '../core/ui.js';
@@ -32,7 +32,7 @@ export function page(doc = globalThis.document, options = {}) {
   const enhance = (root = doc) => {
     const copies = !!win.navigator.clipboard?.writeText; // feature detection: a page without the clipboard keeps the field to copy by hand
     for (const b of root.querySelectorAll('[data-x3-copy]')) b.hidden = !copies;
-    for (const b of root.querySelectorAll('[data-x3-step]')) b.hidden = false;
+    for (const b of root.querySelectorAll('[data-x3-step],[data-x3-dismiss]')) b.hidden = false;
     for (const el of root.querySelectorAll('[data-x3-toast]:not([hidden])')) {
       const a = el.querySelector('a[href],button'), text = el.cloneNode(true);
       text.querySelector('a[href],button')?.remove();
@@ -43,8 +43,14 @@ export function page(doc = globalThis.document, options = {}) {
   };
 
   doc.addEventListener('click', e => {
-    const b = e.target.closest?.('[data-x3-copy],[data-x3-step],[commandfor]');
+    const b = e.target.closest?.('[data-x3-copy],[data-x3-step],[data-x3-dismiss],[commandfor]');
     if (!b || b.disabled) return;
+    if (b.hasAttribute('data-x3-dismiss')) { // the callout goes; the app remembers it from the event
+      const box = b.closest('.x3-callout') ?? b.parentElement;
+      box.dispatchEvent(new win.CustomEvent('x3-dismiss', {bubbles: true, composed: true, detail: {id: box.id}}));
+      box.remove();
+      return;
+    }
     const target = doc.getElementById(b.dataset.x3Copy ?? b.getAttribute('aria-controls') ?? b.getAttribute('commandfor'));
     if (b.hasAttribute('data-x3-copy')) {
       win.navigator.clipboard.writeText(target?.value ?? target?.textContent ?? '').then(() => toast.show(b.dataset.copied || 'Copied'), () => {});

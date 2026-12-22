@@ -54,10 +54,16 @@ Each helper returns a native control inside a `.x3-field`: a label, the control,
 | `ssr.stepper({value, min, max, step, decrease, increase})` | An `<input type="number">` with − and + buttons |
 | `ssr.secret(value, {label, id, copy, copied})` | A read-only field to select and copy, with a Copy button |
 | `ssr.toast(message, {action: {label, href}, kind, timeout})` | A status line, shown as a toast once the page kit runs |
+| `ssr.badge(text, {tone, icon})` | A status badge ([Status](./?c=%2Fstatus.md)) |
+| `ssr.callout({tone, title, text, icon, actions, dismiss, role})` | A callout with the tone's icon. `actions`: `{label, href}` links, `{label, action, name, value}` buttons that post a form, or `{label, attrs}` buttons for script; `primary: true` on one |
+| `ssr.progress({label, value, max, text, tone})` | A labelled `<progress>` with its value line; indeterminate without `value` |
+| `ssr.spinner({label})` | A spinner: named by `label`, or hidden beside words |
+| `ssr.meter({label, value, max, low, high, optimum, text, parts})` | A labelled `<meter>`, or with `parts` (`{label, value, text}`) a segmented bar and its legend |
+| `ssr.state({icon, busy, title, text, actions, role})` | A content state: empty, an error, or connecting with `busy` ([Media and content states](./?c=%2Fmedia-empty-states.md)) |
 
 Every control takes `name`, `label` (`legend` for choices), `id` (default `name`), `value`, `hint`, `error`, `required`, `disabled` and `attrs` (more attributes for the control). The button labels (`decrease`, `increase`, `copy`, `copied`) default to English; pass your own translations.
 
-Without script, x3's stylesheet styles checkboxes, radios, switches (`role="switch"` on a checkbox), fieldsets and legends, `<details>` and `<summary>`, selects and text fields: focus ring, disabled, invalid (`aria-invalid` or the browser's own check after an edit), light and dark, right-to-left and forced colours. The stepper's buttons and Copy stay hidden until the page kit shows them; without script the reader types the number, or selects the code and copies it.
+Without script, x3's stylesheet styles checkboxes, radios, switches (`role="switch"` on a checkbox), fieldsets and legends, `<details>` and `<summary>`, selects and text fields: focus ring, disabled, invalid (`aria-invalid` or the browser's own check after an edit), light and dark, right-to-left and forced colours. The stepper's buttons, Copy and a callout's dismiss without `action` stay hidden until the page kit shows them; without script the reader types the number, or selects the code and copies it.
 
 A select stays a native `<select>` with the page kit too. For a filter on long lists, icons, detail lines and a bottom sheet on phones, use `<x3-select>` with `install(document)` ([Select](./?c=%2Fselect.md)).
 
@@ -88,6 +94,7 @@ Without script the menu is a native popover beside its button, and the dialog a 
 - **Sheets**: a `command="show-modal"` invoker opens its dialog through `ui.dialog`, so on a phone it is a bottom sheet with a grip ([Dialog](./?c=%2Fdialog.md)).
 - **Copy** appears where the page can write to the clipboard, copies the secret and shows the `copied` toast.
 - **Stepper** buttons appear and step the number, firing `input` and `change`.
+- **Dismiss**: a callout's ✕ from `ssr.callout({dismiss: {}})` appears, removes the callout and fires `x3-dismiss` (bubbling, `detail: {id}`) on it. Listen for it to remember the dismiss; with `dismiss: {action}` the ✕ posts to your server instead and works without script.
 
 The kit needs `ssr.head()` in the page: its elements' styles come from that stylesheet. Call `enhance(root)` after you add server-rendered markup to the page. The kit sets up no commands, key bindings, flags or preferences, no `<x3-icon>` (draw icons with `ssr.iconSvg`), no `data-tip` tooltips, and no `ui.openMenu` or `ui.contextMenu`; calling `install(document)` later adds them all to the same `ui`.
 

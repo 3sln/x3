@@ -5,7 +5,7 @@
 export const esc = s => String(s).replace(/[&<>"']/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c]));
 
 /** ` name="value"` for each set attribute (`true` -> bare, `false`/`null`/`undefined` -> nothing). */
-const attrs = o => Object.entries(o).map(([k, v]) => (v == null || v === false ? '' : v === true ? ` ${k}` : ` ${k}="${esc(v)}"`)).join('');
+export const attrs = o => Object.entries(o).map(([k, v]) => (v == null || v === false ? '' : v === true ? ` ${k}` : ` ${k}="${esc(v)}"`)).join('');
 const optionOf = o => (typeof o === 'object' && o !== null ? o : {value: o, label: o});
 const has = (value, v) => (Array.isArray(value) ? value.map(String).includes(String(v)) : value != null && String(value) === String(v));
 

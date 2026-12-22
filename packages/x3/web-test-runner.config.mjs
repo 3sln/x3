@@ -9,9 +9,20 @@ function inputPlugin() {
   return {
     name: 'gesture-input',
     async executeCommand({command, payload, session}) {
-      if (command !== 'touch' && command !== 'mouse' && command !== 'media') return undefined;
+      if (command !== 'touch' && command !== 'mouse' && command !== 'media' && command !== 'ax') return undefined;
       const page = session.browser.getPage(session.id);
       if (command === 'media') { await page.emulateMedia(payload); return true; } // e.g. {forcedColors: 'active'}
+      if (command === 'ax') { // Chromium's accessibility node for a selector in the test page: {role, name, description, value, min, max}; false elsewhere
+        if (session.browser.type !== 'playwright' || page.context().browser()?.browserType().name() !== 'chromium') return false;
+        const cdp = await page.context().newCDPSession(page);
+        try {
+          const {root} = await cdp.send('DOM.getDocument');
+          const {nodeId} = await cdp.send('DOM.querySelector', {nodeId: root.nodeId, selector: payload.selector});
+          const [n] = (await cdp.send('Accessibility.getPartialAXTree', {nodeId, fetchRelatives: false})).nodes;
+          const prop = name => n.properties?.find(p => p.name === name)?.value.value;
+          return {role: n.role?.value, name: n.name?.value, description: n.description?.value, value: n.value?.value, min: prop('valuemin'), max: prop('valuemax')};
+        } finally { await cdp.detach(); }
+      }
       if (command === 'mouse') {
         const {type, x, y, button} = payload;
         if (type === 'click') { await page.mouse.click(x, y, {button}); return true; } // move, press and release in one go: no round trip for a hover timer to race

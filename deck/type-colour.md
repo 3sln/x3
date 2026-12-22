@@ -22,8 +22,8 @@ Type and colour come from the [tokens](./?c=%2Ftokens.md); a theme changes them 
 
 - **Never pick shades.** Use the semantic token for the role; no hand-tuned colours and no `color-mix` lightening in app CSS.
 - **One accent per screen**, shared by the primary action, selection, progress and focus. The rest of the chrome is grey; any second colour is a status with a meaning.
-- **Text on colour uses that colour's ink:** `--x3-accent-ink` on `accent`, `accent-soft-ink` on `accent-soft`, `{status}-text` on a status tint. Never `fg-muted` or translucent white on a coloured surface. Status badges are a soft tint with dark text.
-- **Colour follows rank, not meaning.** "Delete" is red only inside its own confirmation, or as a destructive item in a menu.
+- **Text on colour uses that colour's ink:** `--x3-accent-ink` on `accent`, `accent-soft-ink` on `accent-soft`, `{status}-text` on a status tint. Never `fg-muted` or translucent white on a coloured surface. Status badges and callouts are a soft tint with that status's text colour ([Status](./?c=%2Fstatus.md)).
+- **Colour follows rank, not meaning.** "Delete" is red only inside its own confirmation, or as a destructive item in a menu. A status is red only when something is blocked until someone acts (the attention tone: Suspended, Payment failed); a warning about a destructive action is never red.
 - **Colour is never the only signal** ([Accessibility](./?c=%2Faccessibility.md)).
 
 | Avoid | Do |
