@@ -363,11 +363,15 @@ describe('nook mobile: the quick strip', () => {
     const c = await swipe(f, left(3), {release: false});
     const x = slotX(f, 3);
     await input('move', x, c.y);
+    // the row fades out when the control opens and is removed after --x3-duration-2: hold on to it, since a loaded
+    // run's input round trip can outlast that fade
+    const row = strip(f);
     const y0 = c.y - (TH.turn + 10);
     await input('move', x, y0);
     const drag = f.root.querySelector('.ml .x3f-drag');
     expect(drag, 'the drag presentation').to.not.equal(null);
-    expect(hot(f), 'M2').to.equal(3);
+    expect(row.hasAttribute('data-out'), 'the row fades').to.equal(true);
+    expect([...row.children].findIndex(e => e.hasAttribute('data-hot')), 'M2').to.equal(3);
     const os = [...drag.querySelectorAll('.x3f-o')];
     expect(os.map(o => o.textContent)).to.deep.equal(['0.75×', '1×', '1.5×', '2×']);
     for (const o of os) {
