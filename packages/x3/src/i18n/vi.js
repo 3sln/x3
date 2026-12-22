@@ -388,7 +388,7 @@ export default {
     'Hold {alt} to see your quick items numbered. {keys} runs one without opening anything.': 'Giữ {alt} để xem mục nhanh được đánh số. {keys} chạy một mục mà không cần mở gì.',
     'Not now': 'Để sau',
     'Press {keys} to search every action in the app.': 'Nhấn {keys} để tìm kiếm mọi thao tác trong ứng dụng.',
-    'Show me': 'Xem ngay',
+    'Take the tour': 'Bắt đầu hướng dẫn',
     'Show the tour': 'Xem hướng dẫn',
     'Want a quick tour of the nook?': 'Bạn có muốn xem hướng dẫn nhanh về nook không?',
     "Tap the nook to open the menu.": "Chạm vào nook để mở menu.",

@@ -410,7 +410,7 @@ export default {
     "Hold {alt} to see your quick items numbered. {keys} runs one without opening anything.": "יש להחזיק את {alt} כדי לראות את הפריטים המהירים ממוספרים. {keys} מריץ אחד מהם בלי לפתוח שום דבר.",
     "Not now": "לא עכשיו",
     "Press {keys} to search every action in the app.": "יש ללחוץ על {keys} כדי לחפש בכל הפעולות של האפליקציה.",
-    "Show me": "כן, להראות לי",
+    "Take the tour": "להתחיל בסיור",
     "Show the tour": "הצגת הסיור",
     "Want a quick tour of the nook?": "רוצה סיור קצר ב-nook?",
     "Tap the nook to open the menu.": "יש להקיש על ה-nook כדי לפתוח את התפריט.",

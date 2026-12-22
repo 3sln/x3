@@ -445,7 +445,7 @@ export default {
     "Hold {alt} to see your quick items numbered. {keys} runs one without opening anything.": "اضغط مع الاستمرار على {alt} لعرض عناصرك السريعة مرقّمة. ينفّذ {keys} أحدها دون فتح أي شيء.",
     "Not now": "ليس الآن",
     "Press {keys} to search every action in the app.": "اضغط {keys} للبحث في كل إجراءات التطبيق.",
-    "Show me": "أرني",
+    "Take the tour": "ابدأ الجولة",
     "Show the tour": "عرض الجولة",
     "Want a quick tour of the nook?": "هل تريد جولة سريعة في nook؟",
     "Tap the nook to open the menu.": "انقر على nook لفتح القائمة.",

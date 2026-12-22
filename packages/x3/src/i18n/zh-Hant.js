@@ -388,7 +388,7 @@ export default {
     'Hold {alt} to see your quick items numbered. {keys} runs one without opening anything.': '按住 {alt} 可查看帶有編號的常用項目。按 {keys} 可直接執行其中一項，不必開啟任何內容。',
     'Not now': '現在不要',
     'Press {keys} to search every action in the app.': '按 {keys} 可搜尋 App 中的所有動作。',
-    'Show me': '開始導覽',
+    'Take the tour': '開始導覽',
     'Show the tour': '顯示導覽',
     'Want a quick tour of the nook?': '想快速認識一下 nook 嗎？',
     "Tap the nook to open the menu.": "點一下 nook 開啟選單。",

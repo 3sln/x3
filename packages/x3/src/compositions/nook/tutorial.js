@@ -1,7 +1,7 @@
 // @3sln/x3/nook/tutorial: the nook's guided tour, built on @3sln/x3/tour. Optional: the nook never imports this file. An app that
 // wants the tour imports it and hands it to the nook (`install(ui, {tutorial: tutorial(options)})`), so an app that does not
-// carries none of it. The `tutorial` attribute on <x3-nook-frame> says how it starts: `auto`, `offer` (asked once through
-// `ui.acknowledge`) or (absent) never by itself.
+// carries none of it. The `tutorial` attribute on <x3-nook-frame> says how it starts: `auto`, `offer` (asked once by a bubble at
+// the handle: nook/hint.js, loaded when it is due) or (absent) never by itself.
 // See deck/nook.md.
 import {tour} from '../tour/index.js';
 import {matches} from '../../core/keys-identity.js';
@@ -18,7 +18,6 @@ export const medium = ui => (ui.env().touch ? 'touch' : 'desktop');
 const MODIFIER = /^(Alt|Control|Meta|Shift|AltGraph)$/;
 const KEYS = {'nook.menu': ['Alt+M'], 'nook.across': ['Alt+ArrowLeft', 'Alt+ArrowRight'], 'nook.down': ['Alt+ArrowUp', 'Alt+ArrowDown'], 'nook.find': ['Mod+K'], 'nook.options': ['Alt+,'],
   'quick.1': ['Alt+1'], 'quick.9': ['Alt+9']};
-const ACK = 'ack.nook.tour'; // the offer's answer (ui.acknowledge's preference): Reset nook clears it
 const SETTLE = 800; // ms the app must stay ready (nook on screen, nothing open, no press) before a tour starts or is offered
 
 /**
@@ -183,11 +182,12 @@ export function tutorial(options = {}) {
     },
     /**
      * Called by the frame when it connects: starts or offers the tour by itself when the app asked (`tutorial="auto"` or `"offer"`).
-     * The offer is a question through `ui.acknowledge` (Show me / Not now); either answer counts as seen. Returns the cleanup.
+     * The offer is a bubble at the handle (Take the tour / ✕ Not now; non-modal); either answer counts as seen (`toured`, which
+     * Reset nook clears). Returns the cleanup.
      */
     attach(frame, ui) {
       const a = api(frame, ui), {doc, win} = a;
-      let timer = 0, asking = false, pressed = false, off = false, tried = false, was = false;
+      let timer = 0, asking = null, pressed = false, off = false, tried = false, was = false;
       const press = e => { pressed = e.type === 'pointerdown'; };
       for (const t of ['pointerdown', 'pointerup', 'pointercancel']) win.addEventListener(t, press, {capture: true, passive: true});
       const busy = () => !!frame.root.querySelector(':popover-open') || tours.get(frame)?.active;
@@ -197,21 +197,21 @@ export function tutorial(options = {}) {
       const check = () => {
         win.clearTimeout(timer);
         const now = !!frame.prefs.toured;
-        if (was && !now) { tried = false; if (ui.prefs.field(ACK)) ui.prefs.reset(ACK); } // "Reset nook for this app": the tour may start (or ask) again
+        if (was && !now) tried = false; // "Reset nook for this app": the tour may start (or ask) again
         was = now;
         if (!wants()) return;
         // ready now: settle, then go if still ready; not ready: look again in a moment (a menu closes, a press ends, the tab returns)
         timer = win.setTimeout(() => { if (!ready()) return check(); tried = true; frame.tutorial === 'auto' ? driver.start(frame) : offer(); }, ready() ? SETTLE : 2000);
       };
-      const offer = () => {
+      const offer = async () => {
         const T = a.T;
         asking = true;
-        ui.acknowledge('nook.tour', {text: T('Want a quick tour of the nook?'), accept: T('Show me'), decline: T('Not now')}).then(yes => {
-          asking = false;
-          if (off) return;
+        const m = await import('./hint.js');
+        if (off || !frame.handle) { asking = null; return check(); }
+        asking = m.offer(frame, ui, {text: T('Want a quick tour of the nook?'), go: T('Take the tour'), no: T('Not now'), answer: yes => {
           frame.setPref({toured: true, hinted: true});
           if (yes) driver.start(frame);
-        });
+        }, onGone: () => { asking = null; if (!off && !frame.prefs.toured) { tried = false; check(); } }}); // gone unanswered (the handle went, the tour started): ask again when ready
       };
       frame.addEventListener('x3-nook-change', check);
       doc.addEventListener('visibilitychange', check);
@@ -224,6 +224,7 @@ export function tutorial(options = {}) {
         frame.removeEventListener('x3-nook-change', check);
         doc.removeEventListener('visibilitychange', check);
         win.removeEventListener('load', check);
+        asking?.close?.(false);
         tours.get(frame)?.active && frame.close();
       };
     },

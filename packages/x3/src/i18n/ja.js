@@ -390,7 +390,7 @@ export default {
     'Hold {alt} to see your quick items numbered. {keys} runs one without opening anything.': '{alt} を押し続けると、クイック項目に番号が表示されます。{keys} で、何も開かずにその項目を実行できます。',
     'Not now': '後で',
     'Press {keys} to search every action in the app.': '{keys} を押すと、アプリのすべての操作を検索できます。',
-    'Show me': '見てみる',
+    'Take the tour': 'ツアーを始める',
     'Show the tour': 'ツアーを表示',
     'Want a quick tour of the nook?': 'nook の簡単なツアーを見ますか？',
     "Tap the nook to open the menu.": "nook をタップするとメニューが開きます。",

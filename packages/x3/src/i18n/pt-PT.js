@@ -171,6 +171,7 @@ const PT = {
     'Hold {alt} to see your quick items numbered. {keys} runs one without opening anything.': 'Mantenha {alt} premida para ver os seus itens rápidos numerados. {keys} executa um sem abrir nada.',
     'Press {keys} to search every action in the app.': 'Prima {keys} para pesquisar todas as ações da app.',
     'Show the tour': 'Ver a visita guiada',
+    'Take the tour': 'Fazer a visita guiada',
     'Want a quick tour of the nook?': 'Quer fazer uma visita rápida ao nook?',
     "Tap the nook to open the menu.": "Toque no nook para abrir o menu.",
     "Your quick items are on top, everything else is in groups.": "Os seus itens rápidos estão em cima e tudo o resto em grupos.",

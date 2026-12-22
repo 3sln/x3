@@ -389,7 +389,7 @@ export default {
     'Hold {alt} to see your quick items numbered. {keys} runs one without opening anything.': '{alt}을(를) 누르고 있으면 빠른 항목에 번호가 표시됩니다. {keys}을(를) 누르면 아무것도 열지 않고 해당 항목이 실행됩니다.',
     'Not now': '나중에',
     'Press {keys} to search every action in the app.': '{keys}을(를) 누르면 앱의 모든 작업을 검색할 수 있습니다.',
-    'Show me': '보기',
+    'Take the tour': '둘러보기 시작',
     'Show the tour': '둘러보기 표시',
     'Want a quick tour of the nook?': 'nook을 간단히 둘러볼까요?',
     "Tap the nook to open the menu.": "nook을 탭하면 메뉴가 열립니다.",

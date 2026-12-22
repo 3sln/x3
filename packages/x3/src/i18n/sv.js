@@ -405,7 +405,7 @@ export default {
     'Hold {alt} to see your quick items numbered. {keys} runs one without opening anything.': 'Håll ned {alt} för att se dina snabbval numrerade. {keys} kör ett utan att öppna något.',
     'Not now': 'Inte nu',
     'Press {keys} to search every action in the app.': 'Tryck på {keys} för att söka bland alla åtgärder i appen.',
-    'Show me': 'Visa mig',
+    'Take the tour': 'Ta rundturen',
     'Show the tour': 'Visa rundturen',
     'Want a quick tour of the nook?': 'Vill du ha en snabb rundtur i nooken?',
     "Tap the nook to open the menu.": "Tryck på nooken för att öppna menyn.",

@@ -390,7 +390,7 @@ export default {
     'Hold {alt} to see your quick items numbered. {keys} runs one without opening anything.': 'Hızlı öğelerinizi numaralı görmek için {alt} tuşunu basılı tutun. {keys} hiçbir şey açmadan birini çalıştırır.',
     'Not now': 'Şimdi değil',
     'Press {keys} to search every action in the app.': 'Uygulamadaki tüm işlemlerde aramak için {keys} tuşlarına basın.',
-    'Show me': 'Göster',
+    'Take the tour': 'Turu başlat',
     'Show the tour': 'Turu göster',
     'Want a quick tour of the nook?': 'nook’u kısaca tanımak ister misiniz?',
     "Tap the nook to open the menu.": "Menüyü açmak için nook'a dokunun.",

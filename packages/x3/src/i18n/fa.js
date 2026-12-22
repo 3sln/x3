@@ -389,7 +389,7 @@ export default {
     'Hold {alt} to see your quick items numbered. {keys} runs one without opening anything.': '{alt} را نگه دارید تا موارد سریع شما شماره‌دار شوند. {keys} یکی را بدون باز کردن چیزی اجرا می‌کند.',
     'Not now': 'الان نه',
     'Press {keys} to search every action in the app.': 'برای جستجوی همهٔ کنش‌های برنامه، {keys} را فشار دهید.',
-    'Show me': 'نشانم بده',
+    'Take the tour': 'شروع راهنما',
     'Show the tour': 'نمایش راهنما',
     'Want a quick tour of the nook?': 'راهنمای کوتاهی از nook می‌خواهید؟',
     "Tap the nook to open the menu.": "برای باز کردن منو روی nook ضربه بزنید.",

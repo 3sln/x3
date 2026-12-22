@@ -105,7 +105,7 @@ const n = nook.install(ui, {tutorial: tutorial({
 })});
 ```
 
-The frame's `tutorial` attribute decides how it starts: `auto` starts it once by itself, `offer` asks once, through [`ui.acknowledge`](./?c=%2Fdialog.md), whether to take it ("Not now" counts as an answer; in place of the first-run hint), and without the attribute it never starts by itself. People can always replay it from the nook options, and `frame.tour()` starts it from code.
+The frame's `tutorial` attribute decides how it starts: `auto` starts it once by itself, `offer` asks once, in a small bubble that points at the handle ("Want a quick tour of the nook?", with **Take the tour** and an ✕ for "Not now", which counts as an answer; it shows in place of the first-run hint), and without the attribute it never starts by itself. The bubble leaves the page usable: it takes no focus and has no backdrop. Screen readers hear its question once. It is the next stop after the handle in tab order, and Escape inside it means "Not now". It follows the handle, stays clear of the middle of a phone screen, and steps aside while a nook surface is open. "Reset nook for this app" asks again. People can always replay it from the nook options, and `frame.tour()` starts it from code.
 
 ## Using the nook
 

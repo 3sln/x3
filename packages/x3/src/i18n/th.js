@@ -388,7 +388,7 @@ export default {
     'Hold {alt} to see your quick items numbered. {keys} runs one without opening anything.': 'กด {alt} ค้างไว้เพื่อดูรายการด่วนพร้อมหมายเลข {keys} เรียกใช้รายการหนึ่งได้โดยไม่ต้องเปิดอะไร',
     'Not now': 'ไว้ทีหลัง',
     'Press {keys} to search every action in the app.': 'กด {keys} เพื่อค้นหาการทำงานทั้งหมดในแอป',
-    'Show me': 'ดูเลย',
+    'Take the tour': 'เริ่มทัวร์',
     'Show the tour': 'แสดงทัวร์แนะนำ',
     'Want a quick tour of the nook?': 'ต้องการดูทัวร์แนะนำ nook สั้นๆ ไหม',
     "Tap the nook to open the menu.": "แตะ nook เพื่อเปิดเมนู",

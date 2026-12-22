@@ -389,7 +389,7 @@ export default {
     'Hold {alt} to see your quick items numbered. {keys} runs one without opening anything.': 'Tahan {alt} untuk melihat item cepat Anda bernomor. {keys} menjalankan salah satunya tanpa membuka apa pun.',
     'Not now': 'Lain kali',
     'Press {keys} to search every action in the app.': 'Tekan {keys} untuk mencari semua tindakan di aplikasi.',
-    'Show me': 'Tunjukkan',
+    'Take the tour': 'Ikuti tur',
     'Show the tour': 'Tampilkan tur',
     'Want a quick tour of the nook?': 'Ingin tur singkat tentang nook?',
     "Tap the nook to open the menu.": "Ketuk nook untuk membuka menu.",

@@ -4,7 +4,7 @@
 // Chromium: touch steps with real CDP touch; Firefox: a real mouse on the same handle.
 import {expect} from 'chai';
 import {shapeOf} from './callout-helpers.js';
-import {executeServerCommand} from '@web/test-runner-commands';
+import {executeServerCommand, sendKeys} from '@web/test-runner-commands';
 import {install} from '../../src/core/install.js';
 import {overlay} from '../../src/internal/overlay.js';
 import {install as installNook} from '../../src/compositions/nook/index.js';
@@ -43,10 +43,10 @@ let uid = 0;
  * An iframe with a nook frame. `attrs`: attributes of the frame (`tutorial`, `swipe-zone`...); `kind`: the tutorial's medium;
  * `steps`: the tutorial's `steps` option; `plain`: no tutorial driver at all; `cmds`: commands to register.
  */
-async function rig({attrs = {}, kind = 'desktop', steps, plain = false, cmds = [], touchLayer = false, keep = false} = {}) {
+async function rig({attrs = {}, kind = 'desktop', steps, plain = false, cmds = [], touchLayer = false, keep = false, size = null, dir = 'ltr'} = {}) {
   const fr = document.createElement('iframe');
-  fr.style.cssText = 'position:fixed;inset:0;width:100%;height:100%;border:0;background:white';
-  fr.srcdoc = '<!doctype html><html><head></head><body></body></html>';
+  fr.style.cssText = `position:fixed;left:0;top:0;width:${size ? `${size[0]}px` : '100%'};height:${size ? `${size[1]}px` : '100%'};border:0;background:white`;
+  fr.srcdoc = `<!doctype html><html dir="${dir}"><head></head><body></body></html>`;
   const loaded = new Promise(r => fr.addEventListener('load', r, {once: true}));
   document.body.append(fr);
   await loaded;
@@ -79,6 +79,7 @@ async function rig({attrs = {}, kind = 'desktop', steps, plain = false, cmds = [
     showing: () => !!q('.x3tour-callout') && !q('.x3tour-callout').hidden,
     asked: () => doc.querySelector('dialog[open]'),
     hint: () => f.root.querySelector('.hint'),
+    offer: () => f.root.querySelector('.hint.offer'),
     menu: () => f.root.querySelector('x3-popover.menu'),
     click: part => q(`[part=${part}]`).click(),
     key: (init, type = 'keydown') => { const e = new win.KeyboardEvent(type, {bubbles: true, cancelable: true, composed: true, ...init}); doc.dispatchEvent(e); return e; },
@@ -152,27 +153,103 @@ describe('nook tour: optional, and how it starts', function () {
     expect(await until(r.showing, 6000)).to.equal(true);
   });
 
-  it('offer asks once through ui.acknowledge (a modal question, no banner over the page); "Not now" counts as seen, "Show me" starts the tour', async () => {
+  it('offer: a bubble at the handle, not a dialog: its line, "Take the tour" and an ✕ named "Not now", the line a polite status', async () => {
     const r = await rig({attrs: {tutorial: 'offer'}});
-    expect(await until(r.asked, 6000), 'asked').to.equal(true);
-    expect(r.f.root.querySelector('.tut'), 'no banner beside the handle').to.equal(null);
-    expect(r.hint()).to.equal(null);
-    const d = r.asked();
-    expect(d.textContent).to.include('Want a quick tour of the nook?');
-    const [no, yes] = d.querySelectorAll('button');
-    expect([no.textContent, yes.textContent]).to.deep.equal(['Not now', 'Show me']);
-    no.click();
-    expect(await until(() => toured(r.f)), 'declining counts as seen').to.equal(true);
-    expect(r.showing()).to.equal(false);
-    await sleep(2400);
-    expect(r.asked(), 'never asked again').to.equal(null);
-
-    const s = await rig({attrs: {tutorial: 'offer'}});
-    expect(await until(s.asked, 6000)).to.equal(true);
-    s.asked().querySelectorAll('button')[1].click();
-    expect(await until(s.showing)).to.equal(true);
-    expect(s.asked()).to.equal(null);
+    expect(await until(() => r.offer()?.matches(':popover-open') && r.offer().querySelector('p').textContent, 6000), 'offered').to.equal(true);
+    expect(r.asked(), 'no modal question').to.equal(null);
+    const o = r.offer();
+    expect(o.querySelector('p').textContent).to.equal('Want a quick tour of the nook?');
+    expect(o.querySelector('p').getAttribute('role')).to.equal('status');
+    expect(o.getAttribute('role')).to.equal('group');
+    const bs = [...o.querySelectorAll('button')];
+    expect(bs.map(b => b.textContent || b.getAttribute('aria-label'))).to.deep.equal(['Take the tour', 'Not now']);
+    expect(r.f.handle.nextElementSibling, 'right after the handle').to.equal(o);
+    expect(r.f.root.activeElement, 'it takes no focus').to.equal(null);
+    expect(await until(() => o.style.visibility !== 'hidden' && !o.hasAttribute('data-paused'))).to.equal(true);
+    expect(o.getAttribute('data-x3-arrow'), 'a callout with its tail toward the handle').to.be.oneOf(['top', 'bottom', 'left', 'right']);
   });
+
+  it('offer is non-modal: the page still takes clicks and keys while it shows, and Tab from the handle reaches it', async () => {
+    const r = await rig({attrs: {tutorial: 'offer'}});
+    expect(await until(() => r.offer()?.querySelector('p').textContent, 6000)).to.equal(true);
+    const field = r.doc.createElement('input');
+    r.doc.querySelector('main').append(field);
+    let clicks = 0;
+    r.doc.getElementById('app').addEventListener('click', () => clicks++);
+    const c = centre(r.doc.getElementById('app'));
+    await input('down', c.x, c.y);
+    await input('up', c.x, c.y);
+    expect(await until(() => clicks === 1), 'a real press on the page reaches it').to.equal(true);
+    field.focus();
+    await sendKeys({type: 'hi'});
+    expect(field.value, 'keys reach the page').to.equal('hi');
+    expect(r.offer()?.matches(':popover-open'), 'still offered').to.equal(true);
+    r.f.handle.focus();
+    await sendKeys({press: 'Tab'});
+    expect(r.f.root.activeElement?.textContent, 'Tab from the handle goes to the offer').to.equal('Take the tour');
+    await sendKeys({press: 'Tab'});
+    expect(r.f.root.activeElement?.getAttribute('aria-label')).to.equal('Not now');
+  });
+
+  it('offer: the ✕ (Not now) counts as an answer, remembered; Reset nook asks again', async () => {
+    const r = await rig({attrs: {tutorial: 'offer'}});
+    expect(await until(() => r.offer()?.querySelector('p').textContent, 6000)).to.equal(true);
+    r.offer().querySelector('.x').click();
+    expect(await until(() => toured(r.f)), 'declining counts as seen').to.equal(true);
+    expect(r.offer(), 'gone').to.equal(null);
+    expect(r.showing()).to.equal(false);
+    r.f.remove();
+    r.doc.body.append(r.f);
+    await until(() => r.f.handle);
+    await sleep(2400);
+    expect(r.offer(), 'never offered again').to.equal(null);
+    await r.f.reset();
+    expect(await until(() => r.offer()?.querySelector('p').textContent, 6000), 'Reset nook for this app offers it again').to.equal(true);
+  });
+
+  it('offer: Escape inside it is "Not now", and focus goes back to the handle', async () => {
+    const r = await rig({attrs: {tutorial: 'offer'}});
+    expect(await until(() => r.offer()?.querySelector('p').textContent, 6000)).to.equal(true);
+    r.offer().querySelector('.go').focus();
+    await sendKeys({press: 'Escape'});
+    expect(await until(() => r.offer() === null), 'dismissed').to.equal(true);
+    expect(toured(r.f), 'remembered').to.equal(true);
+    expect(r.f.root.activeElement, 'focus back on the handle').to.equal(r.f.handle);
+    expect(r.showing()).to.equal(false);
+  });
+
+  it('offer: "Take the tour" starts the tour and the bubble goes', async () => {
+    const r = await rig({attrs: {tutorial: 'offer'}});
+    expect(await until(() => r.offer()?.querySelector('p').textContent, 6000)).to.equal(true);
+    r.offer().querySelector('.go').click();
+    expect(await until(r.showing), 'the tour').to.equal(true);
+    expect(r.offer()).to.equal(null);
+    expect(r.text()).to.match(/^Click the nook/);
+    r.click('end');
+    expect(await until(() => !r.showing())).to.equal(true);
+    expect(toured(r.f)).to.equal(true);
+    await sleep(2400);
+    expect(r.offer(), 'not offered after the tour').to.equal(null);
+  });
+
+  for (const dir of ['ltr', 'rtl']) {
+    it(`offer at 390 px (${dir}): inside the viewport and the safe area, clear of the page's centre, at a corner and at a side middle`, async () => {
+      const r = await rig({attrs: {tutorial: 'offer'}, size: [390, 844], dir});
+      expect(await until(() => r.offer()?.querySelector('p').textContent, 6000)).to.equal(true);
+      for (const spot of ['bottom-right', 'bottom-left', 'right-center', 'left-center', 'top-right']) {
+        await r.f.setPref({portrait: spot});
+        expect(await until(() => r.f.position === spot), spot).to.equal(true);
+        await frames(4);
+        const o = r.offer(), b = o.getBoundingClientRect(), m = r.f.anchor.getBoundingClientRect();
+        expect(b.left >= 0 && b.top >= 0 && b.right <= 390 && b.bottom <= 844, `${spot}: on screen ${JSON.stringify(b)}`).to.equal(true);
+        expect(b.left <= 195 && b.right >= 195 && b.top <= 422 && b.bottom >= 422, `${spot}: clear of the centre ${JSON.stringify(b)}`).to.equal(false);
+        expect(b.width, `${spot}: compact`).to.be.below(300);
+        expect(b.height, `${spot}: compact`).to.be.below(110);
+        const s = shapeOf(o);
+        expect(Math.hypot(s.tip.x - (m.left + m.width / 2), s.tip.y - (m.top + m.height / 2)), `${spot}: the tail at the dot`).to.be.below(24);
+      }
+    });
+  }
 
   it('does not start under a modal, and starts when it closes', async () => {
     const r = await rig({attrs: {tutorial: 'auto'}});

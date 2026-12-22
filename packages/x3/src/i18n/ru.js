@@ -413,7 +413,7 @@ export default {
     'Hold {alt} to see your quick items numbered. {keys} runs one without opening anything.': 'Удерживайте {alt}, чтобы увидеть номера быстрых действий. {keys} выполняет действие, ничего не открывая.',
     'Not now': 'Не сейчас',
     'Press {keys} to search every action in the app.': 'Нажмите {keys}, чтобы искать по всем действиям приложения.',
-    'Show me': 'Показать',
+    'Take the tour': 'Пройти обзор',
     'Show the tour': 'Показать обзор',
     'Want a quick tour of the nook?': 'Показать краткий обзор nook?',
     "Tap the nook to open the menu.": "Коснитесь nook, чтобы открыть меню.",

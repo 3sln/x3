@@ -26,7 +26,7 @@ export const source = {
   tutorial0: tutorial("Show the tour"),
   tutorial1: tutorial("Want a quick tour of the nook?"),
   tutorial2: tutorial("Not now"),
-  tutorial3: tutorial("Show me"),
+  tutorial3: tutorial("Take the tour"),
   tutorial4: tutorial("Tap the nook to open the menu."),
   tutorial5: tutorial("Your quick items are on top, everything else is in groups."),
   tutorial6: tutorial("Swipe in from the nook for your quick items."),

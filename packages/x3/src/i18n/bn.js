@@ -390,7 +390,7 @@ export default {
     'Hold {alt} to see your quick items numbered. {keys} runs one without opening anything.': 'আপনার কুইক আইটেমগুলি নম্বর সহ দেখতে {alt} টিপে ধরে রাখুন। {keys} কিছু না খুলেই একটি আইটেম চালায়।',
     'Not now': 'এখন নয়',
     'Press {keys} to search every action in the app.': 'অ্যাপের যেকোনও অ্যাকশন সার্চ করতে {keys} টিপুন।',
-    'Show me': 'দেখান',
+    'Take the tour': 'ট্যুর শুরু করুন',
     'Show the tour': 'ট্যুর দেখান',
     'Want a quick tour of the nook?': 'nook-এর একটি ছোট ট্যুর দেখতে চান?',
     "Tap the nook to open the menu.": "মেনু খুলতে nook-এ ট্যাপ করুন।",

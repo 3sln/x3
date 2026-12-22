@@ -389,7 +389,7 @@ export default {
     'Hold {alt} to see your quick items numbered. {keys} runs one without opening anything.': 'अपने क्विक आइटम नंबर के साथ देखने के लिए {alt} दबाए रखें। {keys} कुछ भी खोले बिना कोई एक आइटम चलाता है।',
     'Not now': 'अभी नहीं',
     'Press {keys} to search every action in the app.': 'ऐप की हर कार्रवाई खोजने के लिए {keys} दबाएं।',
-    'Show me': 'दिखाएं',
+    'Take the tour': 'टूर शुरू करें',
     'Show the tour': 'टूर दिखाएं',
     'Want a quick tour of the nook?': 'क्या आप nook का छोटा-सा टूर देखना चाहते हैं?',
     "Tap the nook to open the menu.": "मेन्यू खोलने के लिए nook पर टैप करें।",

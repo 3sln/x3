@@ -390,7 +390,7 @@ export default {
     'Hold {alt} to see your quick items numbered. {keys} runs one without opening anything.': 'Mantenha {alt} pressionada para ver seus itens rápidos numerados. {keys} executa um sem abrir nada.',
     'Not now': 'Agora não',
     'Press {keys} to search every action in the app.': 'Pressione {keys} para pesquisar todas as ações do app.',
-    'Show me': 'Mostrar',
+    'Take the tour': 'Fazer o tour',
     'Show the tour': 'Ver o tour',
     'Want a quick tour of the nook?': 'Quer fazer um tour rápido pelo nook?',
     "Tap the nook to open the menu.": "Toque no nook para abrir o menu.",
