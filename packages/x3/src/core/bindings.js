@@ -153,8 +153,10 @@ export function createKeys({window: win = globalThis, layers = null, platform, l
     try { c.b.command ? src?.run(c.b.command, argsOf(c.b), e) : c.b.run(e); } finally { fire('run', {id: c.b.id}); }
     // the key moved focus into a page field (`/` to search): Escape there comes back (handle)
     const to = originOf({target: win.document?.activeElement});
-    if (to !== from && editable(to) && !blocker?.contains?.(to)) away = [to, from];
+    if (to !== from && editable(to) && !blocker?.contains?.(to)) { leave(); away = [to, from]; to.addEventListener('focusout', leave); }
   }
+  // focus left the field: a later visit (a click, Tab) is an ordinary one, and Escape there is the field's own
+  const leave = () => { away?.[0].removeEventListener('focusout', leave); away = null; };
 
   /** The keydown handler. Attached to the document on the first bind(); call it yourself to feed other event sources. */
   function handle(e) {
@@ -168,7 +170,7 @@ export function createKeys({window: win = globalThis, layers = null, platform, l
       const [to, from] = away;
       e.preventDefault();
       if (to.value && to.localName === 'input') return void (to.value = '', to.dispatchEvent(new win.Event('input', {bubbles: true})));
-      away = null; from?.focus();
+      leave(); from?.focus();
       if (to.matches(':focus')) to.blur();
       return;
     }
@@ -341,7 +343,7 @@ export function createKeys({window: win = globalThis, layers = null, platform, l
     mods: {value: MODS},
     /** Remove every listener and binding. */
     dispose: {value() {
-      reset(); cleanups.splice(0).forEach(f => f()); binds.forEach(drop); binds.clear(); overrides.clear();
+      reset(); leave(); cleanups.splice(0).forEach(f => f()); binds.forEach(drop); binds.clear(); overrides.clear();
       ovOffs.forEach(f => f()); ovOffs.clear(); srcOff?.(); src = null; wired = false;
     }},
   });

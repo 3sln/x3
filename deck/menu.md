@@ -44,7 +44,7 @@ const picker = document.querySelector('x3-menu[grid]');   // <x3-menu grid label
 fillMenu(picker, ['👍', '❤️', '😂', '🎉'].map(e => ({label: e, checked: mine.has(e), run: () => toggle(e)})));
 ```
 
-Each item is a cell; a `checked` item has a tinted ground instead of a check mark. The arrow keys move along the cells, and up and down move by a row. Separators and group labels take a whole row. On a phone it is a bottom sheet of the same cells.
+Each item is a cell; a `checked` item has a tinted ground instead of a check mark (a Highlight border in forced colours). The arrow keys move along the cells, and up and down move by a row. Separators and group labels take a whole row. On a phone it is a bottom sheet of the same cells.
 
 ## Context menus
 

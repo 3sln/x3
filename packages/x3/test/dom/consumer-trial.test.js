@@ -450,6 +450,22 @@ describe('consumer trial 2: a grid menu (an emoji reaction picker)', () => {
     expect(document.activeElement, 'ArrowLeft: back').to.equal(items[0]);
     m.hide();
   });
+
+  it('forced colours: the chosen cell keeps a mark (a Highlight border); the others have none', async function () {
+    const on = await executeServerCommand('media', {forcedColors: 'active'}).then(() => matchMedia('(forced-colors:active)').matches, () => false);
+    if (!on) this.skip();
+    try {
+      const m = mk('<x3-menu grid label="React"></x3-menu>');
+      fillMenu(m, [{label: '👍', checked: true}, {label: '❤️', checked: false}]);
+      m.show({x: 40, y: 40});
+      expect(await until(() => m.open)).to.equal(true);
+      const [chosen, other] = [...m.querySelectorAll(':scope > button')].map(b => getComputedStyle(b));
+      expect(chosen.borderTopStyle, 'the chosen cell is outlined').to.equal('solid');
+      expect(parseFloat(chosen.borderTopWidth)).to.be.at.least(2);
+      expect(other.borderTopStyle === 'none' || parseFloat(other.borderTopWidth) === 0, 'an unchosen cell is not').to.equal(true);
+      m.hide();
+    } finally { await executeServerCommand('media', {forcedColors: 'none'}).catch(() => {}); }
+  });
 });
 
 describe('consumer trial 2: Escape leaves a field a shortcut focused', () => {
@@ -476,6 +492,30 @@ describe('consumer trial 2: Escape leaves a field a shortcut focused', () => {
     await sendKeys({press: 'j'});
     expect(next, 'the letter shortcut runs').to.equal(1);
     expect(field.value, 'and types nothing').to.equal('');
+  });
+
+  it('once focus has left the field, coming back by a click or Tab is an ordinary visit: Escape is the field\'s own', async () => {
+    const field = mk('<input aria-label="Search">'), b = mk('<button>Inbox</button>'), other = mk('<button>Other</button>');
+    cleanup.push(ui.commands.register({name: 'ct2.search', label: 'Search', keys: ['/'], run: () => field.focus()}));
+    b.focus();
+    await sendKeys({press: '/'});
+    expect(document.activeElement).to.equal(field);
+    await mouse('click', ...mid(other)); // leaves by a click
+    other.focus();
+    await mouse('click', ...mid(field)); // back by a click
+    expect(document.activeElement).to.equal(field);
+    await sendKeys({type: 'q'});
+    await sendKeys({press: 'Escape'});
+    expect(field.value, 'not cleared by the shortcut rule').to.equal('q');
+    expect(document.activeElement, 'and not sent to the old origin').to.equal(field);
+    b.focus();
+    await sendKeys({press: '/'});
+    await sendKeys({press: 'Tab'}); // leaves by Tab
+    await sendKeys({press: 'Shift+Tab'}); // and back
+    expect(document.activeElement).to.equal(field);
+    await sendKeys({press: 'Escape'});
+    expect(field.value, 'Tab back in: not cleared').to.equal('q');
+    expect(document.activeElement, 'and Escape stays with the field').to.equal(field);
   });
 
   it('an empty field leaves on the first Escape; a field focused some other way keeps Escape to itself', async () => {
