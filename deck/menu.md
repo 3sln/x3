@@ -33,6 +33,18 @@ You can also write the menu as HTML: buttons are items, `<hr>` is a separator, a
 
 - `label`: names the menu, and titles it as a phone sheet. Set it to the object the actions are for.
 - `placement`: where it opens, default `bottom-start` ([Place and layers](./?c=%2Fplace-layers.md)).
+- `grid`: lays the items out as fixed 44 px cells that wrap, for a palette of short choices such as emoji reactions.
+
+## Grid menus
+
+<deck-demo id="x3-menu-grid" src="/demos/menu-grid.js"></deck-demo>
+
+```js
+const picker = document.querySelector('x3-menu[grid]');   // <x3-menu grid label="React">
+fillMenu(picker, ['👍', '❤️', '😂', '🎉'].map(e => ({label: e, checked: mine.has(e), run: () => toggle(e)})));
+```
+
+Each item is a cell; a `checked` item has a tinted ground instead of a check mark. The arrow keys move along the cells, and up and down move by a row. Separators and group labels take a whole row. On a phone it is a bottom sheet of the same cells.
 
 ## Context menus
 

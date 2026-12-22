@@ -1,5 +1,5 @@
-// The feedback draft store: one draft per app in IndexedDB (including attachment bytes),
-// named by ui's per-app scheme (`x3:v1:app:<app>:feedback`). Where IndexedDB is missing or fails (private modes), the
+// The feedback draft store: one draft per app, or per account, in IndexedDB (including attachment bytes),
+// named by ui's per-app scheme (`x3:v1:app:<app>:feedback`, `…:feedback:account:<id>`). Where IndexedDB is missing or fails (private modes), the
 // draft lives in memory for the page and everything still works. Writes are serialised.
 //
 // A draft is `{type, message, attachments: [{id, kind, file, name, src?}], updated}`; `id` names an attachment across tabs.

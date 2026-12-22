@@ -93,7 +93,9 @@ ui.commands.register({
 - A record's own `when` replaces the command's; `when: null` means anywhere.
 - Users change these records and add their own in the [keymap](./?c=%2Fkeymap.md) editor; `ui.bindings.remap(id, keys)` does it from code.
 
-Keys are skipped while the user types in a text field (unless `allowInEditable`), during IME composition, under a modal the command is not in, and when Space, Enter or an arrow lands on a control that uses it. A shortcut matches the same press on any keyboard layout, and `ui.bindings.format('Mod+Shift+P')` shows it as `⇧⌘P` on Mac and `Ctrl+Shift+P` elsewhere.
+Keys are skipped while the user types in a text field (unless `allowInEditable`), during IME composition, under a modal or a sheet the command is not in (`overLayers: true` keeps a command's keys working there), and when Space, Enter or an arrow lands on a control that uses it. A shortcut matches the same press on any keyboard layout, and `ui.bindings.format('Mod+Shift+P')` shows it as `⇧⌘P` on Mac and `Ctrl+Shift+P` elsewhere.
+
+When a key moves focus into a text field on the page (`/` to search), Escape there clears what was typed, and the next Escape (or the first, in an empty field) returns focus to where the key was pressed, so the page's letter keys work again. A field that handles Escape itself (`preventDefault()`) keeps it.
 
 For a key that runs no command, bind it directly:
 

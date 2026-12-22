@@ -175,8 +175,11 @@ export function makeMenu(win, Popover) {
       const go = n => { e.preventDefault(); items[(n + items.length) % items.length]?.focus(); };
       const rtl = win.getComputedStyle(this).direction === 'rtl';
       const forward = rtl ? 'ArrowLeft' : 'ArrowRight', back = rtl ? 'ArrowRight' : 'ArrowLeft';
-      if (e.key === 'ArrowDown') go(i + 1);
-      else if (e.key === 'ArrowUp') go(i < 0 ? -1 : i - 1);
+      // a grid: the side arrows step along the cells, up and down by a row
+      const grid = this.hasAttribute('grid'), row = grid ? items.filter(b => b.offsetTop === items[0]?.offsetTop).length : 1;
+      if (e.key === 'ArrowDown') go(i + row);
+      else if (e.key === 'ArrowUp') go(i < 0 ? -1 : i - row);
+      else if (grid && (e.key === forward || e.key === back)) go(i + (e.key === forward ? 1 : -1));
       else if (e.key === 'Home') go(0);
       else if (e.key === 'End') go(-1);
       else if (e.key === forward && this.#sub(at)) { e.preventDefault(); this.#openSub(at, true); }

@@ -38,12 +38,13 @@ The report is `{type, message, attachments: [{kind: 'screenshot' | 'file', file}
 - `types`: kinds as chips, `[{value, label, placeholder?, default?}]`, for example Bug and Idea.
 - `toast`: the [toast](./?c=%2Ftoast.md) driver. Pass it: success and "Draft saved" then show as toasts.
 - `notice`: `{text, version}`, a notice people agree to once, before their first send (below).
+- `account`: a Cell of the signed-in account's id. Each account has its own draft: after a switch the composer shows that account's draft, never the last one's.
 - `context`: an object, or a function returning one, for `report.context`.
 - `attach(files, {signal})`: prepare or upload picked files; return the files to keep.
 - `maxFiles`, `maxFileBytes`, `accept`: attachment limits and the file picker's filter.
 - `capture: false` or `attachments: false`: no screenshots, or no attachments at all.
 
-The draft, attachments included, is kept on this device (IndexedDB, per app) until it is sent or discarded, so closing the composer or reloading loses nothing. `fb.addToDraft(files, {kind})` adds files your app got some other way and opens the composer.
+The draft, attachments included, is kept on this device (IndexedDB, per app, or per account with `account`) until it is sent or discarded, so closing the composer or reloading loses nothing. `fb.addToDraft(files, {kind})` adds files your app got some other way and opens the composer.
 
 ## Recipe: a notice before the first send
 

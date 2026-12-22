@@ -4,6 +4,7 @@ import {install} from '../../src/core/install.js';
 import {install as installFeedback} from '../../src/compositions/feedback/index.js';
 import {install as installToast} from '../../src/compositions/toast/index.js';
 import {handleShare} from '../../src/compositions/feedback/share.js';
+import {cell} from '../../src/internal/cells.js';
 
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const until = async (fn, ms = 2000) => {
@@ -1037,6 +1038,36 @@ describe('@3sln/x3/feedback', () => {
       await rawDraft({type: 'bug', message: 'tab B again', attachments: [], updated: Date.now() + 9000});
       window.dispatchEvent(new Event('focus'));
       expect(await until(() => box(d).value === 'tab B again')).to.equal(true);
+    });
+
+    it('is kept per account: A\'s draft never shows for B, switching back restores A\'s with its attachments, and a new page session shows the account\'s own', async () => {
+      const account = cell('a');
+      const a = await make({account});
+      type(a.d, 'for A');
+      const screenshot = await png('a.png');
+      await pickInto(inputs(a.d)[1], screenshot);
+      expect(names(a.d)).to.deep.equal(['a.png']);
+      account.setValue('b');
+      expect(await until(() => box(a.d).value === '' && names(a.d).length === 0), 'B sees an empty form').to.equal(true);
+      type(a.d, 'for B');
+      await sleep(500);
+      account.setValue('a');
+      expect(await until(() => box(a.d).value === 'for A'), 'back on A: its text').to.equal(true);
+      expect(names(a.d), 'and its attachment').to.deep.equal(['a.png']);
+      account.setValue('b');
+      expect(await until(() => box(a.d).value === 'for B'), 'B: its own').to.equal(true);
+      expect(names(a.d)).to.deep.equal([]);
+      a.fb.dispose(); drivers.pop();
+      await sleep(100);
+      const again = await make({account: cell('a')});
+      expect(box(again.d).value, 'a new page session on A').to.equal('for A');
+      expect(names(again.d)).to.deep.equal(['a.png']);
+      await send(again.d);
+      expect(new Uint8Array(await again.reports[0].attachments[0].file.arrayBuffer()), 'the bytes survived').to.deep.equal(new Uint8Array(await screenshot.arrayBuffer()));
+      expect(await stored(), 'nothing under the app\'s own name').to.equal(null);
+      again.fb.dispose(); drivers.pop();
+      await sleep(50);
+      await Promise.all(['a', 'b'].map(n => new Promise(r => { const q = indexedDB.deleteDatabase(`${DB}:account:${n}`); q.onsuccess = q.onerror = () => r(); setTimeout(r, 1500); })));
     });
 
     it('files that arrive while a send is in flight stay in the draft, and the thanks says so', async () => {

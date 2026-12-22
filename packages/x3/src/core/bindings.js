@@ -43,7 +43,7 @@ export function createKeys({window: win = globalThis, layers = null, platform, l
   const t = new EventTarget();
   const binds = new Map(), overrides = new Map(), ovOffs = new Map(), table = new Set();
   const cfg = {sequenceTimeout: 1500, reserved: {}};
-  let order = 0, pending = null, depth = 0, timer = 0, wired = false, liveSoon = false, mac = null, blocker = layers, src = null, srcOff = null;
+  let away = null, order = 0, pending = null, depth = 0, timer = 0, wired = false, liveSoon = false, mac = null, blocker = layers, src = null, srcOff = null;
   const cleanups = [];
   const env = {
     get mac() { return mac ??= typeof platform === 'boolean' ? platform : isMac(typeof platform === 'string' ? {platform} : win.navigator); },
@@ -149,7 +149,11 @@ export function createKeys({window: win = globalThis, layers = null, platform, l
   }
   function run(c, e) {
     e.preventDefault(); reset();
+    const from = originOf(e);
     try { c.b.command ? src?.run(c.b.command, argsOf(c.b), e) : c.b.run(e); } finally { fire('run', {id: c.b.id}); }
+    // the key moved focus into a page field (`/` to search): Escape there comes back (handle)
+    const to = originOf({target: win.document?.activeElement});
+    if (to !== from && editable(to) && !blocker?.contains?.(to)) away = [to, from];
   }
 
   /** The keydown handler. Attached to the document on the first bind(); call it yourself to feed other event sources. */
@@ -158,6 +162,16 @@ export function createKeys({window: win = globalThis, layers = null, platform, l
     if (e.defaultPrevented || e.isComposing || e.key === 'Process' || e.keyCode === 229 || (e.key === 'Dead' && !modified)) return;
     if (MODKEYS.has(e.key)) return;
     const origin = originOf(e), sig = canonOf(e, env);
+    // in the field a key focused, Escape clears a typed input first; the next one (or the first, when it is empty) leaves
+    // the field for where the key was pressed (or blurs it), so the page's letter keys work again
+    if (e.key === 'Escape' && away && away[0] === origin) {
+      const [to, from] = away;
+      e.preventDefault();
+      if (to.value && to.localName === 'input') return void (to.value = '', to.dispatchEvent(new win.Event('input', {bubbles: true})));
+      away = null; from?.focus();
+      if (to.matches(':focus')) to.blur();
+      return;
+    }
     if (pending) {
       // Escape ends the sequence quietly and is consumed (the capture listener below gets there before the page's own handlers)
       if (e.key === 'Escape' && !modified) { reset(); e.preventDefault(); return; }

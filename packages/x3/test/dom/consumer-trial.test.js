@@ -1,4 +1,4 @@
-// The first consumers' shell trials (bindle and 3sln.me, round 1): each x3 bug they hit, reproduced and kept fixed.
+// The first consumers' shell trials (rounds 1 and 2): each x3 bug the first apps hit, reproduced and kept fixed.
 import {expect} from 'chai';
 import {executeServerCommand, sendKeys} from '@web/test-runner-commands';
 import {install} from '../../src/core/install.js';
@@ -7,6 +7,7 @@ import {fillMenu} from '../../src/core/menu.js';
 import {install as installToast} from '../../src/compositions/toast/index.js';
 import {install as installNook} from '../../src/compositions/nook/index.js';
 import {install as installSearch} from '../../src/compositions/app-search/index.js';
+import {phone} from './nook-phone.js';
 
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const frames = (n = 3) => new Promise(r => { const f = () => (n-- > 0 ? requestAnimationFrame(f) : r()); f(); });
@@ -340,5 +341,155 @@ describe('consumer trial: the preferences screen', () => {
     const v = await box('group="Look"', 700);
     await sleep(40);
     expect(v.$$('[role=status],[role=alert],[aria-live]').map(r => r.className)).to.deep.equal(['x3-sr-only live', 'x3-sr-only alert']);
+  });
+});
+
+// Round 2: the four bugs round 1 left.
+describe('consumer trial 2: page shortcuts pause behind an open sheet', () => {
+  const deep = d => { let a = d.activeElement; while (a?.shadowRoot?.activeElement) a = a.shadowRoot.activeElement; return a; };
+  const press = (d, key, init = {}, at = deep(d) ?? d.body) => { const ev = new d.defaultView.KeyboardEvent('keydown', {key, bubbles: true, cancelable: true, composed: true, ...init}); at.dispatchEvent(ev); return ev; };
+  const page = u => {
+    const ran = {page: 0, bound: 0, over: 0};
+    cleanup.push(u.commands.register([
+      {name: 'ct2.next', label: 'Next message', keys: ['j'], run: () => { ran.page++; }},
+      {name: 'ct2.over', label: 'Over every layer', keys: ['Shift+F9'], overLayers: true, run: () => { ran.over++; }},
+    ]));
+    cleanup.push(u.bindings.bind({id: 'ct2.bound', keys: ['k'], run: () => { ran.bound++; }}));
+    return ran;
+  };
+
+  it('a sheet x3 opens (light or manual): typed keys do not reach the page\'s shortcuts; an over-layer command still runs', async () => {
+    const ran = page(ui);
+    const b = mk('<button>page</button>');
+    b.focus();
+    press(document, 'j'); press(document, 'k');
+    expect([ran.page, ran.bound], 'with nothing open the page has its keys').to.deep.equal([1, 1]);
+    for (const [n, attrs] of [[1, ''], [2, 'popover="manual"']]) {
+      const s = mk(`<x3-popover presentation="sheet" label="Sheet" ${attrs}><p>Content</p></x3-popover>`);
+      s.show();
+      expect(await until(() => s.open && s.presentation === 'sheet'), attrs || 'light').to.equal(true);
+      await frames(2);
+      press(document, 'j'); press(document, 'k');
+      expect([ran.page, ran.bound], `${attrs || 'light'}: nothing ran behind the sheet`).to.deep.equal([1, 1]);
+      press(document, 'F9', {shiftKey: true});
+      expect(await until(() => ran.over === n), 'the over-layer command ran').to.equal(true);
+      s.hide();
+      expect(await until(() => !s.open)).to.equal(true);
+      await frames(2);
+    }
+    b.focus();
+    press(document, 'j');
+    expect(ran.page, 'closed: the page has its keys again').to.equal(2);
+  });
+
+  it('the nook\'s phone sheet: a key that reaches the page runs no page shortcut; an over-layer command does; Escape closes the sheet', async () => {
+    const r = await phone(390, 760, {app: 'ct2-sheet'});
+    cleanup.push(r.dispose);
+    const ran = page(r.ui), page$ = r.doc.body;
+    await r.f.open('menu');
+    const pop = r.f.root.querySelector('x3-popover.menu');
+    expect(await until(() => pop.open && pop.presentation === 'sheet'), 'a sheet on a phone').to.equal(true);
+    await sleep(120);
+    // a sheet opened by a tap can leave focus on the page (no keyboard comes up), so a hardware key goes to the page
+    press(r.doc, 'j', {}, page$); press(r.doc, 'k', {}, page$);
+    expect([ran.page, ran.bound], 'no page shortcut behind the nook sheet').to.deep.equal([0, 0]);
+    press(r.doc, 'F9', {shiftKey: true}, page$);
+    expect(await until(() => ran.over === 1), 'an over-layer command runs').to.equal(true);
+    press(r.doc, 'Escape');
+    expect(await until(() => !pop.open), 'Escape still closes the sheet').to.equal(true);
+  });
+});
+
+describe('consumer trial 2: a grid menu (an emoji reaction picker)', () => {
+  const EMOJI = ['👍', '❤️', '😂', '🎉', '😮', '😢', '👀', '🙏', '🔥', '✅'];
+  const check = m => {
+    const items = [...m.querySelectorAll(':scope > button')], boxes = items.map(b => b.getBoundingClientRect());
+    for (const [i, r] of boxes.entries()) {
+      expect(r.width, `${EMOJI[i]} is at least 44 px wide`).to.be.at.least(44);
+      expect(r.height, `${EMOJI[i]} is at least 44 px tall`).to.be.at.least(44);
+      expect(r.width, `${EMOJI[i]} is a cell, not a row`).to.be.below(80);
+    }
+    expect(new Set(boxes.map(r => Math.round(r.top))).size, 'cells share rows').to.be.below(items.length);
+    expect(new Set(boxes.map(r => Math.round(r.width))).size, 'cells are one size').to.equal(1);
+    const surface = m.shadowRoot.querySelector('[part=surface]').getBoundingClientRect();
+    for (const r of boxes) expect(r.right, 'inside the surface: it wraps').to.be.at.most(surface.right + 0.5);
+    return items;
+  };
+  const picker = async doc => {
+    const b = doc.createElement('button'), m = doc.createElement('x3-menu');
+    b.textContent = 'React';
+    m.setAttribute('grid', '');
+    m.setAttribute('label', 'React');
+    doc.body.append(b, m);
+    cleanup.push(() => { m.remove(); b.remove(); });
+    fillMenu(m, EMOJI.map(e => ({label: e, value: e})));
+    m.show(b);
+    expect(await until(() => m.open)).to.equal(true);
+    await sleep(350);
+    return m;
+  };
+
+  it('at 390 px: a sheet of fixed cells in rows, each at least 44 px', async () => {
+    const f = mk('<iframe style="position:fixed;left:0;top:0;width:390px;height:700px;border:0"></iframe>');
+    await new Promise(r => { if (f.contentDocument?.readyState === 'complete') r(); else f.addEventListener('load', r, {once: true}); });
+    const fui = install(f.contentDocument, {app: 'ct2-grid'});
+    cleanup.push(() => fui.dispose());
+    const m = await picker(f.contentDocument);
+    expect(m.presentation).to.equal('sheet');
+    check(m);
+  });
+
+  it('on a desktop: a popover of the same cells, wrapping; the arrow keys move along the cells', async () => {
+    const m = await picker(document);
+    expect(m.presentation).to.equal('popover');
+    const items = check(m);
+    items[0].focus();
+    await sendKeys({press: 'ArrowRight'});
+    expect(document.activeElement, 'ArrowRight: the next cell').to.equal(items[1]);
+    await sendKeys({press: 'ArrowLeft'});
+    expect(document.activeElement, 'ArrowLeft: back').to.equal(items[0]);
+    m.hide();
+  });
+});
+
+describe('consumer trial 2: Escape leaves a field a shortcut focused', () => {
+  it('/ → type → Escape clears → Escape leaves the field, focus goes back, and a letter shortcut runs', async () => {
+    const field = mk('<input type="search" aria-label="Search">'), b = mk('<button>Inbox</button>');
+    let next = 0, typed = 0;
+    field.addEventListener('input', () => { typed++; });
+    cleanup.push(ui.commands.register([
+      {name: 'ct2.search', label: 'Search', keys: ['/'], run: () => field.focus()},
+      {name: 'ct2.letter', label: 'Next', keys: ['j'], run: () => { next++; }},
+    ]));
+    b.focus();
+    await sendKeys({press: '/'});
+    expect(document.activeElement, '/ focused the field').to.equal(field);
+    await sendKeys({type: 'abc'});
+    expect(field.value).to.equal('abc');
+    typed = 0;
+    await sendKeys({press: 'Escape'});
+    expect(field.value, 'the first Escape clears').to.equal('');
+    expect(typed, 'and says so (input)').to.be.at.least(1);
+    expect(document.activeElement, 'and stays').to.equal(field);
+    await sendKeys({press: 'Escape'});
+    expect(document.activeElement, 'the next one leaves, back where / was pressed').to.equal(b);
+    await sendKeys({press: 'j'});
+    expect(next, 'the letter shortcut runs').to.equal(1);
+    expect(field.value, 'and types nothing').to.equal('');
+  });
+
+  it('an empty field leaves on the first Escape; a field focused some other way keeps Escape to itself', async () => {
+    const field = mk('<input type="search" aria-label="Search">'), b = mk('<button>Inbox</button>'), other = mk('<input aria-label="Name">');
+    cleanup.push(ui.commands.register({name: 'ct2.search', label: 'Search', keys: ['/'], run: () => field.focus()}));
+    b.focus();
+    await sendKeys({press: '/'});
+    await sendKeys({press: 'Escape'});
+    expect(document.activeElement, 'empty: back at once').to.equal(b);
+    other.focus();
+    await sendKeys({type: 'x'});
+    await sendKeys({press: 'Escape'});
+    await sendKeys({press: 'Escape'});
+    expect(document.activeElement).to.equal(other);
+    expect(other.value).to.equal('x');
   });
 });

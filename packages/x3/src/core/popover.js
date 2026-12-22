@@ -169,7 +169,7 @@ export function makePopover(win) {
       // the document lost its window (a removed iframe) before this queued event ran: let go, open nothing, tell no one
       if (!win) { this.#close(); return; }
       if (e.newState === 'open') {
-        ui?.layers.push(this, {passive: !this.#light, surface: this.hasAttribute('surface')});
+        ui?.layers.push(this, {passive: !this.#light && this.#pres !== 'sheet', surface: this.hasAttribute('surface')}); // a sheet pauses the page's keys, manual or not
         this.ownerDocument.addEventListener('keydown', this.#esc, true);
         if (this.#light && win.CloseWatcher) (this.#cw = new win.CloseWatcher()).onclose = () => this.hide(); // Android Back, as for a native auto popover
         if (this.#pres !== 'sheet' && this.anchor) {

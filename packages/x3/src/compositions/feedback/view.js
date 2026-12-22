@@ -315,8 +315,20 @@ export function mount(ui, o, api) {
     selected = null; shotSeq = 0;
     barUpdate();
   };
-  // ---- the draft: kept on this device (IndexedDB, else memory) until it is sent or discarded
-  const store = createDraftStore(win, `x3:v1:app:${ui.app}:feedback`);
+  // ---- the draft: kept on this device (IndexedDB, else memory) until it is sent or discarded; with `account`, one per account
+  const draftName = (c = o.account, a = c?.hasValue?.() !== false ? c?.getValue() : null) => `x3:v1:app:${ui.app}:feedback${a == null ? '' : `:account:${a}`}`;
+  let name = draftName(), store = createDraftStore(win, name), gate = null; // gate: the earlier accounts' last writes
+  // another account: what the form shows is saved for the last one, the form empties, then shows the new account's draft
+  const offAccount = o.account?.onDirty(() => queueMicrotask(async () => {
+    if (life.aborted || draftName() === name) return;
+    flush();
+    gate = Promise.all([gate, store.close()]);
+    const st = store = createDraftStore(win, name = draftName());
+    applyDraft(null);
+    await gate;
+    const d = await st.load();
+    if (st === store && !life.aborted) applyDraft(d);
+  }));
   let seen = null, timer = 0, dirty = false; // `seen`: the `updated` of the draft this form shows
   let saving = Promise.resolve();
   const hasContent = () => !!(text.value.trim() || entries.length);
@@ -341,9 +353,11 @@ export function mount(ui, o, api) {
    * A send went through: the stored draft (another tab may have changed it) loses what the report carried and nothing else,
    * and the form shows what is left. Returns how many attachments stayed.
    */
-  async function settle(sent, sentText) {
-    win.clearTimeout(timer); timer = 0; dirty = false;
-    const d = await store.reconcile(sent.map(e => e.id), sentText, fallbackType);
+  async function settle(sent, sentText, st) {
+    const mine = () => st === store; // false: the account changed during the send, and the new one's draft shows
+    if (mine()) { win.clearTimeout(timer); timer = 0; dirty = false; }
+    const d = await st.reconcile(sent.map(e => e.id), sentText, fallbackType);
+    if (!mine()) { st.close(); return 0; }
     applyDraft(d);
     return d?.attachments?.length ?? 0;
   }
@@ -362,9 +376,9 @@ export function mount(ui, o, api) {
   }
   /** Show the stored draft if it is not the one this form shows (another tab, or the first load). */
   async function sync() {
-    await flush();
-    const d = await store.load();
-    if ((d?.updated ?? null) === seen || busy) return;
+    await flush(); await gate;
+    const st = store, d = await st.load();
+    if ((d?.updated ?? null) === seen || busy || st !== store) return;
     applyDraft(d);
   }
   const ready = sync();
@@ -404,12 +418,12 @@ export function mount(ui, o, api) {
     busy = true; paint();
     say(t => t('Sending…'));
     changed(true); // the draft is on disk before the attempt
-    const sent = entries.slice(), sentText = text.value;
+    const sent = entries.slice(), sentText = text.value, st = store;
     try {
       const ack = o.notice && (ui.prefs.cell(`ack.${NOTICE}`).getValue() ?? noticed), ctx = context();
       await o.submit({type, message, attachments: sent.map(x => ({kind: x.kind, file: x.file})), context: ack ? {...ctx, notice: {id: NOTICE, version: ack.version, hash: ack.hash}} : ctx}, {signal: c.signal});
       if (c.signal.aborted) return;
-      const n = await settle(sent, sentText);
+      const n = await settle(sent, sentText, st);
       if (c.signal.aborted) return;
       busy = false;
       const onlyShots = n && entries.every(x => x.kind === 'screenshot');
@@ -675,6 +689,7 @@ export function mount(ui, o, api) {
       flush();
       ac.abort();
       win.removeEventListener('focus', onFocus);
+      offAccount?.();
       hold && endSession(false);
       session?.stop?.();
       offI18n();

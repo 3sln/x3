@@ -172,6 +172,11 @@ const BASE = `@layer x3.base{
   ${M}>[role=presentation]{padding:var(--x3-space-2) var(--x3-space-3) var(--x3-space-1);font-size:var(--x3-text-xs);
     color:var(--x3-fg-muted);font-weight:var(--x3-weight-strong);letter-spacing:var(--x3-tracking-caps);text-transform:uppercase;}
   :where(x3-menu:state(sheet))>${I}{min-block-size:3rem;padding-inline:var(--x3-space-4);font-size:var(--x3-text-md);}
+  :where(x3-menu[grid])::part(surface){display:flex;flex-wrap:wrap;align-content:start;gap:2px}
+  :where(x3-menu[grid])>*{flex-basis:100%}
+  :where(x3-menu[grid])>${I}{flex:none;justify-content:center;inline-size:2.75rem;min-block-size:2.75rem;padding:0;font-size:var(--x3-text-xl)}
+  :where(x3-menu[grid])>${I}::before{content:none}
+  :where(x3-menu[grid])>[aria-checked=true]{background:var(--x3-accent-soft)}
 
   @media (forced-colors:active){
     :where(.x3-primary,.x3-secondary,.x3-quiet,.x3-danger){border:1px solid ButtonText;}

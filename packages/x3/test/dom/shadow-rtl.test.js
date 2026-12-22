@@ -19,6 +19,7 @@ import icons from '../../../../deck/demos/icons.js';
 import installDemo from '../../../../deck/demos/install.js';
 import keymapDemo from '../../../../deck/demos/keymap.js';
 import menu from '../../../../deck/demos/menu.js';
+import menuGrid from '../../../../deck/demos/menu-grid.js';
 import motion from '../../../../deck/demos/motion.js';
 import nook from '../../../../deck/demos/nook.js';
 import nookTouch from '../../../../deck/demos/nook-touch.js';
@@ -41,7 +42,7 @@ import toolbar from '../../../../deck/demos/toolbar.js';
 import tooltip from '../../../../deck/demos/tooltip.js';
 import ownedInput from '../../../../deck/demos/owned-input.js';
 
-const DEMOS = {commands, 'app-context-flags': appContextFlags, 'complex-views': complexViews, dialog, gesture, i18n: i18nDemo, icons, install: installDemo, keymap: keymapDemo, menu, motion, nook, 'nook-desktop': nookDesktop, 'nook-touch': nookTouch, 'nook-lab': nookLab, 'place-basic': placeBasic,
+const DEMOS = {commands, 'app-context-flags': appContextFlags, 'complex-views': complexViews, dialog, gesture, i18n: i18nDemo, icons, install: installDemo, keymap: keymapDemo, menu, 'menu-grid': menuGrid, motion, nook, 'nook-desktop': nookDesktop, 'nook-touch': nookTouch, 'nook-lab': nookLab, 'place-basic': placeBasic,
   'command-palette': commandPalette, pick, popover, 'theme-playground': themePlayground, toast, tour: tourDemo, tokens, tooltip, toolbar, 'app-search': appSearch, 'adaptive-fields': adaptiveFields, select: selectDemo, preferences: preferencesDemo, feedback: feedbackDemo, 'owned-input': ownedInput};
 
 const sleep = ms => new Promise(r => setTimeout(r, ms));

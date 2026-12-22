@@ -97,12 +97,14 @@ export function createCommands({flags = null, bindings = null, fields = createSc
   const within = (l, node) => { for (let n = node; n; n = n.parentNode || n.host) if (n === l.el || n === l.container) return true; return false; };
   function availability(rec, {forKeys = false} = {}, s = snap(rec)) {
     const d = rec.def;
-    let top = host?.topModal ?? null;
+    // for keys a sheet covers the page as a modal does (its scrim is over it, even where focus stayed behind)
+    const covers = l => l.modal || (forKeys && l.el.presentation === 'sheet');
+    let top = host?.all?.findLast(covers) ?? null;
     // A command surface (palette, search, menu) exists to run commands: under it they stay available
     // to pick, and only their keys pause (except allowInEditable ones, e.g. palette.open).
     if (top && host.isSurface?.(top.el)) {
-      if (forKeys && !d.allowInEditable) return {ok: false, why: tx('a command surface is open')};
-      top = [...host.all].reverse().find(l => l.modal && !host.isSurface(l.el)) ?? null;
+      if (forKeys && !d.allowInEditable && !d.overLayers) return {ok: false, why: tx('a command surface is open')};
+      top = host.all.findLast(l => covers(l) && !host.isSurface(l.el)) ?? null;
     }
     const L = rec.layer, el = rec.element;
     const mine = l => L && (within(l, L) || L.contains?.(l.el));
