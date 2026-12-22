@@ -4,7 +4,7 @@ import {setState} from './popover.js';
 import {registerSheet, registerElements, registerService} from './registry.js';
 import {
   DEFAULT_METRICS, MISSING, chainOf, resolve, status, names, preload, registerSet, registerShard, define,
-  describeSets, onChange, warnOnce, innerSvg, transformOf,
+  describeSets, onChange, warnOnce, innerSvg, transformOf, seed,
 } from './icons-registry.js';
 
 const SVGNS = 'http://www.w3.org/2000/svg';
@@ -33,6 +33,8 @@ function inside(node, root) {
 /** The `ui.icons` service for one document. */
 function createService(ui) {
   const {doc, win} = ui;
+  // glyphs the server rendered this page with (`ssr.iconData`): an island's icons need no shard load
+  for (const el of doc.querySelectorAll('script[data-x3-icons]')) { try { seed(JSON.parse(el.textContent)); } catch { /* not ours */ } }
   const live = new Set(); // connected <x3-icon>s: refresh() filters this, no DOM walk and no observer
   const queue = new Map();
   const templates = new WeakMap(); // glyph -> parsed <svg> (per document realm), cloned per icon

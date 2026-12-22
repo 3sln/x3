@@ -1,5 +1,6 @@
 import {gesture} from './gesture.js';
 import {i18n} from './i18n.js';
+import {motion as shared, createMotion} from './motion.js';
 
 /**
  * Drag a sheet down by its grip to dismiss it. `target` is what moves, `dismiss()` closes it.
@@ -7,6 +8,7 @@ import {i18n} from './i18n.js';
  */
 export function sheetDrag(ui, grip, target, dismiss, slop = 4) {
   let t0 = 0, dy = 0;
+  const motion = ui.motion ?? (ui.win === globalThis ? shared : createMotion({window: ui.win})); // the page kit's ui has none: this chunk brings it
   // the grip is a button (the dialog's own, or the one in a popover's shadow root): a tap or Enter closes
   const btn = grip.localName === 'button' ? grip : grip.shadowRoot?.querySelector('.grip');
   if (btn) { btn.ariaLabel = i18n.text(target, tr => tr('Close'), 'x3'); btn.addEventListener('click', dismiss); }
@@ -25,11 +27,11 @@ export function sheetDrag(ui, grip, target, dismiss, slop = 4) {
       const from = `0 ${dy}px`;
       target.style.removeProperty('transition');
       if (dy > target.offsetHeight * 0.3 || v > 0.6) {
-        const a = target.animate([{translate: from}, {translate: '0 100%'}], ui.motion.timing('sheet-down'));
+        const a = target.animate([{translate: from}, {translate: '0 100%'}], motion.timing('sheet-down'));
         a.finished.then(() => { dismiss(); target.style.removeProperty('translate'); a.cancel(); }, () => {});
       } else {
         target.style.removeProperty('translate');
-        target.animate([{translate: from}, {translate: '0 0'}], ui.motion.timing('sheet-up', {fill: 'none'}));
+        target.animate([{translate: from}, {translate: '0 0'}], motion.timing('sheet-up', {fill: 'none'}));
       }
     },
     onCancel: () => { target.style.removeProperty('transition'); target.style.removeProperty('translate'); },

@@ -18,7 +18,8 @@ Start with [Principles](./?c=%2Fprinciples.md) for how a 3sln screen should feel
 
 | Import | What it is |
 |---|---|
-| `@3sln/x3/ssr` | Server-rendered head styles and icons ([Install](./?c=%2Finstall.md)) |
+| `@3sln/x3/ssr` | Server-rendered styles, form controls and icons ([Server-rendered pages](./?c=%2Fserver-pages.md)) |
+| `@3sln/x3/page` | Menus, toasts and sheets on a server-rendered page ([Server-rendered pages](./?c=%2Fserver-pages.md)) |
 | `@3sln/x3/theme` | The theme generator ([Theming](./?c=%2Ftheming.md)) |
 | `@3sln/x3/icons/material`, `/icons/lucide/all` | Icon sets ([Icons](./?c=%2Ficons.md)) |
 | `@3sln/x3/pick` | The quick pick ([Pick](./?c=%2Fpick.md)) |

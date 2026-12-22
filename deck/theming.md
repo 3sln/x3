@@ -19,7 +19,7 @@ const ui = install(document);
 document.adoptedStyleSheets.push(ui.sheet`${themeCss({seeds: schemesFor('#c8581f')})}`);
 ```
 
-Any sheet you add wins over the default theme; to switch themes, replace that one sheet. On a server-rendered page, put `<style>${themeCss(...)}</style>` after `ssr.head()`. The generator needs no DOM: it runs in a Worker, Node or Bun too.
+Any sheet you add wins over the default theme; to switch themes, replace that one sheet. On a server-rendered page, pass the same input as `ssr.head({theme})` or `ssr.styleText({theme})`: the theme goes in x3's stylesheet, after the defaults ([Server-rendered pages](./?c=%2Fserver-pages.md)). The generator needs no DOM: it runs in a Worker, Node or Bun too.
 
 ## Seeds and options
 

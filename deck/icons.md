@@ -55,7 +55,7 @@ await ui.icons.preload(['back', 'key', 'delete']); // resolves once their groups
 showSettings();
 ```
 
-On the server, `ssr.iconSvg(key, {label, size, sets})` returns an inline `<svg>`; `await ssr.loadIcons(keys, {sets})` first for icons outside the core set. Pass the set chain in `sets`, since a server cannot read CSS.
+On the server, `ssr.iconSvg(key, {label, size, sets})` returns an inline `<svg>`; `await ssr.loadIcons(keys, {sets})` first for icons outside the core set. Pass the set chain in `sets`, since a server cannot read CSS. `ssr.iconData(keys, {sets})` puts those glyphs in the page as JSON, so script on the page draws them without loading their groups again ([Server-rendered pages](./?c=%2Fserver-pages.md)).
 
 ## Gotchas
 

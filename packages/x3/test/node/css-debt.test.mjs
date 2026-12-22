@@ -26,3 +26,10 @@ test('hover and touch: guarded by the style query where it parses, plain media o
   assert.equal(touch('a{}', undefined, true), '@media (pointer:coarse){a{}}@container style(--x3-input:touch){a{}}');
   assert.equal(touch('a{}', 'not (any-pointer:fine)', false), '@media not (any-pointer:fine){a{}}');
 });
+
+test('hover and touch in server text (no browser to ask): no style query, the touch-mode root attribute instead', async () => {
+  assert.equal(hover('a{}'), '@media (hover:hover){:where(:root:not([data-x3-input=touch]),:host){a{}}}');
+  assert.equal(touch('a{}'), '@media (pointer:coarse){a{}}:where(:root[data-x3-input=touch]){a{}}');
+  const {styleText} = await import('../../src/ssr/index.js');
+  assert.ok(!styleText().includes('@container'), 'nothing in the SSR sheet lives only inside a style query');
+});

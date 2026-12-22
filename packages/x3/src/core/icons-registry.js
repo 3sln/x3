@@ -17,6 +17,7 @@ export const MISSING = Object.freeze({nodes: [['rect', {x: '4', y: '4', width: '
 
 const PIN = /^([\w-]+):(.+)$/;
 const SETS = new Map();
+const SEEDS = new Map(); // set name -> {glyphs, pins} a server sent (ssr.iconData): applied to the set, now or when it registers
 const OVERRIDES = new Map();
 const listeners = new Set();
 const warned = new Set();
@@ -59,6 +60,7 @@ export function registerSet(name, def = {}) {
   for (const [k, v] of Object.entries(def.glyphs ?? {})) set.glyphs[k] = glyphOf(v);
   for (const [id, sh] of Object.entries(def.shards ?? {})) addShard(set, id, sh);
   SETS.set(name, set);
+  plant(set);
   emit({set: name});
   return set;
 }
@@ -67,6 +69,26 @@ function addShard(set, id, {keys, names, load, file}) {
   const list = [...(keys ?? names ?? [])];
   set.shards[id] = {keys: list, load, file, status: 'idle', promise: null};
   for (const k of list) if (!(k in set.glyphs)) set.manifest[k] = id;
+}
+
+function plant(set) {
+  const s = SEEDS.get(set.name);
+  if (!s) return;
+  for (const [k, g] of Object.entries(s.glyphs ?? {})) set.glyphs[k] ??= glyphOf(g);
+  for (const [k, g] of Object.entries(s.pins ?? {})) set.cat.glyphs[k] ??= glyphOf(g);
+}
+
+/**
+ * Glyphs a server already loaded, `{[set]: {glyphs: {key: glyph}, pins: {name: glyph}}}` (what `ssr.iconData` writes):
+ * those keys resolve at once, with no shard load.
+ */
+export function seed(data) {
+  for (const [name, s] of Object.entries(data ?? {})) {
+    const had = SEEDS.get(name) ?? {};
+    SEEDS.set(name, {glyphs: {...had.glyphs, ...s.glyphs}, pins: {...had.pins, ...s.pins}});
+    if (SETS.has(name)) plant(SETS.get(name));
+  }
+  emit({});
 }
 
 /** Replace a set's pin catalogue with a lazy index (`load` resolves to {name: load}); glyphs already loaded stay. */

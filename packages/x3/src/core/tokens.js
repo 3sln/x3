@@ -4,6 +4,8 @@
 import {DEFAULT_DECLS} from './tokens.generated.js';
 
 export const LAYERS = '@layer x3.norm, x3.tokens, x3.base;';
+/** Prefix a component sheet (unlayered, so it wins inside its own shadow root) with the layer order. */
+export const componentCss = css => LAYERS + css;
 
 const FONT = {
   sans: 'ui-sans-serif, system-ui, sans-serif, "Apple Color Emoji", "Segoe UI Emoji", "Segoe UI Symbol", "Noto Color Emoji"',
@@ -11,7 +13,7 @@ const FONT = {
   mono: 'ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace',
 };
 
-const STATIC_TOKENS = `--x3-font-sans:${FONT.sans};--x3-font-serif:${FONT.serif};--x3-font-mono:${FONT.mono};
+const STATIC_TOKENS = () => `--x3-font-sans:${FONT.sans};--x3-font-serif:${FONT.serif};--x3-font-mono:${FONT.mono};
 --x3-font-ui:var(--x3-font-sans);--x3-font-reading:var(--x3-font-serif);--x3-font-display:var(--x3-font-sans);
 --x3-text-xs:.75rem;--x3-text-sm:.875rem;--x3-text-md:1rem;--x3-text-lg:1.125rem;--x3-text-xl:1.25rem;
 --x3-text-2xl:1.5rem;--x3-text-3xl:1.875rem;--x3-text-4xl:2.25rem;--x3-text-5xl:3rem;
@@ -60,7 +62,7 @@ export const PROPERTIES = [
 
 // The registered properties' initial values, declared too: until JS registers them (server-rendered
 // pages, no-JS pages) an unregistered `--x3-roundness` would make every `calc(8px * var(--x3-roundness))` invalid.
-const INHERITED_DEFAULTS = PROPERTIES.filter(p => p.inherits).map(p => `${p.name}:${p.initialValue};`).join('');
+const INHERITED_DEFAULTS = () => PROPERTIES.filter(p => p.inherits).map(p => `${p.name}:${p.initialValue};`).join('');
 
 /**
  * Density-derived sizes. var() in a custom property resolves where it is declared, so
@@ -78,20 +80,23 @@ export const DENSITY_DERIVED = `--x3-control-h:calc(2.5rem + .5rem * var(--x3-de
 /** The density rule, for the base layer or any shadow root. */
 export const densityCss = () => `:where(*,:host){${DENSITY_DERIVED}}`;
 
-// Whether the browser parses custom-property style queries; one that does not keeps its hover styles (and loses only the touch-mode guard). Not a browser (SSR): assume it does.
-const SQ = typeof CSSStyleSheet == 'undefined' || (() => { try { new CSSStyleSheet().insertRule('@container style(--a:b){}'); return true; } catch { return false; } })();
+// Whether the browser parses custom-property style queries; one that does not keeps its hover styles (and loses only the touch-mode guard).
+// Not a browser (SSR): unknown (null), since the text may reach any engine.
+const SQ = typeof CSSStyleSheet == 'undefined' ? null : (() => { try { new CSSStyleSheet().insertRule('@container style(--a:b){}'); return true; } catch { return false; } })();
 
 /**
  * The x3.tokens layer: static scales, the baked default theme, and the input/preference
  * defaults. Starts with the layer order so any subset a shadow root adopts orders correctly.
  */
 /** A hover style: only where something hovers (`@media (hover:hover)`, so a tap leaves no sticky hover) and not in touch mode (`install(doc, {input: 'touch'})` sets `--x3-input`, which reaches shadow roots). */
-export const hover = (css, sq = SQ) => `@media (hover:hover){${sq ? `@container not style(--x3-input:touch){${css}}` : css}}`;
+// Server text (sq null) guards with the root attribute touch mode sets, through nesting, so it holds in an engine without style queries;
+// a shadow root that adopts it (the page kit's) hovers through `:host`.
+export const hover = (css, sq = SQ) => `@media (hover:hover){${sq === null ? `:where(:root:not([data-x3-input=touch]),:host){${css}}` : sq ? `@container not style(--x3-input:touch){${css}}` : css}}`;
 
 /** A touch style: where the media query holds (default a coarse pointer) or in touch mode, which a media query cannot see. */
-export const touch = (css, media = '(pointer:coarse)', sq = SQ) => `@media ${media}{${css}}${sq ? `@container style(--x3-input:touch){${css}}` : ''}`;
+export const touch = (css, media = '(pointer:coarse)', sq = SQ) => `@media ${media}{${css}}${sq === null ? `:where(:root[data-x3-input=touch]){${css}}` : sq ? `@container style(--x3-input:touch){${css}}` : ''}`;
 
-export const tokensCss = () => `${LAYERS}@layer x3.tokens{:root{${STATIC_TOKENS}${DEFAULT_DECLS}${INHERITED_DEFAULTS}}
+export const tokensCss = () => `${LAYERS}@layer x3.tokens{:root{${STATIC_TOKENS()}${DEFAULT_DECLS}${INHERITED_DEFAULTS()}}
 @media (pointer:coarse){:root{--x3-density:1;--x3-hit:2.75rem}}
 :root[data-x3-input=touch]{--x3-density:1;--x3-hit:2.75rem}
 @media (prefers-reduced-motion:reduce){:root{--x3-motion-scale:0}}

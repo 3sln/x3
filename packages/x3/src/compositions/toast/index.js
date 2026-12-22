@@ -71,16 +71,25 @@ function createToasts(ui, {anchor} = {}) {
   const A = anchors(ui);
   // `anchor: () => Element|null`: while it answers an element with a box, toasts sit just below it, at its inline end
   if (anchor) A.provide('status', {id: 'toast-anchor', priority: 1, element: anchor, placement: 'bottom-end', offset: 0});
-  let region = null, stopTracking = null;
+  let region = null, stopTracking = null, disposed = false;
   const items = new Set(), acts = []; // acts: the shown toasts' action buttons, oldest first
   const t = (el, l) => i18n.text(el, l, 'x3');
   // the keys while an action shows: F6 moves focus to the newest action, Mod+Z (outside text fields) runs the newest Undo
   const keys = {}, KEYS = [['toast.focus', 'F6', 'Notifications', b => b, focusTo], ['toast.undo', 'Mod+Z', 'Undo', b => b.undo, b => b.click()]];
   const rekey = () => KEYS.forEach(([name, key, label, ok, go]) => {
     const b = acts.findLast(ok);
-    if (b && !keys[name]) keys[name] = ui.commands.register({name, keys: [key], label: i18n.cell(doc.documentElement, tr => tr(label), 'x3'), listed: false, overLayers: true, run: () => go(acts.findLast(ok))});
+    if (b && !keys[name]) keys[name] = ui.commands ? ui.commands.register({name, keys: [key], label: i18n.cell(doc.documentElement, tr => tr(label), 'x3'), listed: false, overLayers: true, run: () => go(acts.findLast(ok))}) : plain(key, () => go(acts.findLast(ok)));
     else if (!b && keys[name]) keys[name] = keys[name](); // the disposer returns nothing
   });
+  // no registries (the page kit): the same two keys from a plain listener, Mod+Z outside text fields only
+  const plain = (key, run) => {
+    const k = e => {
+      const t = e.composedPath()[0];
+      if (!e.defaultPrevented && (key === 'F6' ? e.key === 'F6' : (e.metaKey || e.ctrlKey) && !e.shiftKey && e.key.toLowerCase() === 'z' && !t.isContentEditable && !/^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName))) { e.preventDefault(); run(); }
+    };
+    doc.addEventListener('keydown', k);
+    return () => doc.removeEventListener('keydown', k);
+  };
 
   const host = () => ui.layers.topModal?.container ?? doc.body;
   const open = () => region?.matches(':popover-open');
@@ -150,7 +159,7 @@ function createToasts(ui, {anchor} = {}) {
       unwatch();
       onClose?.();
       el.classList.add('out');
-      setTimeout(() => { el.remove(); if (!items.size) hide(); }, ui.env().reducedMotion ? 0 : EXIT_MS);
+      setTimeout(() => { el.remove(); if (!items.size) hide(); }, disposed || ui.env().reducedMotion ? 0 : EXIT_MS);
     };
     const button = (label, fn) => {
       const b = doc.createElement('button');
@@ -163,7 +172,7 @@ function createToasts(ui, {anchor} = {}) {
     const act = action ? button('', () => { if (!gone) { dismiss(); action.run?.(); } }) : null;
     if (act) { act.undo = !!undo; acts.push(act); rekey(); }
     const x = persistent ? button('', dismiss) : null;
-    if (x) x.innerHTML = '<x3-icon key="close"></x3-icon>';
+    if (x) x.innerHTML = win.customElements.get('x3-icon') ? '<x3-icon key="close"></x3-icon>' : '<span aria-hidden="true">\u2715</span>'; // the page kit defines no icons
     // chrome text is re-rendered when a catalogue arrives late (the shipped ones load on first use)
     const render = () => {
       msg.textContent = t(region, message);
@@ -195,7 +204,8 @@ function createToasts(ui, {anchor} = {}) {
     css: {toast: sheet(ui, TOAST_CSS)},
     dispose() {
       ui.layers.removeEventListener('change', onLayers);
-      items.clear();
+      disposed = true;
+      for (const d of [...items]) d(); // their timers end here, not later in a window that may be gone (a removed frame)
       acts.length = 0;
       rekey();
       hide();

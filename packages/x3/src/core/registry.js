@@ -5,7 +5,8 @@
 //   registerSheet('popover', css)           -> ui.css.popover (unlayered, opens with the layer order)
 //   registerElements((ui, win) => {...})    -> run per install, with the window's own HTMLElement
 //   registerService('icons', (ui, opts) => api) -> ui.icons = api (may return {dispose})
-import {componentCss} from './sheets.js';
+import {componentCss} from './tokens.js';
+export {componentCss};
 
 const sheets = new Map();
 const definers = new Set();

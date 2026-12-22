@@ -50,3 +50,21 @@ export function iconPreloads(keys, {sets = [], base = '/node_modules/@3sln/x3/sr
   return [...hrefs].map(h => `<link rel="modulepreload" href="${esc(h)}">`).join('');
 }
 
+/**
+ * `<script type="application/json" data-x3-icons>` with the glyphs the keys resolve to (after `loadIcons`), for script
+ * on the page: `install()` reads it, so those icons draw at once, with no shard load. Glyphs the bundle
+ * already has (the core set), overrides and keys that are not loaded add nothing.
+ */
+export function iconData(keys, {sets = []} = {}) {
+  const out = {}, chain = chainOf(sets);
+  const put = (set, kind, k, g) => { ((out[set] ??= {})[kind] ??= {})[k] = g; };
+  for (const key of [].concat(keys)) {
+    const r = resolve(key, chain);
+    if (r.kind !== 'ready' || !r.set) continue;
+    if (r.pinned) put(r.set.name, 'pins', /^[\w-]+:(.+)$/.exec(key)[1], r.glyph);
+    else if (key in r.set.manifest) put(r.set.name, 'glyphs', key, r.glyph);
+  }
+  // `<` escaped: the JSON never closes the script element
+  return Object.keys(out).length ? `<script type="application/json" data-x3-icons>${JSON.stringify(out).replace(/</g, '\\u003c')}</script>` : '';
+}
+

@@ -7,7 +7,7 @@
 //
 // Geometry (`tail`, `solveCallout`) is pure: numbers in, numbers out, unit-tested under Node and Bun.
 import {solve, parsePlacement, visibleRect, useCallout} from './place.js';
-import {componentCss} from './sheets.js';
+import {componentCss} from './tokens.js';
 
 const OPPOSITE = {top: 'bottom', bottom: 'top', left: 'right', right: 'left'};
 const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));

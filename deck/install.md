@@ -82,7 +82,7 @@ await ssr.loadIcons(['play']);                 // icons outside the core set loa
 const play = ssr.iconSvg('play');
 ```
 
-`install(document)` keeps the server's styles, so the page doesn't flash on hydration. Without JavaScript, native `<dialog>` and `[popover]` still open from `popovertarget` and `commandfor` invokers.
+`install(document)` keeps the server's styles, so the page doesn't flash on hydration. Without JavaScript, native `<dialog>` and `[popover]` still open from `popovertarget` and `commandfor` invokers. For the form helpers, the app's theme in the same stylesheet and the page kit, see [Server-rendered pages](./?c=%2Fserver-pages.md).
 
 ## Gotchas
 

@@ -1,12 +1,14 @@
 // The x3 sheets that are plain text (D004): `norm` and `base`, each opening with the full
 // layer-order statement so any subset a shadow root adopts orders correctly. DOM-free, so the
 // SSR entry emits exactly the strings install() constructs sheets from.
-import {LAYERS, densityCss, tokensCss, hover, touch} from './tokens.js';
+import {LAYERS, densityCss, tokensCss, hover, touch, componentCss} from './tokens.js';
 import {animCss} from './motion.js';
 
 // Custom-element hosts position only; their surfaces live on an inner part. The native-overlay
 // rules below must not reach them (components style themselves).
 const X3_HOSTS = 'x3-popover,x3-menu,x3-tooltip,x3-toasts';
+// the hosts once their element is defined: before that (no script) a server-rendered `<x3-menu popover>` is a native popover
+const DEFINED = `:is(${X3_HOSTS}):defined`;
 // Menu items are light-DOM children: their rules live here, not in a ::slotted() rule that any outer
 // author rule (the norm button reset included) would beat across the shadow boundary.
 const M = ':where(x3-menu)', I = ':is(button,[role^=menuitem])';
@@ -36,7 +38,7 @@ const NORM = `@layer x3.norm{
   textarea{resize:vertical;}
   ::placeholder{opacity:1;color:var(--x3-fg-subtle);}
   table{border-collapse:collapse;text-indent:0;}
-  :where(dialog,[popover]):not(${X3_HOSTS}){margin:auto;}
+  :where(dialog,[popover]):not(${DEFINED}){margin:auto;}
   }`;
 
 // CSS comments, kept out of the shipped string:
@@ -48,6 +50,11 @@ const NORM = `@layer x3.norm{
 //  role=switch (a button or a checkbox): a track whose thumb is a gradient, so a checkbox needs no pseudo-element; a filled system-colour track in forced colours.
 //  .x3-file-drop: a <label> whose file input covers it (invisible): a drop, a press or a key on it picks files without script; the visible choose control is the author's text.
 //  An undefined <x3-icon> (before its element loads, or a server-rendered page) already takes its box.
+//  Before its element is defined (no script), <x3-menu popover> is a native popover with the float surface, anchored to its invoker where CSS can.
+//  Form controls without script: checkbox and radio are native (accent colour) at the control size, in a label row of the hit height; invalid
+//  (aria-invalid or :user-invalid) is a danger border, or a danger ring on a box; a single select draws its own chevron (native in forced colours).
+//  .x3-field: a label, a control, an optional .x3-hint and .x3-error line (the ssr helpers write it). .x3-choices: a fieldset of choice rows.
+//  .x3-stepper and .x3-secret: a control with buttons the page kit shows (hidden without script). summary: a chevron that turns when open.
 //  Role classes reset the UA button's border, block padding and font themselves, so they look the same in a shadow root without the norm sheet.
 //  .x3-plain: the lightest role, plain muted text (no ground, no box) that underlines on hover; its ::after keeps the hit area.
 //  Icon-only = labelled + a lone icon. Unlabelled icon buttons stay text-shaped (and fail review).
@@ -63,7 +70,7 @@ const NORM = `@layer x3.norm{
 //  [hidden] lives in base, not norm: it holds with `norm: false` too.
 //  Forced colors: boundaries and states that were drawn with shadow or tint.
 //  Forced colors: the one primary action keeps a filled system-colour face; the other roles are outlined.
-const BASE = `@layer x3.base{
+const BASE = sq => `@layer x3.base{
   ${densityCss()}
   [hidden]:not([hidden=until-found]){display:none!important}
   :where(:root,:host){accent-color:var(--x3-accent-graphic);scrollbar-color:var(--x3-line-strong) transparent;}
@@ -74,7 +81,7 @@ const BASE = `@layer x3.base{
     border-radius:var(--x3-radius-1);box-shadow:inset 0 -1px 0 var(--x3-line);direction:ltr;}
   :where(hr){border-color:var(--x3-line);}
   :where([role^=menuitem]) kbd{margin-inline-start:auto;padding:0;background:none;box-shadow:none;font-size:var(--x3-text-xs);color:var(--x3-fg-subtle);font-variant-numeric:tabular-nums}
-  ${touch(':where(button,[role=menuitem]) kbd{display:none}', 'not (any-pointer:fine)')}
+  ${touch(':where(button,[role=menuitem]) kbd{display:none}', 'not (any-pointer:fine)', sq)}
   :is([role^=menuitem],${R}):dir(rtl)>kbd{margin-inline:0 auto;}
   :where(${R}) kbd{margin-inline-start:auto;font-weight:var(--x3-weight-regular);background:var(--x3-tint);color:inherit;box-shadow:none;opacity:.8}
 
@@ -89,7 +96,7 @@ const BASE = `@layer x3.base{
     transition:background-color var(--x3-duration-2) var(--x3-ease-standard),scale var(--x3-duration-1) var(--x3-ease-standard),color var(--x3-duration-2);}
   :where(${RP})::after{content:"";position:absolute;
     inset:min(0px,calc((var(--x3-control-h) - var(--x3-hit)) / 2));}
-  ${hover(`:where(${R}):where(:hover:not(:disabled)){background-image:linear-gradient(var(--x3-state-hover),var(--x3-state-hover));}:where(.x3-link):hover{text-decoration-color:currentColor;}`)}
+  ${hover(`:where(${R}):where(:hover:not(:disabled)){background-image:linear-gradient(var(--x3-state-hover),var(--x3-state-hover));}:where(.x3-link):hover{text-decoration-color:currentColor;}`, sq)}
   :where(${R}):where(:active:not(:disabled)){background-image:linear-gradient(var(--x3-state-press),var(--x3-state-press));scale:calc(1 - .03 * var(--x3-motion-scale));}
   :where(.x3-primary){background-color:var(--x3-accent);--x3-role-fg:var(--x3-accent-ink);}
   :where(.x3-quiet,.x3-plain){background-color:transparent;--x3-role-fg:var(--x3-fg-muted);}
@@ -97,7 +104,7 @@ const BASE = `@layer x3.base{
   :where(.x3-danger){background-color:var(--x3-danger);--x3-role-fg:var(--x3-danger-ink);}
   a:where(${RP}){color:var(--x3-role-fg)!important}
   :where(.x3-plain){padding:0 .25em;font:inherit;}
-  ${hover(':where(.x3-primary:hover:not(:disabled)){background-color:var(--x3-accent-hover);background-image:none;}:where(.x3-quiet,.x3-plain):where(:hover){--x3-role-fg:var(--x3-fg);}:where(.x3-plain:hover){text-decoration:underline;}')}
+  ${hover(':where(.x3-primary:hover:not(:disabled)){background-color:var(--x3-accent-hover);background-image:none;}:where(.x3-quiet,.x3-plain):where(:hover){--x3-role-fg:var(--x3-fg);}:where(.x3-plain:hover){text-decoration:underline;}', sq)}
   :where(:is(${R})[aria-label]:has(>x3-icon:only-child,>svg.x3-icon:only-child)){inline-size:var(--x3-control-h);padding:0;}
   :where(.x3-round){border-radius:var(--x3-radius-full);}
   :where(:is(${R})[aria-pressed=true]){background-color:var(--x3-accent-soft);--x3-role-fg:var(--x3-accent-soft-ink);--x3-icon-fill:currentColor;}
@@ -118,7 +125,7 @@ const BASE = `@layer x3.base{
     min-block-size:6rem;padding:var(--x3-space-4);border:1px dashed var(--x3-line-strong);border-radius:var(--x3-radius-2);color:var(--x3-fg-muted);text-align:center;}
   :where(.x3-file-drop)>[type=file]{position:absolute;inset:0;inline-size:100%;block-size:100%;opacity:0;cursor:pointer;}
   :where(.x3-file-drop:has(>:focus-visible)){outline:var(--x3-focus-width) solid var(--x3-focus);outline-offset:var(--x3-focus-offset);}
-  ${hover(':where(.x3-file-drop:hover){border-color:var(--x3-accent);background:var(--x3-state-hover);}')}
+  ${hover(':where(.x3-file-drop:hover){border-color:var(--x3-accent);background:var(--x3-state-hover);}', sq)}
   :where(.x3-file-drop:has(>:disabled)){opacity:.45;}
 
   :where(input:not([type=checkbox],[type=radio],[type=range],[type=color],[type=file],[type=hidden],[type=button],[type=submit]),select,textarea){
@@ -127,7 +134,37 @@ const BASE = `@layer x3.base{
     border:1px solid var(--x3-line-strong);border-radius:var(--x3-radius-control);}
   :where(textarea){padding-block:.5em;line-height:var(--x3-leading-normal);}
   :where(input,select,textarea):focus-visible{outline-offset:0;border-color:var(--x3-focus);}
+  :where(input,select,textarea):is([aria-invalid=true],:user-invalid){border-color:var(--x3-danger);}
   @media (pointer:coarse){:where(:root){--x3-field-min-text:16px;}}
+  :where(select:not([multiple],[size])){appearance:none;padding-inline-end:2.25rem;background-repeat:no-repeat;background-size:.375rem .375rem;
+    background-image:linear-gradient(45deg,#0000 calc(50% - .75px),var(--x3-fg-muted) 0 calc(50% + .75px),#0000 0),linear-gradient(-45deg,#0000 calc(50% - .75px),var(--x3-fg-muted) 0 calc(50% + .75px),#0000 0);
+    background-position:right 1.125rem center,right .75rem center;}
+  :where(select:not([multiple],[size])):dir(rtl){background-position:left .75rem center,left 1.125rem center;}
+  :where(select:disabled,textarea:disabled,input:disabled:not([type=checkbox],[type=radio])){opacity:.45;cursor:not-allowed;}
+  :where([type=checkbox]:not([role=switch]),[type=radio]){flex:none;inline-size:calc(1.125rem + .125rem * var(--x3-density));block-size:calc(1.125rem + .125rem * var(--x3-density));cursor:pointer;}
+  :where([type=checkbox],[type=radio]):is([aria-invalid=true],:user-invalid){outline:2px solid var(--x3-danger);outline-offset:1px;}
+  :where([role=switch]):is([aria-invalid=true],:user-invalid){border-color:var(--x3-danger);}
+  :where(label:has(>[type=checkbox],>[type=radio])){display:inline-flex;align-items:center;gap:var(--x3-space-2);min-block-size:var(--x3-hit);cursor:pointer;}
+  :where(label:has(>:disabled),fieldset:disabled label){color:var(--x3-fg-muted);cursor:not-allowed;}
+  :where(fieldset){display:grid;gap:var(--x3-space-2);min-inline-size:0;}
+  :where(legend){padding:0;margin-block-end:var(--x3-space-1);font-weight:var(--x3-weight-strong);}
+  :where(.x3-field){display:grid;gap:var(--x3-space-1);justify-items:start;align-content:start;min-inline-size:0;}
+  :where(.x3-field)>:where(label,legend){font-size:var(--x3-text-sm);font-weight:var(--x3-weight-strong);}
+  :where(.x3-choices){gap:0;}
+  :where(.x3-choices) :where(label){font-size:var(--x3-control-text);font-weight:var(--x3-weight-regular);}
+  :where(.x3-hint,.x3-error){display:block;font-size:var(--x3-text-sm);color:var(--x3-fg-muted);}
+  :where(.x3-error){color:var(--x3-danger-text);}
+  :where(.x3-stepper,.x3-secret){display:inline-flex;align-items:center;gap:var(--x3-space-1);max-inline-size:100%;}
+  :where(.x3-stepper)>input{inline-size:6rem;text-align:center;}
+  :where(.x3-stepper:has(>button:not([hidden])))>input{appearance:textfield;}
+  :where(.x3-secret)>input{inline-size:min(20rem,100%);font-family:var(--x3-font-mono);}
+  :where(.x3-toast){padding:var(--x3-space-2) var(--x3-space-3);border-radius:var(--x3-radius-2);background:var(--x3-surface-2);}
+  :where(summary){display:flex;align-items:center;gap:var(--x3-space-2);min-block-size:var(--x3-hit);cursor:pointer;list-style:none;}
+  :where(summary)::-webkit-details-marker{display:none;}
+  :where(summary)::before{content:"";flex:none;inline-size:.45em;block-size:.45em;margin-inline:.2em .1em;border:solid currentColor;border-width:0 1.5px 1.5px 0;
+    rotate:-45deg;transition:rotate var(--x3-duration-2) var(--x3-ease-standard);}
+  :where(summary:dir(rtl))::before{rotate:135deg;}
+  :where(details[open]>summary)::before{rotate:45deg;}
 
   :where(dialog){inline-size:min(32rem,calc(100vw - 2rem));max-block-size:calc(100dvh - 2rem);padding:var(--x3-space-5);
     color:var(--x3-fg);background:var(--x3-surface-float);border-radius:var(--x3-radius-dialog);
@@ -151,10 +188,10 @@ const BASE = `@layer x3.base{
   :where(button,${X3_HOSTS}){-webkit-tap-highlight-color:transparent;}
   :where(.x3-grip)::before{content:"";display:block;inline-size:2.25rem;block-size:4px;border-radius:2px;background:var(--x3-line-strong);margin:0 auto;position:relative;inset-block-start:-.25rem;}
 
-  :where([popover]:not(${X3_HOSTS})){padding:var(--x3-space-1);color:var(--x3-fg);background:var(--x3-surface-float);
+  :where([popover]:not(${DEFINED})){padding:var(--x3-space-1);color:var(--x3-fg);background:var(--x3-surface-float);
     border-radius:var(--x3-radius-float);box-shadow:var(--x3-elevation-float),0 0 0 1px var(--x3-line);}
   @supports (position-area:block-end){
-    :where([popover].x3-anchored:not(${X3_HOSTS})){inset:auto;margin:6px 0;position-area:block-end span-inline-end;
+    :where([popover]:is(.x3-anchored,x3-menu):not(${DEFINED})){inset:auto;margin:6px 0;position-area:block-end span-inline-end;
       position-try-fallbacks:flip-block,flip-inline;}
   }
 
@@ -179,7 +216,6 @@ const BASE = `@layer x3.base{
   :where(.x3-pressing){background-color:var(--x3-state-press);}
   :where(.x3-lock){overflow:hidden;scrollbar-gutter:stable;}
   :where(dialog,[popover]) :where(.x3-secondary){background-color:var(--x3-state-press);}
-  ${touch(':where(dialog,[popover]) :where(label:has(>[type=checkbox],>[type=radio])){display:flex;align-items:center;gap:var(--x3-space-3);min-block-size:var(--x3-hit);}:where(dialog,[popover]) :where([type=checkbox],[type=radio]){inline-size:1.25rem;block-size:1.25rem;}')}
 
   ${M}>${I}{display:flex;align-items:center;gap:var(--x3-space-3);inline-size:100%;min-block-size:var(--x3-row-h);padding:0 var(--x3-space-3);
     border-radius:calc(var(--x3-radius-float) - var(--x3-space-1));text-align:start;font-size:var(--x3-control-text);color:var(--x3-fg);
@@ -188,7 +224,7 @@ const BASE = `@layer x3.base{
   ${M}>${I}:has(small){padding-block:var(--x3-space-2);}
   ${M}>.x3-tone-danger{color:var(--x3-danger-text);--x3-icon-color:currentColor;}
   ${M}>${I}:is(:focus-visible,[aria-expanded=true]){background:var(--x3-state-hover);outline-offset:-2px;}
-  ${hover(`${M}>${I}:hover{background:var(--x3-state-hover);outline-style:none;}`)}
+  ${hover(`${M}>${I}:hover{background:var(--x3-state-hover);outline-style:none;}`, sq)}
   ${M}>:is(:disabled,[aria-disabled=true]){color:var(--x3-fg-subtle);--x3-icon-color:currentColor;cursor:default;}
   ${M}>[aria-checked]::before,:where(x3-menu:has(x3-icon)>${I}:not(:has(x3-icon)))::before{content:"";inline-size:var(--x3-icon-size);flex:none;text-align:center;}
   ${M}>[aria-checked=true]::before{content:"\\2713";content:"\\2713"/"";}
@@ -213,9 +249,12 @@ const BASE = `@layer x3.base{
     :where(:is(.x3-primary,.x3-secondary,.x3-quiet,.x3-danger)[aria-busy=true]){border-style:dashed;}
     :where([role=switch]){forced-color-adjust:none;border-color:ButtonText;background-color:Canvas;--x3-thumb:ButtonText;}
     :where([role=switch]:is([aria-checked=true],:checked)){border-color:Highlight;background-color:Highlight;--x3-thumb:HighlightText;}
+    :where(select:not([multiple],[size])){appearance:auto;background-image:none;padding-inline-end:0;}
+    :where(input,select,textarea):is([aria-invalid=true],:user-invalid){border-width:2px;}
+    :where(.x3-toast){border:1px solid CanvasText;}
     :where([aria-pressed=true],[aria-current]:not([aria-current=false]),[aria-checked=true]:not([role=switch]),[aria-selected=true]){
       forced-color-adjust:none!important;background:Highlight!important;color:HighlightText!important;}
-    :where(dialog,[popover]:not(${X3_HOSTS})){border:1px solid CanvasText;}
+    :where(dialog,[popover]:not(${DEFINED})){border:1px solid CanvasText;}
     :where(.x3-grip)::before{background:CanvasText;}
     ${M}>${I}[aria-expanded=true]:not(:focus-visible){outline:1px dashed CanvasText;outline-offset:-2px;}
     ${M}>:is(:disabled,[aria-disabled=true]){color:GrayText;}
@@ -226,10 +265,11 @@ const BASE = `@layer x3.base{
 export const normCss = () => LAYERS + NORM;
 
 /** Native-element styling and the `.x3-*` role classes (layer `x3.base`), plus the density-derived sizes. */
-export const baseCss = () => LAYERS + BASE;
+export const baseCss = () => LAYERS + BASE(undefined);
+/** The base text for a server (`ssr`): no style queries, since it may reach any engine (tokens.js `hover`). */
+export const serverBaseCss = () => LAYERS + BASE(null);
 
-/** Prefix a component sheet (unlayered, so it wins inside its own shadow root) with the layer order. */
-export const componentCss = css => LAYERS + css;
+export {componentCss};
 
-/** Everything install() adopts into a document, as one string: norm, default tokens, base, anim. */
-export const styleText = () => normCss() + tokensCss() + baseCss() + animCss({prelude: LAYERS});
+/** What install() adopts into a document, as one string for a server: norm, default tokens, base (its server form), anim. */
+export const styleText = () => normCss() + tokensCss() + serverBaseCss() + animCss({prelude: LAYERS});
