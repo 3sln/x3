@@ -396,6 +396,15 @@ export default {
     "Search options": "חיפוש אפשרויות",
     "{#} matches": {one: "התאמה אחת", two: "{#} התאמות", other: "{#} התאמות"},
   },
+  'x3.table': {
+    'Clear selection': 'ניקוי הבחירה',
+    'Loading…': "בטעינה…",
+    'Next page': 'הדף הבא',
+    'Previous page': 'הדף הקודם',
+    Select: 'בחירה',
+    'Select all': 'בחירת הכול',
+    '{from}–{to} of {total}': '{from}–{to} מתוך {total}',
+  },
   'x3.tour': {
     "End tour": "סיום הסיור",
     "Done": "סיום",

@@ -14,6 +14,7 @@
     "./theme": "./src/theme/index.js",
     "./theme/apps/*": "./src/theme/apps/*.js",
     "./owned-input": "./src/core/owned-input.js",
+    "./roving-grid": "./src/core/roving-grid.js",
     "./overlay": "./src/internal/overlay.js",
     "./internal/anchors": "./src/internal/anchors.js",
     "./icons/material": "./src/icons/material/index.js",
@@ -36,6 +37,7 @@
     "./toast": "./src/compositions/toast/index.js",
     "./select": "./src/compositions/select/index.js",
     "./toolbar": "./src/compositions/toolbar/index.js",
+    "./table": "./src/compositions/table/index.js",
     "./package.json": "./package.json"
   },
   "files": ["src", "LICENSES"],

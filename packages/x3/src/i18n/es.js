@@ -374,6 +374,15 @@ export default {
     'Search options': 'Buscar opciones',
     '{#} matches': {one: '{#} coincidencia', many: '{#} de coincidencias', other: '{#} coincidencias'},
   },
+  'x3.table': {
+    'Clear selection': 'Borrar selección',
+    'Loading…': 'Cargando…',
+    'Next page': 'Página siguiente',
+    'Previous page': 'Página anterior',
+    Select: 'Seleccionar',
+    'Select all': 'Seleccionar todo',
+    '{from}–{to} of {total}': '{from}–{to} de {total}',
+  },
   'x3.tour': {
     "End tour": "Terminar recorrido",
     Done: 'Listo',

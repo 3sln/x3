@@ -400,6 +400,15 @@ export default {
     'Search options': 'Rechercher des options',
     '{#} matches': {one: '{#} correspondance', many: '{#} de correspondances', other: '{#} correspondances'},
   },
+  'x3.table': {
+    'Clear selection': 'Effacer la sélection',
+    'Loading…': 'Chargement…',
+    'Next page': 'Page suivante',
+    'Previous page': 'Page précédente',
+    Select: 'Sélectionner',
+    'Select all': 'Tout sélectionner',
+    '{from}–{to} of {total}': '{from}–{to} sur {total}',
+  },
   'x3.tour': {
     "End tour": "Terminer la visite",
     Done: 'Terminé',

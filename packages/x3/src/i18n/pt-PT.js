@@ -160,6 +160,15 @@ const PT = {
   'x3.select': {
     'Loading…': 'A carregar…',
   },
+  'x3.table': {
+    'Clear selection': 'Limpar seleção',
+    'Loading…': 'A carregar…',
+    'Next page': 'Página seguinte',
+    'Previous page': 'Página anterior',
+    Select: 'Selecionar',
+    'Select all': 'Selecionar tudo',
+    '{from}–{to} of {total}': '{from}–{to} de {total}',
+  },
   'x3.tour': {
     "End tour": "Terminar visita",
     'Guided tour': 'Visita guiada',

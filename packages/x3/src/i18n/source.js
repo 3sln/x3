@@ -13,6 +13,7 @@ const commands = tr.scope('commands');
 const preferences = tr.scope('preferences');
 const feedback = tr.scope('feedback');
 const select = tr.scope('select');
+const table = tr.scope('table');
 const tour = tr.scope('tour');
 const tutorial = tr.scope('tutorial');
 
@@ -248,6 +249,13 @@ export const source = {
   selectNone: select('No matches'),
   selectEmpty: select('No options'),
   selectLoading: select('Loading…'),
+  table0: table('Select all'),
+  table1: table('Select'),
+  table2: table('Clear selection'),
+  table3: table('Previous page'),
+  table4: table('Next page'),
+  table5: table('{from}–{to} of {total}'),
+  table6: table('Loading…'),
   selectFailed: select('Could not load options'),
   selectFilter: select('Filter options'),
   selectChoose: select('Choose an option'),

@@ -374,6 +374,15 @@ export default {
     'Search options': 'Tìm kiếm tùy chọn',
     '{#} matches': {other: '{#} kết quả khớp'},
   },
+  'x3.table': {
+    'Clear selection': 'Bỏ chọn',
+    'Loading…': 'Đang tải…',
+    'Next page': 'Trang sau',
+    'Previous page': 'Trang trước',
+    Select: 'Chọn',
+    'Select all': 'Chọn tất cả',
+    '{from}–{to} of {total}': '{from}–{to} trên {total}',
+  },
   'x3.tour': {
     "End tour": "Kết thúc hướng dẫn",
     Done: 'Xong',

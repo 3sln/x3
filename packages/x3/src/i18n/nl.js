@@ -376,6 +376,15 @@ export default {
     'Search options': 'Opties zoeken',
     '{#} matches': {one: '{#} overeenkomst', other: '{#} overeenkomsten'},
   },
+  'x3.table': {
+    'Clear selection': 'Selectie wissen',
+    'Loading…': 'Laden…',
+    'Next page': 'Volgende pagina',
+    'Previous page': 'Vorige pagina',
+    Select: 'Selecteren',
+    'Select all': 'Alles selecteren',
+    '{from}–{to} of {total}': '{from}–{to} van {total}',
+  },
   'x3.tour': {
     "End tour": "Rondleiding beëindigen",
     Done: 'Klaar',

@@ -399,6 +399,15 @@ export default {
     'Search options': 'Поиск вариантов',
     '{#} matches': {one: '{#} совпадение', few: '{#} совпадения', many: '{#} совпадений', other: '{#} совпадения'},
   },
+  'x3.table': {
+    'Clear selection': 'Снять выделение',
+    'Loading…': 'Загрузка…',
+    'Next page': 'Следующая страница',
+    'Previous page': 'Предыдущая страница',
+    Select: 'Выбрать',
+    'Select all': 'Выбрать все',
+    '{from}–{to} of {total}': '{from}–{to} из {total}',
+  },
   'x3.tour': {
     "End tour": "Завершить обзор",
     Done: 'Готово',

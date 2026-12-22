@@ -399,6 +399,15 @@ export default {
     'Search options': 'Cerca opzioni',
     '{#} matches': {one: '{#} corrispondenza', many: '{#} di corrispondenze', other: '{#} corrispondenze'},
   },
+  'x3.table': {
+    'Clear selection': 'Annulla selezione',
+    'Loading…': 'Caricamento…',
+    'Next page': 'Pagina successiva',
+    'Previous page': 'Pagina precedente',
+    Select: 'Seleziona',
+    'Select all': 'Seleziona tutto',
+    '{from}–{to} of {total}': '{from}–{to} di {total}',
+  },
   'x3.tour': {
     "End tour": "Termina il tour",
     Done: 'Fatto',

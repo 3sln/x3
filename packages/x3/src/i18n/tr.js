@@ -376,6 +376,15 @@ export default {
     'Search options': 'Seçeneklerde ara',
     '{#} matches': {one: '{#} eşleşme', other: '{#} eşleşme'},
   },
+  'x3.table': {
+    'Clear selection': 'Seçimi temizle',
+    'Loading…': 'Yükleniyor…',
+    'Next page': 'Sonraki sayfa',
+    'Previous page': 'Önceki sayfa',
+    Select: 'Seç',
+    'Select all': 'Tümünü seç',
+    '{from}–{to} of {total}': '{from}–{to} / {total}',
+  },
   'x3.tour': {
     "End tour": "Turu bitir",
     Done: 'Bitti',

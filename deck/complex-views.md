@@ -73,7 +73,7 @@ Collapse a workbench (list, canvas, inspector) by importance: the list becomes a
 
 - Claim item drags with [`ui.gesture.drag`](./?c=%2Fgesture.md), only on a selected item or after a long-press; a drag on empty canvas scrolls.
 - Apply edits at once and offer Undo in a [toast](./?c=%2Ftoast.md); one finished gesture is one undo step. Every drag has another way: a key, a stepper, or an exact value in the detail.
-- A table or timeline is one tab stop with `role="grid"`; arrows move within it, Tab leaves it, and only the active cell has `tabindex="0"`. Escape clears a selection, and is left to the page when nothing is selected.
+- A table or timeline is one tab stop with `role="grid"`; arrows move within it, Tab leaves it, and only the active cell has `tabindex="0"`. [`<x3-table>`](./?c=%2Ftable.md) does this for records, and its roving grid helper does it for your own grids. Escape clears a selection, and is left to the page when nothing is selected.
 - For long content, render only what is near the viewport, but never drop the focused, selected or dragged item, and keep `aria-rowcount` so screen readers know what is off screen.
 
 See also: [Mobile and desktop](./?c=%2Fmobile-desktop.md), [Where actions go](./?c=%2Fwhere-actions-go.md).

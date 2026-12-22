@@ -375,6 +375,15 @@ export default {
     'Search options': 'विकल्प खोजें',
     '{#} matches': {one: '{#} विकल्प मेल खाता है', other: '{#} विकल्प मेल खाते हैं'},
   },
+  'x3.table': {
+    'Clear selection': 'चयन हटाएँ',
+    'Loading…': 'लोड हो रहा है…',
+    'Next page': 'अगला पेज',
+    'Previous page': 'पिछला पेज',
+    Select: 'चुनें',
+    'Select all': 'सभी चुनें',
+    '{from}–{to} of {total}': '{total} में से {from}–{to}',
+  },
   'x3.tour': {
     "End tour": "टूर समाप्त करें",
     Done: 'हो गया',

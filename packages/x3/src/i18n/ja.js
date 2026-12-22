@@ -376,6 +376,15 @@ export default {
     'Search options': 'オプションを検索',
     '{#} matches': {other: '{#} 件一致'},
   },
+  'x3.table': {
+    'Clear selection': '選択を解除',
+    'Loading…': '読み込み中…',
+    'Next page': '次のページ',
+    'Previous page': '前のページ',
+    Select: '選択',
+    'Select all': 'すべて選択',
+    '{from}–{to} of {total}': '{total} 件中 {from}–{to} 件',
+  },
   'x3.tour': {
     "End tour": "ツアーを終了",
     Done: '完了',

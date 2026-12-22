@@ -375,6 +375,15 @@ export default {
     'Search options': 'جستجوی گزینه‌ها',
     '{#} matches': {one: '{#} مورد مطابق', other: '{#} مورد مطابق'},
   },
+  'x3.table': {
+    'Clear selection': 'پاک کردن انتخاب',
+    'Loading…': 'در حال بارگیری…',
+    'Next page': 'صفحهٔ بعد',
+    'Previous page': 'صفحهٔ قبل',
+    Select: 'انتخاب',
+    'Select all': 'انتخاب همه',
+    '{from}–{to} of {total}': '{from}–{to} از {total}',
+  },
   'x3.tour': {
     "End tour": "پایان راهنما",
     Done: 'انجام شد',

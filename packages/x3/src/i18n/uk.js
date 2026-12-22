@@ -399,6 +399,15 @@ export default {
     'Search options': 'Пошук варіантів',
     '{#} matches': {one: '{#} збіг', few: '{#} збіги', many: '{#} збігів', other: '{#} збігу'},
   },
+  'x3.table': {
+    'Clear selection': 'Скасувати вибір',
+    'Loading…': 'Завантаження…',
+    'Next page': 'Наступна сторінка',
+    'Previous page': 'Попередня сторінка',
+    Select: 'Вибрати',
+    'Select all': 'Вибрати все',
+    '{from}–{to} of {total}': '{from}–{to} з {total}',
+  },
   'x3.tour': {
     "End tour": "Завершити огляд",
     Done: 'Готово',

@@ -374,6 +374,15 @@ export default {
     'Search options': 'ค้นหาตัวเลือก',
     '{#} matches': {other: 'ตรงกัน {#} รายการ'},
   },
+  'x3.table': {
+    'Clear selection': 'ล้างการเลือก',
+    'Loading…': 'กำลังโหลด…',
+    'Next page': 'หน้าถัดไป',
+    'Previous page': 'หน้าก่อนหน้า',
+    Select: 'เลือก',
+    'Select all': 'เลือกทั้งหมด',
+    '{from}–{to} of {total}': '{from}–{to} จาก {total}',
+  },
   'x3.tour': {
     "End tour": "จบทัวร์แนะนำ",
     Done: 'เสร็จสิ้น',

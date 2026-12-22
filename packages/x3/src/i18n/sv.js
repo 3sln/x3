@@ -391,6 +391,15 @@ export default {
     'Search options': 'Sök bland alternativ',
     '{#} matches': {one: '{#} träff', other: '{#} träffar'},
   },
+  'x3.table': {
+    'Clear selection': 'Rensa markering',
+    'Loading…': 'Läser in…',
+    'Next page': 'Nästa sida',
+    'Previous page': 'Föregående sida',
+    Select: 'Markera',
+    'Select all': 'Markera alla',
+    '{from}–{to} of {total}': '{from}–{to} av {total}',
+  },
   'x3.tour': {
     "End tour": "Avsluta rundturen",
     Done: 'Klar',

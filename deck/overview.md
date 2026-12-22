@@ -31,6 +31,7 @@ Start with [Principles](./?c=%2Fprinciples.md) for how a 3sln screen should feel
 | `@3sln/x3/toast` | Status messages with Undo ([Toast](./?c=%2Ftoast.md)) |
 | `@3sln/x3/select` | A searchable choice control ([Select](./?c=%2Fselect.md)) |
 | `@3sln/x3/toolbar` | A row of actions that folds into More ([Toolbar](./?c=%2Ftoolbar.md)) |
+| `@3sln/x3/table`, `/roving-grid` | A data table with selection, row menus and pages, and its grid keys ([Table](./?c=%2Ftable.md)) |
 | `@3sln/x3/owned-input` | A text field bound to a store that answers late ([Owned input](./?c=%2Fowned-input.md)) |
 | `@3sln/x3/adaptive-fields` | One value, edited by where it appears ([Adaptive fields](./?c=%2Fadaptive-fields.md)) |
 | `@3sln/x3/feedback` | The feedback composer ([Feedback](./?c=%2Ffeedback.md)) |

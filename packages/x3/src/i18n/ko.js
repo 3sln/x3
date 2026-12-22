@@ -375,6 +375,15 @@ export default {
     'Search options': '옵션 검색',
     '{#} matches': {other: '일치 항목 {#}개'},
   },
+  'x3.table': {
+    'Clear selection': '선택 해제',
+    'Loading…': '불러오는 중…',
+    'Next page': '다음 페이지',
+    'Previous page': '이전 페이지',
+    Select: '선택',
+    'Select all': '모두 선택',
+    '{from}–{to} of {total}': '{total}개 중 {from}–{to}',
+  },
   'x3.tour': {
     "End tour": "둘러보기 끝내기",
     Done: '완료',

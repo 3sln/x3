@@ -374,6 +374,15 @@ export default {
     'Search options': '搜索选项',
     '{#} matches': {other: '{#} 个匹配项'},
   },
+  'x3.table': {
+    'Clear selection': '清除选择',
+    'Loading…': '正在加载…',
+    'Next page': '下一页',
+    'Previous page': '上一页',
+    Select: '选择',
+    'Select all': '全选',
+    '{from}–{to} of {total}': '第 {from}–{to} 项，共 {total} 项',
+  },
   'x3.tour': {
     "End tour": "结束导览",
     Done: '完成',

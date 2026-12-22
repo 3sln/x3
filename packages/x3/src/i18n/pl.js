@@ -411,6 +411,15 @@ export default {
     'Search options': 'Szukaj opcji',
     '{#} matches': {one: '{#} dopasowanie', few: '{#} dopasowania', many: '{#} dopasowań', other: '{#} dopasowania'},
   },
+  'x3.table': {
+    'Clear selection': 'Wyczyść zaznaczenie',
+    'Loading…': 'Ładowanie…',
+    'Next page': 'Następna strona',
+    'Previous page': 'Poprzednia strona',
+    Select: 'Zaznacz',
+    'Select all': 'Zaznacz wszystko',
+    '{from}–{to} of {total}': '{from}–{to} z {total}',
+  },
   'x3.tour': {
     "End tour": "Zakończ przewodnik",
     Done: 'Gotowe',

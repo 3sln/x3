@@ -403,6 +403,15 @@
       "other": null
     }
   },
+  "x3.table": {
+    "Clear selection": null,
+    "Loading…": null,
+    "Next page": null,
+    "Previous page": null,
+    "Select": null,
+    "Select all": null,
+    "{from}–{to} of {total}": null
+  },
   "x3.tour": {
     "Done": null,
     "End tour": null,

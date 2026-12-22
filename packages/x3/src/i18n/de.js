@@ -375,6 +375,15 @@ export default {
     'Search options': 'Optionen durchsuchen',
     '{#} matches': {one: '{#} Treffer', other: '{#} Treffer'},
   },
+  'x3.table': {
+    'Clear selection': 'Auswahl aufheben',
+    'Loading…': 'Wird geladen…',
+    'Next page': 'Nächste Seite',
+    'Previous page': 'Vorherige Seite',
+    Select: 'Auswählen',
+    'Select all': 'Alle auswählen',
+    '{from}–{to} of {total}': '{from}–{to} von {total}',
+  },
   'x3.tour': {
     "End tour": "Tour beenden",
     Done: 'Fertig',

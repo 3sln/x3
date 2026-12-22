@@ -431,6 +431,15 @@ export default {
       other: "{#} نتيجة مطابقة",
     },
   },
+  'x3.table': {
+    'Clear selection': 'مسح التحديد',
+    'Loading…': "جارٍ التحميل…",
+    'Next page': 'الصفحة التالية',
+    'Previous page': 'الصفحة السابقة',
+    Select: 'تحديد',
+    'Select all': 'تحديد الكل',
+    '{from}–{to} of {total}': '{from}–{to} من {total}',
+  },
   'x3.tour': {
     "End tour": "إنهاء الجولة",
     "Done": "تم",

@@ -375,6 +375,15 @@ export default {
     'Search options': 'Cari opsi',
     '{#} matches': {other: '{#} cocok'},
   },
+  'x3.table': {
+    'Clear selection': 'Hapus pilihan',
+    'Loading…': 'Memuat…',
+    'Next page': 'Halaman berikutnya',
+    'Previous page': 'Halaman sebelumnya',
+    Select: 'Pilih',
+    'Select all': 'Pilih semua',
+    '{from}–{to} of {total}': '{from}–{to} dari {total}',
+  },
   'x3.tour': {
     "End tour": "Akhiri tur",
     Done: 'Selesai',

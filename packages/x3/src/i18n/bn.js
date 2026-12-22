@@ -376,6 +376,15 @@ export default {
     'Search options': 'বিকল্প সার্চ করুন',
     '{#} matches': {one: '{#}টি বিকল্প মিলেছে', other: '{#}টি বিকল্প মিলেছে'},
   },
+  'x3.table': {
+    'Clear selection': 'নির্বাচন মুছুন',
+    'Loading…': 'লোড হচ্ছে…',
+    'Next page': 'পরের পৃষ্ঠা',
+    'Previous page': 'আগের পৃষ্ঠা',
+    Select: 'নির্বাচন করুন',
+    'Select all': 'সব নির্বাচন করুন',
+    '{from}–{to} of {total}': '{total}-এর মধ্যে {from}–{to}',
+  },
   'x3.tour': {
     "End tour": "ট্যুর শেষ করুন",
     Done: 'হয়ে গেছে',
