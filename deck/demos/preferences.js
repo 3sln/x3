@@ -1,12 +1,14 @@
 import {explain} from './explain.js';
 import {deviceFrame, installOnDevice} from './device.js';
 import * as appSearch from '@3sln/x3/app-search';
+import * as keymap from '@3sln/x3/keymap';
 import {cell} from '@3sln/dodo/reactive';
 
 // A reader app's preferences, as its own page (an iframe) so its stores are its own. Each preference's scope names
 // its store: `account` follows the person to every device (a store over a pretend server that answers later, or
 // refuses while offline); `device` (the default) stays on this device (localStorage). The header search finds
 // preferences; a linked one's arrow opens it on the app's own preferences page (here: its group, with the row flashed).
+// With the keymap installed the screen has a "Keyboard shortcuts" section: the app's commands, edited in place.
 export default driver => {
   driver.panel('Demo', (container, signal) => {
     const {frame: page, stage, bar} = deviceFrame(container, signal, {title: 'A reader app’s preferences'});
@@ -36,6 +38,14 @@ export default driver => {
     const ui = installOnDevice(doc, {app: 'reader-demo', prefs: {stores: device => ({device, account: synced}), scope: 'device', link: d => `#preferences/${d.id}`}});
     const preferences = ui.prefs;
     appSearch.install(ui);
+    keymap.install(ui).load();
+    const flash = () => { doc.querySelector('article')?.animate([{opacity: 0.4}, {opacity: 1}], {duration: 250}); }; // the sample page answers a shortcut
+    const offCmds = ui.commands.register([
+      {name: 'reader.next', label: 'Next page', group: 'Reading', keys: ['j'], run: flash},
+      {name: 'reader.prev', label: 'Previous page', group: 'Reading', keys: ['k'], run: flash},
+      {name: 'reader.bookmark', label: 'Bookmark this page', group: 'Reading', keys: ['b'], run: flash},
+      {name: 'reader.contents', label: 'Go to Contents', group: 'Navigate', keys: ['g c'], run: flash},
+    ]);
     doc.body.innerHTML = `<style>
         body{margin:0;padding:calc(16px + var(--x3-inset-top)) calc(16px + var(--x3-inset-right)) calc(16px + var(--x3-inset-bottom)) calc(16px + var(--x3-inset-left));background:var(--x3-bg);color:var(--x3-fg)}
         header{display:flex;gap:8px;flex-wrap:wrap;align-items:start;margin-block-end:12px}
@@ -86,6 +96,6 @@ export default driver => {
     });
     // once a list or sheet has opened, the frame is brought into view so the popup is whole on screen
     doc.addEventListener('x3-open', () => page.scrollIntoView({block: 'nearest'}));
-    signal.addEventListener('abort', () => { offs.forEach(o => o()); ui.dispose(); container.replaceChildren(); });
+    signal.addEventListener('abort', () => { offs.forEach(o => o()); offCmds(); ui.dispose(); container.replaceChildren(); });
   });
 };

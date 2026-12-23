@@ -75,6 +75,10 @@ When the value changes elsewhere (another tab, another device), fire the cell. A
 
 `<x3-preferences>` lays itself out by its own width: a list of groups that open one at a time when narrow, the groups beside the open group when wide. It has a filter (unless app search is installed), a Reset button on each changed row, and "Reset all" at the foot, which resets at once and offers Undo. Set `group` to open a group by its label, or `null` to go back to the list. Set `reset-all="none"` to leave the button out and place your own, which calls `el.resetAll()`. The element fires a bubbling `x3-preferences-group` event, with `detail.group` set to the group showing (`null` for the list), whenever that changes, so an app header can follow it. Saves and errors are announced in one live region for the whole screen.
 
+### Keyboard shortcuts
+
+With the [keymap](./?c=%2Fkeymap.md) installed, the screen ends its list of groups with a **Keyboard shortcuts** section. It opens like any group (beside the list when wide, as a page with Back when narrow) and shows the shortcut editor in place, with its own search field. The section is offered when the device has a fine pointer, or once the person has pressed a key. The screen's filter finds preferences only; search shortcuts in the section. Inside the section, the screen's "Reset all" is left out, since the editor has its own. `group` and `x3-preferences-group` name the section by its label, "Keyboard shortcuts" (in the screen's language), unless one of your groups already has that label.
+
 ## Recipe: a shortcut for a preference
 
 Shortcuts and the palette run [commands](./?c=%2Fcommands.md), and a preference is not one. Register a command that sets it:

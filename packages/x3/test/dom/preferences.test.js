@@ -286,8 +286,7 @@ describe('<x3-preferences>', () => {
     const u = install(f.contentDocument);
     let fail = null, resolve = null;
     const val = cell(undefined), synced = {cell: () => val, set: (id, v) => new Promise((ok, no) => { resolve = () => { val.setValue(v); ok(); }; fail = no; })};
-    const ed = (await import('../../src/compositions/keymap/index.js')).install(u); // <x3-preferences> finds it itself
-    ed.edited = 0; ed.edit = () => { ed.edited++; };
+    (await import('../../src/compositions/keymap/index.js')).install(u); // <x3-preferences> finds it itself
     u.prefs.configure({stores: local => ({local, account: Object.assign(synced, {where: 'All your devices'})}), scope: 'local'});
     const p = u.prefs;
     p.define({id: 'sync.size', label: 'Text size', group: 'Reading', type: 'choice', options: SIZES, default: 'm', scope: 'account'});
@@ -319,10 +318,150 @@ describe('<x3-preferences>', () => {
     resolve();
     await until(() => hint.dataset.state === 'ready');
     expect(p.cell('sync.size').getValue()).to.equal('l');
-    const keys = [...el.shadowRoot.querySelectorAll('.grp')].find(b => b.textContent.includes('Keyboard shortcuts'));
-    keys.click();
-    expect(ed.edited).to.equal(1, 'the shortcuts entry opens the keymap editor');
     u.dispose();
+  });
+});
+
+describe('preferences: the Keyboard shortcuts section', () => {
+  // its own page (an iframe) so the keymap is its own; a key is pressed there, so the section is offered on any pointer
+  const mk = async ({width, dir = 'ltr', attrs = ''}) => {
+    const f = document.body.appendChild(document.createElement('iframe'));
+    els.push(f);
+    f.style.cssText = `inline-size:${width + 40}px;block-size:700px;border:0`;
+    await new Promise(r => { if (f.contentDocument.readyState === 'complete') r(); else f.addEventListener('load', r, {once: true}); });
+    const doc = f.contentDocument, u = install(doc);
+    offs.push(() => u.dispose());
+    const km = (await import('../../src/compositions/keymap/index.js')).install(u);
+    const edits = [], edit = km.edit;
+    km.edit = c => { edits.push(c); return edit(c); };
+    doc.body.dispatchEvent(new KeyboardEvent('keydown', {key: 'Tab', bubbles: true, composed: true}));
+    u.bindings.bind({id: 'sec.next', keys: 'Alt+Shift+N', label: 'Next page', group: 'Reading', run() {}});
+    u.prefs.define([
+      {id: 'sec.size', label: 'Text size', group: 'Reading', type: 'choice', options: SIZES, default: 'm', keywords: ['font']},
+      {id: 'sec.dense', label: 'Compact', group: 'Layout', type: 'toggle', default: true},
+    ]);
+    await u.prefs.set('sec.dense', false); // a changed preference: the screen's Reset all shows
+    doc.documentElement.dir = dir;
+    doc.body.innerHTML = `<x3-preferences ${attrs} style="display:block;inline-size:${width}px"></x3-preferences>`;
+    const el = doc.querySelector('x3-preferences'), seen = [];
+    el.addEventListener('x3-preferences-group', e => seen.push(e.detail.group));
+    await el.ready;
+    f.contentWindow.focus(); // the frame has the focus, as a page the person is using
+    const $ = s => el.shadowRoot.querySelector(s), $$ = s => [...el.shadowRoot.querySelectorAll(s)];
+    const entry = () => $('.grp[data-keys]'), editor = () => $('.pane x3-keymap-editor');
+    const dialogs = () => doc.querySelectorAll('dialog[open]').length + document.querySelectorAll('dialog[open]').length;
+    return {f, doc, u, km, el, $, $$, entry, editor, edits, seen, dialogs};
+  };
+  const shown = x => !!x && x.checkVisibility();
+  const deep = root => { let a = root.activeElement; while (a?.shadowRoot?.activeElement) a = a.shadowRoot.activeElement; return a; };
+
+  it('wide: a section like the others; the editor shows inline in the pane, with its own search and no Done; no dialog opens', async () => {
+    const v = await mk({width: 900});
+    const e = v.entry();
+    expect(e.querySelector('.lab').textContent).to.equal('Keyboard shortcuts');
+    expect(v.$$('.grp').at(-1)).to.equal(e, 'last in the list');
+    expect(shown(e.querySelector('.chev')), 'no chevron where the pane is beside the list').to.equal(false);
+    e.click();
+    expect(v.dialogs()).to.equal(0, 'no dialog');
+    expect(v.edits).to.deep.equal([], 'km.edit is not used');
+    expect(e.getAttribute('aria-current')).to.equal('true');
+    expect(v.$$('.grp[aria-current]').length).to.equal(1);
+    expect(v.$('h2').textContent).to.equal('Keyboard shortcuts');
+    expect(v.el.group).to.equal('Keyboard shortcuts');
+    expect(v.seen.at(-1)).to.equal('Keyboard shortcuts', 'x3-preferences-group says the section by its label');
+    const ed = v.editor();
+    expect(shown(ed)).to.equal(true);
+    expect(v.$('.rows'), 'no preference rows beside the editor').to.equal(null);
+    await ed.ready;
+    expect(shown(ed.shadowRoot.querySelector('input.f[type=search]')), 'the editor\'s own search field').to.equal(true);
+    expect(ed.children.length, 'nothing slotted: no Done').to.equal(0);
+    expect([...ed.shadowRoot.querySelectorAll('button')].some(b => b.textContent.trim() === 'Done')).to.equal(false);
+    expect(ed.shadowRoot.textContent).to.contain('Next page');
+    expect(v.$('[data-f=all]'), 'the preferences\' Reset all stays out of the shortcuts section').to.equal(null);
+    v.$('.grp[data-g="Layout"]').click();
+    expect(v.editor()).to.equal(null);
+    expect(v.$('[data-f=all]')).to.be.ok;
+    expect(v.dialogs()).to.equal(0);
+  });
+
+  it('keyboard: Tab from the section\'s entry moves into the editor (its search field first)', async () => {
+    const v = await mk({width: 900});
+    v.entry().focus();
+    await sendKeys({press: 'Enter'});
+    await v.editor().ready;
+    expect(v.el.shadowRoot.activeElement).to.equal(v.entry(), 'wide: focus stays on the entry, like a group');
+    await sendKeys({press: 'Tab'});
+    expect(deep(v.doc)).to.equal(v.editor().shadowRoot.querySelector('input.f'));
+    expect(v.dialogs()).to.equal(0);
+  });
+
+  it('narrow: a pushed page with Back; focus moves to its heading, then Tab into the editor; Back returns to the entry', async () => {
+    const v = await mk({width: 340});
+    expect(shown(v.$('.pane'))).to.equal(false);
+    expect(shown(v.entry().querySelector('.chev')), 'the chevron, like every group').to.equal(true);
+    v.entry().focus();
+    await sendKeys({press: 'Enter'});
+    expect(v.dialogs()).to.equal(0);
+    expect(shown(v.$('nav'))).to.equal(false);
+    expect(shown(v.$('.pane')) && shown(v.$('.back'))).to.equal(true);
+    expect(v.el.shadowRoot.activeElement).to.equal(v.$('h2'));
+    expect(v.$('h2').textContent).to.equal('Keyboard shortcuts');
+    await v.editor().ready;
+    const ed = v.editor().getBoundingClientRect();
+    expect(ed.width, 'the editor fills the page').to.be.within(300, 341);
+    await sendKeys({press: 'Tab'});
+    expect(deep(v.doc)).to.equal(v.editor().shadowRoot.querySelector('input.f'));
+    v.$('.back').click();
+    expect(shown(v.$('nav'))).to.equal(true);
+    expect(shown(v.editor())).to.equal(false);
+    expect(v.el.shadowRoot.activeElement).to.equal(v.entry(), 'focus back on the entry');
+    expect(v.seen).to.deep.equal(['Keyboard shortcuts', null]);
+  });
+
+  it('`group` names it by its label; the filter finds preferences only, and picking the section clears it', async () => {
+    const v = await mk({width: 900, attrs: 'group="Keyboard shortcuts"'});
+    expect(v.$('h2').textContent).to.equal('Keyboard shortcuts');
+    expect(v.editor()).to.be.ok;
+    const f = v.$('.filter');
+    f.value = 'font';
+    f.dispatchEvent(new Event('input'));
+    expect(v.editor(), 'filtering shows results, not the editor').to.equal(null);
+    expect(v.$$('.row .lab').map(l => l.textContent)).to.deep.equal(['Text size']);
+    f.value = 'next page';
+    f.dispatchEvent(new Event('input'));
+    expect(v.$('.empty').textContent, 'shortcuts are the section\'s own search').to.contain('next page');
+    expect(shown(v.entry()), 'the section stays in the list').to.equal(true);
+    v.entry().click();
+    expect(f.value).to.equal('');
+    expect(v.editor()).to.be.ok;
+    v.el.group = 'Reading';
+    expect(v.editor()).to.equal(null);
+    expect(v.$('h2').textContent).to.equal('Reading');
+  });
+
+  it('a group of the app\'s own with the same label stays that group', async () => {
+    const v = await mk({width: 900});
+    const off = v.u.prefs.define({id: 'sec.own', label: 'Own', group: 'Keyboard shortcuts', type: 'toggle', default: false});
+    await until(() => v.$('.grp[data-g="Keyboard shortcuts"]'));
+    v.el.group = 'Keyboard shortcuts';
+    expect(v.editor()).to.equal(null);
+    expect(v.$$('.row .lab').map(l => l.textContent)).to.deep.equal(['Own']);
+    v.entry().click();
+    expect(v.editor()).to.be.ok;
+    off();
+  });
+
+  it('RTL: the entry\'s chevron and Back are mirrored and the editor reads right to left', async () => {
+    const v = await mk({width: 340, dir: 'rtl'});
+    const scale = x => getComputedStyle(x).scale;
+    expect(scale(v.entry().querySelector('.chev'))).to.equal('-1 1');
+    v.entry().click();
+    expect(scale(v.$('.back>x3-icon'))).to.equal('-1 1');
+    const ed = v.editor();
+    await ed.ready;
+    expect(getComputedStyle(ed).direction).to.equal('rtl');
+    const field = ed.shadowRoot.querySelector('input.f').getBoundingClientRect(), icon = ed.shadowRoot.querySelector('.si').getBoundingClientRect();
+    expect(icon.left, 'the search icon on the start (right) side').to.be.above(field.left + field.width / 2);
   });
 });
 

@@ -5,7 +5,8 @@
 // operates the control (a switch flips, other controls take focus). Rendered with dodo, keyed by preference id: adding,
 // removing or reordering preferences, and value changes, keep the rows, their controls, focus and scroll.
 // Core loads this module, with dodo and the adaptive fields, when the first <x3-preferences> connects; it shows
-// `ui.prefs`. It links to the shortcuts editor when the keymap is installed, and offers Undo in a toast when toasts are.
+// `ui.prefs`. With the keymap installed it has a "Keyboard shortcuts" section, the shortcuts editor inline in the pane (its own
+// search; the screen's filter finds preferences only), and it offers Undo in a toast when toasts are.
 import {driverOf} from '../internal/driver.js';
 import {sheet} from './sheet.js';
 import {norm as x3Norm, states as x3States, focus as x3Focus, buttons as x3Buttons, switches as x3Switches, fields as x3Fields, hidden as x3Hidden} from './sheets.js';
@@ -86,6 +87,7 @@ const fold = s => String(s ?? '').normalize('NFD').replace(/\p{M}/gu, '').toLowe
 const WORST = {ready: 0, pending: 1, error: 2};
 const OPERABLE = 'button,input,x3-select';
 const defined = o => Object.fromEntries(Object.entries(o).filter(([, v]) => v != null)); // dodo writes every attr it is given
+const KEYS = {}; // the shortcuts section as the open group: never equal to a group label (the API names it by its label)
 
 /** Render the preferences screen into `el` with dodo (the app's `install(document, {dodo})`, else the shared one): resolves `{group, open(group), dispose()}`, or null once `live()` says the element left. */
 export const connect = (el, ui, live) => dodoFor(ui.options.dodo).then(kit => (live() ? mount(el, ui, kit) : null));
@@ -123,10 +125,14 @@ function mount(el, ui, {dodo: {h, reconcile, special}, watch}) {
   });
   // the shortcuts editor records keys: offered with a fine pointer, or once a key has been used (the keymap's own rule)
   const fine = () => ui.mq('(any-pointer: fine)');
+  const keysOn = () => !!km && (km.keyboard || fine());
+  const keysLabel = () => T(t => t('Keyboard shortcuts'));
+  const named = g => (g === KEYS ? keysLabel() : g); // the open group as the API says it
+  const groupOf = g => (g != null && keysOn() && g === keysLabel() && !p.list().some(d => text(d.group) === g) ? KEYS : g);
   const bk = backStep(win, () => back()); // Android Back leaves a pushed group like the Back button, before it leaves the screen
   offs.push(() => bk.dispose());
   const edit = () => { if (resetting) resetting.edited = true; }; // an edit while Reset all is still saving: no Undo once it settles
-  const open = g => { if (g == null) view = 'list'; else { group = g; view = 'group'; } render(); }; // null: back to the list of groups (narrow)
+  const open = g => { if (g == null) view = 'list'; else { group = groupOf(g); view = 'group'; } render(); }; // null: back to the list of groups (narrow)
   const on = (type, fn) => { p.addEventListener(type, fn); offs.push(() => p.removeEventListener(type, fn)); };
   on('registry', () => render());
   const kb = () => render();
@@ -150,7 +156,7 @@ function mount(el, ui, {dodo: {h, reconcile, special}, watch}) {
   if (el.hasAttribute('group')) open(el.getAttribute('group')); else render();
   if ($('.filter')) fl.reveal($('.filter'), ac.signal);
   return {
-    get group() { return group; },
+    get group() { return named(group); },
     open,
     resetAll,
     dispose() { offs.splice(0).forEach(f => f()); reconcile(root, null); },
@@ -166,7 +172,9 @@ function mount(el, ui, {dodo: {h, reconcile, special}, watch}) {
   function render() {
     if (ui.disposed) return; // the registries went with the ui (a demo frame torn down): its document may be gone
     const all = p.list(), groups = [...new Set(all.map(d => text(d.group)))], worst = new Map(), news = [];
-    if (!groups.includes(group)) group = groups[0] ?? null;
+    const keys = keysOn();
+    if (!groups.includes(group) && !(keys && group === KEYS)) group = groups[0] ?? (keys ? KEYS : null);
+    const inKeys = group === KEYS && !q;
     for (const d of all) {
       const g = text(d.group), s = p.status(d.id).getValue().state;
       if (WORST[s] > WORST[worst.get(g) ?? 'ready']) worst.set(g, s);
@@ -187,17 +195,18 @@ function mount(el, ui, {dodo: {h, reconcile, special}, watch}) {
     const title = T(t => t('Preferences')), find = T(t => t('Filter preferences'));
     const changed = all.filter(d => p.changed(d.id));
 
-    const item = (label, run, g) => {
+    const item = (label, g) => {
       const s = worst.get(g) ?? 'ready', say = s === 'error' ? T(t => t('Not saved')) : s === 'pending' ? T(t => t('Saving…')) : null;
-      const current = g != null && g === group && !q && !(narrow && view === 'list');
-      return h('li', h('button', h('span', label).classes('lab'), mark('mark', s, ''), icon('chevron-right').classes(...(g == null ? [] : ['chev']))).classes('grp').on({click: run})
-        .attrs(defined({type: 'button', 'data-g': g, 'aria-current': current ? 'true' : null, 'aria-description': say}))).key(g ?? '');
+      const current = g === group && !q && !(narrow && view === 'list');
+      const run = () => {
+        q = ''; clear(); view = 'group'; group = g; render();
+        if ($('.back').checkVisibility?.()) focusTo($('h2'), {quiet: true}); // pushed: focus moves to the group's heading
+      };
+      return h('li', h('button', h('span', label).classes('lab'), mark('mark', s, ''), icon('chevron-right').classes('chev')).classes('grp').on({click: run})
+        .attrs(defined({type: 'button', 'data-g': g === KEYS ? null : g, 'data-keys': g === KEYS ? '' : null, 'aria-current': current ? 'true' : null, 'aria-description': say}))).key(g === KEYS ? '\0keys' : g);
     };
-    const list = groups.map(g => item(g, () => {
-      q = ''; clear(); open(g);
-      if ($('.back').checkVisibility?.()) focusTo($('h2'), {quiet: true}); // pushed: focus moves to the group's heading
-    }, g));
-    if (km && (km.keyboard || fine())) list.push(item(T(t => t('Keyboard shortcuts')), () => km.edit()));
+    const list = groups.map(g => item(g, g));
+    if (keys) list.push(item(keysLabel(), KEYS));
 
     reconcile(root, [
       finder ? h('div', h('x3-icon').classes('si').attrs({key: 'search', 'aria-hidden': 'true'}),
@@ -206,19 +215,20 @@ function mount(el, ui, {dodo: {h, reconcile, special}, watch}) {
         h('nav', h('ul', list)).attrs({'aria-label': title}),
         h('section',
           h('button', icon('chevron-left'), h('span', title)).classes('back', 'x3-quiet').attrs({type: 'button', 'aria-label': T(t => t('Back to Preferences'))}).on({click: back}),
-          h('h2', words.length ? title : group ?? '').attrs({id: 'x3set-h', tabindex: '-1'}),
-          h('div', shown.map(d => row(d, words.length > 0)), words.length && !shown.length ? h('p', T(t => t('No preferences match “{q}”', {q}))).classes('empty') : null).classes('rows'),
+          h('h2', words.length ? title : named(group) ?? '').attrs({id: 'x3set-h', tabindex: '-1'}),
+          inKeys ? h('x3-keymap-editor').key('keys')
+            : h('div', shown.map(d => row(d, words.length > 0)), words.length && !shown.length ? h('p', T(t => t('No preferences match “{q}”', {q}))).classes('empty') : null).classes('rows').key('rows'),
         ).classes('pane').attrs({'aria-labelledby': 'x3set-h'}),
       ).classes('cols').data({view: q ? 'group' : view}),
       h('div',
         undo ? h('p', undo.msg, undo.run ? btn('x3-quiet', 'undo', T(t => t('Undo reset')), restore) : null).classes('undo').key('undo') : null,
-        changed.length && el.getAttribute('reset-all') !== 'none' ? btn('x3-quiet', 'all', T(t => t('Reset all')), resetAll).key('all') : null).classes('foot'),
+        changed.length && !inKeys && el.getAttribute('reset-all') !== 'none' ? btn('x3-quiet', 'all', T(t => t('Reset all')), resetAll).key('all') : null).classes('foot'),
       h('p').classes('x3-sr-only', 'live').attrs({role: 'status'}),
       h('p').classes('x3-sr-only', 'alert').attrs({role: 'alert'}),
     ]);
     for (const [t, c] of news) say(t, c);
     // the group showing changed (null: the list of groups): an app that keeps its own history or Back follows it
-    const now = narrow && view === 'list' && !q ? null : group;
+    const now = narrow && view === 'list' && !q ? null : named(group);
     if (now !== showing) {
       const first = showing === undefined;
       showing = now;
@@ -247,7 +257,7 @@ function mount(el, ui, {dodo: {h, reconcile, special}, watch}) {
   function back() {
     const was = group;
     q = ''; clear(); view = 'list'; render();
-    focusTo([...root.querySelectorAll('.grp')].find(b => b.dataset.g === was));
+    focusTo([...root.querySelectorAll('.grp')].find(b => (was === KEYS ? 'keys' in b.dataset : b.dataset.g === was)));
   }
 
   /**
