@@ -18,6 +18,8 @@ export default {
     'More actions': 'Más acciones',
     'More actions for {name}': 'Más acciones para {name}',
     'Show data': 'Mostrar datos',
+    Back: 'Atrás',
+    'Skip to content': 'Saltar al contenido',
     'No results': 'Sin resultados',
     Notifications: 'Notificaciones',
     OK: 'Aceptar',

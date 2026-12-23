@@ -60,7 +60,7 @@ ui.bindings.bind({id: 'list.next', keys: 'j', when: not(ui.flags.cell('nook.focu
   <x3-nook-frame blocked-landscape="bottom-center bottom-left bottom-right">
   ```
 
-- **`optional`**: lets people turn the nook off. Without it the nook is always on. Add `default="off"` to start it off for people who haven't chosen. Use `optional` only when the app has another way to reach everything the nook offers.
+- **`optional`**: lets people turn the nook off. Without it the nook is always on. Add `default="off"` to start it off for people who haven't chosen. Use `optional` only when the app has another way to reach everything the nook offers, such as the [app shell](./?c=%2Fshell.md), which takes over the navigation and the page's actions while the nook is off.
 - **`swipe-zone`**: on touch, a swipe in may start anywhere near the handle, not just on it. A number sets the zone's radius in px; `off` leaves only the handle. Near the handle, a tap goes to whichever it is nearer to, each measured against its own size: a tap squarely on a small control stays the control's, while a tap near the handle over a row or another large control opens the nook. A swipe over something that scrolls sideways stays the app's.
 - **`app`**: the id its preferences and shortcuts are saved under. It defaults to the `app` given to `install(document, {app})`.
 

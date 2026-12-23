@@ -27,6 +27,7 @@ Start with [Principles](./?c=%2Fprinciples.md) for how a 3sln screen should feel
 | `@3sln/x3/app-search` | App-wide search ([App search](./?c=%2Fapp-search.md)) |
 | `@3sln/x3/keymap` | The shortcut editor ([Keymap](./?c=%2Fkeymap.md)) |
 | `@3sln/x3/nook` | The launcher at the screen edge ([Nook](./?c=%2Fnook.md)) |
+| `@3sln/x3/shell` | The classic app shell: a bottom bar, rail or sidebar, the page header and its actions, in-page tabs ([App shell](./?c=%2Fshell.md)) |
 | `@3sln/x3/tour` | Guided tours ([Tour](./?c=%2Ftour.md)) |
 | `@3sln/x3/toast` | Status messages with Undo ([Toast](./?c=%2Ftoast.md)) |
 | `@3sln/x3/select` | A searchable choice control ([Select](./?c=%2Fselect.md)) |

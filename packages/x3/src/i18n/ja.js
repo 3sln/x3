@@ -20,6 +20,8 @@ export default {
     'More actions': 'その他の操作',
     'More actions for {name}': '{name}のその他の操作',
     'Show data': 'データを表示',
+    Back: '戻る',
+    'Skip to content': 'コンテンツへスキップ',
     'No results': '結果なし',
     Notifications: '通知',
     OK: 'OK',

@@ -19,6 +19,8 @@ export default {
     "More actions": "إجراءات إضافية",
     "More actions for {name}": "إجراءات إضافية لـ {name}",
     "Show data": "إظهار البيانات",
+    "Back": "رجوع",
+    "Skip to content": "تخطٍّ إلى المحتوى",
     "No results": "لا توجد نتائج",
     "Notifications": "الإشعارات",
     "OK": "حسنًا",

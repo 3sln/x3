@@ -444,7 +444,7 @@ function build(win, ui, D) {
       this.#load();
       const g = this.#gen, mq = ui.mq;
       const parts = [mq('(any-pointer:coarse)') && import('./mobile.js'), (mq('(any-pointer:fine)') || !mq('(any-pointer:coarse)')) && import('./desktop.js')];
-      for (const p of parts) p && p.then(m => { if (g === this.#gen) this.use(m.default); });
+      for (const p of parts) p && p.then(m => { if (g === this.#gen && this.ownerDocument.defaultView) this.use(m.default); }); // not into a document whose window went (a removed iframe never disconnects its elements)
     }
 
     disconnectedCallback() {

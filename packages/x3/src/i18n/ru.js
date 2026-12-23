@@ -18,6 +18,8 @@ export default {
     'More actions': 'Другие действия',
     'More actions for {name}': 'Другие действия: {name}',
     'Show data': 'Показать данные',
+    Back: 'Назад',
+    'Skip to content': 'Перейти к содержимому',
     'No results': 'Нет результатов',
     Notifications: 'Уведомления',
     OK: 'ОК',

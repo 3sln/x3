@@ -20,6 +20,8 @@ export default {
     "More actions": "פעולות נוספות",
     "More actions for {name}": "פעולות נוספות עבור {name}",
     "Show data": "הצגת הנתונים",
+    "Back": "חזרה",
+    "Skip to content": "דילוג לתוכן",
     "No results": "אין תוצאות",
     "Notifications": "התראות",
     "OK": "אישור",

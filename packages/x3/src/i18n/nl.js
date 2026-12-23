@@ -20,6 +20,8 @@ export default {
     'More actions': 'Meer acties',
     'More actions for {name}': 'Meer acties voor {name}',
     'Show data': 'Gegevens tonen',
+    Back: 'Terug',
+    'Skip to content': 'Naar de inhoud',
     'No results': 'Geen resultaten',
     Notifications: 'Meldingen',
     OK: 'OK',

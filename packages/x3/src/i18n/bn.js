@@ -20,6 +20,8 @@ export default {
     'More actions': 'আরও অ্যাকশন',
     'More actions for {name}': '{name}-এর জন্য আরও অ্যাকশন',
     'Show data': 'ডেটা দেখান',
+    Back: 'ফিরে যান',
+    'Skip to content': 'কনটেন্টে যান',
     'No results': 'কোনও ফলাফল নেই',
     Notifications: 'বিজ্ঞপ্তি',
     OK: 'ঠিক আছে',

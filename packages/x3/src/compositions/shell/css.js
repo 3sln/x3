@@ -1,0 +1,84 @@
+// The classic shell's stylesheet, DOM-free: one text for `<x3-shell>` (adopted into its root), `ssr.styleText({shell: true})`
+// and in-page tabs. In the base layer. The layout follows the shell's own width (a container query), never the device:
+// below 40rem a bottom bar, from 40rem a rail, from 64rem a sidebar with labels beside the icons. `[data-nook=on]` (the nook
+// frame around it is on) hides the navigation: the nook holds it. Everything sits inside the safe area (`--x3-inset-*`).
+//   x3-shell > .x3-shell-skip, nav.x3-shell-nav > ul > li > a (destinations; the last li is the nook's More or the bar's
+//   overflow disclosure), main > header.x3-shell-head (Back, h1, "⋯" .x3-shell-actions) and the page.
+import {LAYERS, hover} from '../../core/tokens.js';
+
+const S = ':where(x3-shell)', N = `${S}>:where(nav)`, M = `${S}>:where(main)`, H = ':where(.x3-shell-head)';
+const L = `${N} :where(a,button,summary)`; // a destination, More, the overflow's summary
+const PILL = ':where(x3-icon,svg.x3-icon)';
+const BTN = `${H}>:where(a,button)`; // Back and "⋯"
+
+/** The shell sheet's text: the layer order, then its rules in `x3.base`. `sq`: whether style queries parse (null: the server form). */
+export const shellCss = sq => `${LAYERS}@layer x3.base{
+${S}{display:grid;grid-template:1fr auto/auto minmax(0,1fr);min-block-size:100dvh;container:x3-shell/inline-size;position:relative;
+  --x3sh-s:var(--x3-inset-left);--x3sh-e:var(--x3-inset-right);--x3sh-pad:var(--x3-space-4)}
+${S}:dir(rtl){--x3sh-s:var(--x3-inset-right);--x3sh-e:var(--x3-inset-left)}
+:where(.x3-shell-skip){position:absolute;z-index:calc(var(--x3-z-sticky) + 1);inset-block-start:calc(var(--x3-inset-top) + var(--x3-space-2));inset-inline-start:calc(var(--x3sh-s) + var(--x3-space-2));
+  padding:var(--x3-space-2) var(--x3-space-3);border-radius:var(--x3-radius-control);background:var(--x3-surface-float);color:var(--x3-fg);box-shadow:var(--x3-elevation-float)}
+:where(.x3-shell-skip:not(:focus)){inline-size:1px;block-size:1px;padding:0;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+${N}{grid-area:2/1/3/3;position:sticky;inset-block-end:0;z-index:var(--x3-z-sticky);background:var(--x3-surface-1);border-block-start:var(--x3-border) solid var(--x3-line);
+  padding:0 var(--x3-inset-right) var(--x3-inset-bottom) var(--x3-inset-left)}
+${N} :where(ul){margin:0;padding:0;list-style:none}
+${N}>:where(ul){display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr)}
+${L}{box-sizing:border-box;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:.125rem;inline-size:100%;min-block-size:3.5rem;
+  padding:var(--x3-space-1);border:0;border-radius:var(--x3-radius-control);background:none;color:var(--x3-fg-muted);font:inherit;font-size:var(--x3-text-xs);
+  text-decoration:none;text-align:center;cursor:pointer;list-style:none;-webkit-tap-highlight-color:transparent}
+${L}::-webkit-details-marker{display:none}
+${L}>:where(span){max-inline-size:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+${L}>${PILL}{--x3-icon-size:1.375rem;box-sizing:content-box;padding:.25rem 1rem;border-radius:var(--x3-radius-full)}
+${N} :where([aria-current=page]){color:var(--x3-fg);font-weight:var(--x3-weight-strong)}
+${N} :where([aria-current=page])>${PILL}{background:var(--x3-accent-soft);color:var(--x3-accent-soft-ink)}
+${hover(`${L}:where(:hover){color:var(--x3-fg)}${L}:where(:hover)>${PILL}{background:var(--x3-state-hover)}${N} :where([aria-current=page]):where(:hover)>${PILL}{background:var(--x3-accent-soft)}`, sq)}
+${N}>:where(ul)>:where(.x3-shell-overflow){display:none}
+${N}>:where(ul:has(>li:nth-child(7)),ul:has(>.x3-shell-menu))>:where(li:nth-child(n+5):not(:last-child)){display:none}
+${N}>:where(ul:has(>li:nth-child(7)))>:where(.x3-shell-overflow){display:block}
+:where(.x3-shell-overflow)>details>ul{position:absolute;inset-block-end:100%;inset-inline-end:calc(var(--x3sh-e) + var(--x3-space-2));min-inline-size:12rem;max-inline-size:calc(100% - 2 * var(--x3-space-2));
+  margin-block-end:var(--x3-space-2);padding:var(--x3-space-1);border-radius:var(--x3-radius-float);background:var(--x3-surface-float);box-shadow:var(--x3-elevation-float)}
+:where(.x3-shell-overflow) ul :where(a){flex-direction:row;justify-content:flex-start;gap:var(--x3-space-3);min-block-size:2.75rem;padding-inline:var(--x3-space-3);font-size:var(--x3-text-md)}
+:where(.x3-shell-overflow) ul :where(a)>${PILL}{padding:0;--x3-icon-size:1.25rem;background:none}
+${M}{grid-area:1/1/2/3;min-inline-size:0;padding-block:var(--x3-inset-top) var(--x3-space-6);padding-inline:calc(var(--x3sh-pad) + var(--x3sh-s)) calc(var(--x3sh-pad) + var(--x3sh-e))}
+${M}:focus{outline:none}
+${S}:where([data-nook=on])>:where(nav){display:none}
+${S}:where([data-nook=on])>:where(main){grid-area:1/1/3/3;padding-block-end:calc(var(--x3-space-6) + var(--x3-inset-bottom))}
+@container x3-shell (width>=40rem){
+  ${N}{grid-area:1/1/3/2;inline-size:5.5rem;box-sizing:border-box;border-block-start:0;border-inline-end:var(--x3-border) solid var(--x3-line);
+    padding-block:calc(var(--x3-inset-top) + var(--x3-space-3)) calc(var(--x3-inset-bottom) + var(--x3-space-3));padding-inline:calc(var(--x3sh-s) + var(--x3-space-2)) var(--x3-space-2)}
+  ${N}>:where(ul){display:flex;flex-direction:column;gap:var(--x3-space-1);position:sticky;inset-block-start:calc(var(--x3-inset-top) + var(--x3-space-3))}
+  ${N}>:where(ul)>:where(li){display:block}
+  ${N}>:where(ul)>:where(.x3-shell-overflow){display:none}
+  ${S}:not([data-nook=on])>:where(main){grid-area:1/2/3/3;--x3sh-s:0px;--x3sh-pad:var(--x3-space-6);padding-block-end:calc(var(--x3-space-6) + var(--x3-inset-bottom))}
+}
+@container x3-shell (width>=64rem){
+  ${N}{inline-size:15rem}
+  ${L}{flex-direction:row;justify-content:flex-start;gap:var(--x3-space-3);min-block-size:2.75rem;padding-inline:var(--x3-space-3);font-size:var(--x3-text-md);text-align:start}
+  ${L}>${PILL}{--x3-icon-size:1.25rem;padding:0;background:none}
+  ${N} :where([aria-current=page]){background:var(--x3-accent-soft);color:var(--x3-accent-soft-ink)}
+  ${hover(`${L}:where(:hover){background:var(--x3-state-hover)}${N} :where([aria-current=page]):where(:hover){background:var(--x3-accent-soft)}`, sq)}
+}
+${H}{display:flex;align-items:center;gap:var(--x3-space-2);min-block-size:3.5rem;margin-inline:calc(-1 * var(--x3-space-2))}
+${H}>:where(h1){flex:1;min-inline-size:0;margin:0;padding-inline:var(--x3-space-2);font-size:var(--x3-text-xl);line-height:var(--x3-leading-tight);overflow-wrap:anywhere}
+${H}>:where(h1):focus{outline:none}
+${H}>:where([hidden]){display:none}
+${BTN}{flex:none;display:inline-grid;place-items:center;inline-size:2.75rem;block-size:2.75rem;padding:0;border:0;border-radius:var(--x3-radius-full);
+  background:none;color:var(--x3-fg-muted);cursor:pointer;--x3-icon-size:1.25rem;-webkit-tap-highlight-color:transparent}
+${BTN}:where([aria-expanded=true]){background:var(--x3-state-press);color:var(--x3-fg)}
+${hover(`${BTN}:where(:hover){background:var(--x3-state-hover);color:var(--x3-fg)}`, sq)}
+:where(.x3-shell-back):dir(rtl)>*{scale:-1 1}
+:where(.x3-tabs){display:flex;gap:var(--x3-space-1);overflow-x:auto;scrollbar-width:none;border-block-end:var(--x3-border) solid var(--x3-line)}
+:where(.x3-tabs)>:where([role=tab]){flex:none;display:inline-flex;align-items:center;gap:var(--x3-space-2);min-block-size:2.75rem;padding:0 var(--x3-space-3);margin-block-end:calc(-1 * var(--x3-border));
+  border:0;border-block-end:var(--x3-border-thick) solid transparent;background:none;color:var(--x3-fg-muted);font:inherit;text-decoration:none;cursor:pointer;white-space:nowrap}
+:where(.x3-tabs)>:where([aria-selected=true]){color:var(--x3-fg);font-weight:var(--x3-weight-strong);border-block-end-color:var(--x3-accent)}
+${hover(':where(.x3-tabs)>:where([role=tab]):where(:hover){color:var(--x3-fg)}', sq)}
+:where([role=tabpanel][hidden]){display:none}
+@media (prefers-reduced-motion:no-preference){${L}>${PILL},${BTN}{transition:background-color var(--x3-duration-2) var(--x3-ease-standard)}}
+@media (forced-colors:active){
+  ${N} :where([aria-current=page])>${PILL}{forced-color-adjust:none;background:Highlight;color:HighlightText}
+  ${BTN}:where([aria-expanded=true]){outline:var(--x3-border) solid CanvasText}
+  :where(.x3-tabs)>:where([aria-selected=true]){border-block-end-color:Highlight}
+  :where(.x3-shell-overflow)>details>ul{border:var(--x3-border) solid CanvasText}
+}
+@container x3-shell (width>=64rem){@media (forced-colors:active){${N} :where([aria-current=page]){forced-color-adjust:none;background:Highlight;color:HighlightText}}}
+}`;

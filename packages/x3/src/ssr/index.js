@@ -10,13 +10,15 @@ import {badge, callout, progress, spinner, meter, state} from './status.js';
 import {statusCss} from '../compositions/status/css.js';
 import {chartCss} from '../compositions/chart/css.js';
 import {chartHtml} from '../compositions/chart/render.js';
+import {shellCss} from '../compositions/shell/css.js';
+import {shell} from './shell.js';
 
 /**
  * norm + default tokens + base + anim: exactly what install() would adopt. With `status: true`, the status pieces' sheet
- * follows (what `install(ui)` from @3sln/x3/status adopts), and with `chart: true` the chart sheet (@3sln/x3/chart). With `theme` (what `themeCss` takes, such as
+ * follows (what `install(ui)` from @3sln/x3/status adopts), with `chart: true` the chart sheet (@3sln/x3/chart) and with `shell: true` the classic shell's (@3sln/x3/shell). With `theme` (what `themeCss` takes, such as
  * `{seeds: schemesFor('#c8581f')}`), the app's theme follows, as the declarations that differ from the default.
  */
-export const styleText = ({theme, status, chart} = {}) => sheetsText() + (status ? statusCss() : '') + (chart ? chartCss() : '') + (theme ? themeCss(theme, ':root', {diff: true}) : '');
+export const styleText = ({theme, status, chart, shell: sh} = {}) => sheetsText() + (status ? statusCss() : '') + (chart ? chartCss() : '') + (sh ? shellCss(null) : '') + (theme ? themeCss(theme, ':root', {diff: true}) : '');
 /** Where an app stores its light/dark choice: `x3:v1:app:<app>:scheme` (deck/install.md). */
 export const schemeKey = (app = 'app') => `x3:v1:app:${app}:scheme`;
 
@@ -42,15 +44,17 @@ export const ssr = {
   badge, callout, progress, spinner, meter, state,
   /** A chart's static markup (`chart(el, spec)` of @3sln/x3/chart renders the same): `spec` as there, `{locale, tableLabel}`; styled by the chart sheet (`head({chart: true})`). */
   chart: (spec, {locale, tableLabel} = {}) => chartHtml(spec, {locale, tableLabel}),
+  /** The classic shell (`<x3-shell>`): navigation as links, the page's header and its content; styled by the shell sheet (`head({shell: true})`). */
+  shell,
   /** The app's scheme key, `x3:v1:app:<app>:scheme`. */
   schemeKey,
   /** Applies the app's stored `color-scheme` ('light' | 'dark', under `schemeKey(app)`) to <html> before first paint. */
   prepaint: app =>
     `try{var s=localStorage.getItem(${JSON.stringify(schemeKey(app))});if(s==='light'||s==='dark')document.documentElement.style.colorScheme=s}catch(e){}`,
-  /** Everything x3 needs in <head>, with the status sheet (`status: true`), the chart sheet (`chart: true`) and the app's `theme` if given; put the app's own styles after it. With `app`, adds that app's prepaint. */
-  head({nonce, app, theme, status, chart} = {}) {
+  /** Everything x3 needs in <head>, with the status sheet (`status: true`), the chart sheet (`chart: true`), the shell sheet (`shell: true`) and the app's `theme` if given; put the app's own styles after it. With `app`, adds that app's prepaint. */
+  head({nonce, app, theme, status, chart, shell: sh} = {}) {
     const n = nonceAttr(nonce);
-    return ssr.orderStyle({nonce}) + `<style data-x3${n}>${styleText({theme, status, chart})}</style>`
+    return ssr.orderStyle({nonce}) + `<style data-x3${n}>${styleText({theme, status, chart, shell: sh})}</style>`
       + (app != null ? `<script${n}>${ssr.prepaint(app)}</script>` : '');
   },
 };

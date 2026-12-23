@@ -13,6 +13,7 @@ import pt from './pt.js';
 const PT = {
   x3: {
     Dismiss: 'Ignorar',
+    'Skip to content': 'Saltar para o conteúdo',
     "Couldn't save your answer. Try again.": 'Não foi possível guardar a sua resposta. Tente novamente.',
   },
   'x3.command-palette': {

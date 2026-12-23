@@ -41,6 +41,7 @@
     "./table": "./src/compositions/table/index.js",
     "./status": "./src/compositions/status/index.js",
     "./chart": "./src/compositions/chart/index.js",
+    "./shell": "./src/compositions/shell/index.js",
     "./package.json": "./package.json"
   },
   "files": ["src", "LICENSES"],

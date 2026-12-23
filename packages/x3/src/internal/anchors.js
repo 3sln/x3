@@ -44,7 +44,7 @@ function create(ui) {
   const changed = () => {
     if (pending) return;
     pending = true;
-    queueMicrotask(() => { pending = false; target.dispatchEvent(new ui.win.Event('change')); });
+    queueMicrotask(() => { pending = false; if (ui.win.Event) target.dispatchEvent(new ui.win.Event('change')); }); // not once its window went (a removed iframe)
   };
   ui.layers.addEventListener('change', changed);
 

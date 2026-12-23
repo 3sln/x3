@@ -18,6 +18,8 @@ export default {
     'More actions': 'Thao tác khác',
     'More actions for {name}': 'Thao tác khác cho {name}',
     'Show data': 'Hiện dữ liệu',
+    Back: 'Quay lại',
+    'Skip to content': 'Chuyển đến nội dung',
     'No results': 'Không có kết quả',
     Notifications: 'Thông báo',
     OK: 'OK',

@@ -1,0 +1,132 @@
+---
+title: App shell
+summary: "The classic app shell: a bottom bar, rail or sidebar of the app's destinations, a page header with Back and ⋯, and page actions that move into the nook when it is on."
+tags: [composition]
+slug: shell
+---
+
+# App shell
+
+`<x3-shell>` from `@3sln/x3/shell` is the classic app frame: the app's destinations as a bottom bar on a narrow screen, a rail or a sidebar on a wider one, and a page header with Back, the page title and "⋯" for the page's actions. Use it for an app that lets people turn the [nook](./?c=%2Fnook.md) off, or for an app with no nook.
+
+<deck-demo id="x3-shell" src="/demos/shell.js" style="height: min(62rem, 94dvh); max-height: none"></deck-demo>
+
+```js
+import {install} from '@3sln/x3';
+import * as nook from '@3sln/x3/nook';
+import * as shell from '@3sln/x3/shell';
+
+const ui = install(document, {app: 'work'});
+const n = nook.install(ui);
+const sh = shell.install(ui, {nook: n});
+
+ui.commands.register([
+  {name: 'go.inbox', label: 'Inbox', icon: 'home', group: 'Go to', href: '/inbox', current: atInbox, run: () => router.go('/inbox')},
+  {name: 'go.today', label: 'Today', icon: 'calendar', group: 'Go to', href: '/today', current: atToday, run: () => router.go('/today')},
+]);
+
+// when the inbox page shows
+const page = sh.page({title: 'Inbox', actions: [
+  {label: 'Mark all read', icon: 'check', run: markAllRead},
+  '-',
+  {label: 'Empty folder', description: 'Its mail goes to Trash', danger: true, run: emptyFolder},
+]});
+// when it goes
+page.dispose();
+```
+
+```html
+<x3-nook-frame optional>
+  <x3-shell label="Sections">
+    <main>…the page…</main>
+  </x3-shell>
+</x3-nook-frame>
+```
+
+## Destinations
+
+The destinations are the commands with an `href`, the same ones the nook lists in its menu, so one list drives both. Each is a link: `current` (a cell) marks the page you are on with `aria-current="page"`, and a click runs the command's `run` (your router), or follows the `href` when it has none. A click with a modifier key, or a middle click, is the browser's (a new tab). Pass `nav` to choose other commands: `shell.install(ui, {nav: s => s.group === 'Go to'})`.
+
+## Layout
+
+The shell lays itself out by its own width (a container query), never by the device:
+
+| Shell width | Navigation |
+|---|---|
+| Below 40rem | A bottom bar: up to five destinations, icon over label. With more, four and a "More" that lists the rest |
+| 40rem to 64rem | A rail at the start edge, icon over label |
+| 64rem and wider | A sidebar at the start edge, label beside icon |
+
+Inside a nook frame, the last item is "More", which opens the nook's menu (everything the app can do), as the nook card asks of an app with the nook off. The shell fills the window's height by default (`min-block-size: 100dvh`); give it another size in your CSS to put it in a panel.
+
+Everything sits inside the safe area: the bar pads with `--x3-inset-bottom` and the side insets, the rail with the start side's, the header with `--x3-inset-top`. While the bottom bar is at the window's bottom it sets `--x3-app-inset-bottom` to its height, so [toasts](./?c=%2Ftoast.md) sit above it.
+
+## With the nook
+
+Inside `<x3-nook-frame optional>`, the shell follows the frame's `mode`:
+
+- **Nook off**: the navigation shows, and the page's actions are the header's "⋯".
+- **Nook on**: the navigation hides (the nook holds it) and the page's actions become the nook's first group, named after the page. "⋯" hides.
+
+The page's markup does not change between the two; switching moves the actions at once. If focus was on something that hides, it moves to the page's heading.
+
+## Page actions
+
+`sh.page({title, back, actions})` declares the page now shown and returns `{update(patch), dispose()}`. The newest page is the current one; disposing it brings back the one before.
+
+| Option | |
+|---|---|
+| `title` | The page's `h1`, a string or a cell. It also names the actions' group in the nook. |
+| `back` | An href, or a function, for the header's Back. Without it there is no Back. |
+| `actions` | [`fillMenu`](./?c=%2Fmenu.md) items (`label`, `icon`, `description`, `danger`, `disabled`, `items` for a submenu, `run`), `'-'`, and command names. |
+
+A command you name keeps its own group and `when` in the nook; in "⋯" it shows with its label, icon, shortcut and availability.
+
+With no shell (an app that draws its own header), read the same driver: `sh.current` is a cell of the current page, `sh.inNook` a cell that holds while the actions are the nook's, `sh.items()` the actions as menu items, and `sh.open(anchor)` opens them as a menu.
+
+## Tabs inside a page
+
+The bar and the rail are navigation (links), not ARIA tabs. For tabs within a page, write `role="tablist"` markup and call `tabs(list)`:
+
+```html
+<div role="tablist" class="x3-tabs" aria-label="Project">
+  <button role="tab" id="t-files" aria-controls="files" aria-selected="true">Files</button>
+  <button role="tab" id="t-activity" aria-controls="activity">Activity</button>
+</div>
+<div role="tabpanel" id="files" aria-labelledby="t-files">…</div>
+<div role="tabpanel" id="activity" aria-labelledby="t-activity" hidden>…</div>
+```
+
+```js
+import {tabs} from '@3sln/x3/shell';
+const t = tabs(document.querySelector('[role=tablist]'));   // {select(tab), dispose()}
+```
+
+The selected tab is the list's one Tab stop. The arrow keys follow the reading direction (Up and Down with `aria-orientation="vertical"`), Home and End jump, and a tab is selected as it is reached; pass `{manual: true}` to select with Enter or Space instead. A change fires `x3-tab` (`detail: {tab, panel}`). A tab may be a link (`<a role="tab" href="?tab=activity">`): with its panel in the page it switches in place, and otherwise it stays a link, so a server can render each tab as its own page.
+
+## From the server
+
+`ssr.shell()` from `@3sln/x3/ssr` writes the same markup, and `ssr.head({shell: true})` adds its styles. With no script the links navigate, the bottom bar's "More" is a disclosure, and "⋯" is a native popover menu whose items are links or buttons that submit a form of the page:
+
+```js
+ssr.head({shell: true}) + ssr.shell({
+  title: 'Inbox', label: 'Sections', content: '<p>…</p>',
+  destinations: [{href: '/inbox', label: 'Inbox', icon: 'home', current: true}, {href: '/today', label: 'Today', icon: 'calendar'}],
+  actions: [{label: 'Mark all read', form: 'read'}, '-', {label: 'Empty folder', danger: true, form: 'empty'}],
+});
+```
+
+The words (`skip`, `backLabel`, `more`, `moreActions`) default to English; pass the page's own. When the page later calls `install()` and the shell's install, `<x3-shell>` takes the links over as soon as destinations are registered, and the page's actions once a page is declared.
+
+## Keyboard and accessibility
+
+- A "Skip to content" link comes first and moves focus to `main`. The navigation is a `<nav>` (named by `label`), and each page's title is its `h1`, which takes focus (`tabindex="-1"`) when what had focus goes.
+- "⋯" is named "More actions" and opens a menu: the arrows move, Escape closes it and focus returns to "⋯". On a phone it is a bottom sheet.
+- The bottom bar's "More" list closes on Escape (focus returns to it) and on a press outside.
+- Every target is at least 44 px. In right-to-left text the rail sits on the right and Back points right. In forced colours the current destination is drawn in the system highlight.
+
+## Sheets
+
+`<x3-shell>` and `tabs()` add the `shell` sheet (exported from `@3sln/x3/shell`) to their root, the document or a shadow root. A shadow root that holds a shell also adopts `norm`, `focus` and `hidden` ([Sheets](./?c=%2Finstall.md)).
+
+See also: [Nook](./?c=%2Fnook.md), [Commands](./?c=%2Fcommands.md), [Mobile vs desktop](./?c=%2Fmobile-desktop.md), [Server-rendered pages](./?c=%2Fserver-pages.md).

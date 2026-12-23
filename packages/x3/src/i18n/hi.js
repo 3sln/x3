@@ -19,6 +19,8 @@ export default {
     'More actions': 'ज़्यादा कार्रवाइयां',
     'More actions for {name}': '{name} के लिए ज़्यादा कार्रवाइयां',
     'Show data': 'डेटा दिखाएं',
+    Back: 'वापस जाएं',
+    'Skip to content': 'सामग्री पर जाएं',
     'No results': 'कोई नतीजा नहीं मिला',
     Notifications: 'सूचनाएं',
     OK: 'ठीक है',

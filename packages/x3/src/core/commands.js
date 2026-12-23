@@ -275,7 +275,7 @@ export function createCommands({flags = null, bindings = null, fields = createSc
         changed();
         return {ok: false, why: String(error)};
       }
-      if (!d.run && s.href) globalThis.location?.assign(s.href);
+      if (!d.run && s.href) (doc?.defaultView ?? globalThis).location?.assign(s.href); // the registry's own window (an iframe's commands navigate the iframe)
     }
     t.dispatchEvent(new CustomEvent('invoke', {detail: {...detail, result}}));
     changed();

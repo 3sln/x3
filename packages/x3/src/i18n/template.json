@@ -2,6 +2,7 @@
   "x3": {
     "Agree": null,
     "App": null,
+    "Back": null,
     "Cancel": null,
     "Close": null,
     "Commands": null,
@@ -17,6 +18,7 @@
     "OK": null,
     "Search": null,
     "Show data": null,
+    "Skip to content": null,
     "Top hit": null,
     "Undo": null,
     "{#} items": {

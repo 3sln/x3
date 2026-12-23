@@ -18,6 +18,8 @@ export default {
     'More actions': '更多動作',
     'More actions for {name}': '{name}的更多動作',
     'Show data': '顯示資料',
+    Back: '返回',
+    'Skip to content': '跳至主要內容',
     'No results': '沒有結果',
     Notifications: '通知',
     OK: '好',

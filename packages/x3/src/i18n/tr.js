@@ -20,6 +20,8 @@ export default {
     'More actions': 'Diğer işlemler',
     'More actions for {name}': '{name} için diğer işlemler',
     'Show data': 'Verileri göster',
+    Back: 'Geri',
+    'Skip to content': 'İçeriğe geç',
     'No results': 'Sonuç yok',
     Notifications: 'Bildirimler',
     OK: 'Tamam',
