@@ -47,11 +47,12 @@ import statusDemo from '../../../../deck/demos/status.js';
 import rowMenuDemo from '../../../../deck/demos/row-menu.js';
 import connectionDemo from '../../../../deck/demos/connection.js';
 import chartDemo from '../../../../deck/demos/chart.js';
+import schemaFieldsDemo from '../../../../deck/demos/schema-fields.js';
 import * as x3css from '../../src/core/sheets.js';
 import {anim} from '../../src/core/motion.js';
 
 const DEMOS = {commands, 'app-context-flags': appContextFlags, 'complex-views': complexViews, dialog, gesture, i18n: i18nDemo, icons, install: installDemo, keymap: keymapDemo, menu, 'menu-grid': menuGrid, motion, nook, 'nook-desktop': nookDesktop, 'nook-touch': nookTouch, 'nook-lab': nookLab, 'place-basic': placeBasic,
-  'command-palette': commandPalette, pick, popover, 'theme-playground': themePlayground, toast, tour: tourDemo, tokens, tooltip, toolbar, 'app-search': appSearch, 'adaptive-fields': adaptiveFields, select: selectDemo, preferences: preferencesDemo, feedback: feedbackDemo, 'owned-input': ownedInput, 'server-page': serverPage, table: tableDemo, 'row-menu': rowMenuDemo, status: statusDemo, connection: connectionDemo, chart: chartDemo};
+  'command-palette': commandPalette, pick, popover, 'theme-playground': themePlayground, toast, tour: tourDemo, tokens, tooltip, toolbar, 'app-search': appSearch, 'adaptive-fields': adaptiveFields, select: selectDemo, preferences: preferencesDemo, feedback: feedbackDemo, 'owned-input': ownedInput, 'server-page': serverPage, table: tableDemo, 'row-menu': rowMenuDemo, status: statusDemo, connection: connectionDemo, chart: chartDemo, 'schema-fields': schemaFieldsDemo};
 
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const frames = (n = 3) => new Promise(r => { const f = () => (n-- > 0 ? requestAnimationFrame(f) : r()); f(); });

@@ -88,3 +88,54 @@ export function toast(message, {action, kind, timeout} = {}) {
   const a = action ? ` <a class="x3-link" href="${esc(action.href)}">${esc(action.label)}</a>` : '';
   return `<p${attrs({class: 'x3-toast', role: 'status', 'data-x3-toast': true, 'data-kind': kind, 'data-timeout': timeout})}>${esc(message)}${a}</p>`;
 }
+
+/** `<input>` in a field: `type` (default `text`), and `min`, `max`, `step`, `minlength`, `maxlength`, `placeholder`, `readonly`. */
+export function input({name, label, id = name, type = 'text', value, min, max, step, minlength, maxlength, placeholder, readonly, hint, error, required, disabled, attrs: more = {}} = {}) {
+  const l = lines(id, {hint, error});
+  return field(id, label, `<input${attrs({type, id, name, value, min, max, step, minlength, maxlength, placeholder, readonly, required, disabled, ...l.aria, ...more})}>`, l);
+}
+
+const read = v => (typeof v?.getValue === 'function' && typeof v?.onDirty === 'function' ? v.getValue() : v); // a cell's value now
+const KIND = {email: 'email', uri: 'url', date: 'date'};
+
+/**
+ * A list of adaptive fields (`params`, or what `fromJSONSchema` gives) as server-rendered controls for a `<form>` of
+ * yours: each named by its field id, a nested field inside a `<fieldset>` per group, so the post carries every
+ * field's id and `toValue(params, formData)` reads it back. `values` and `errors` are by field id (`fromValue` and
+ * `toValue` give them). A choice is a select, a range or number a stepper, a toggle a switch, a read-only field a
+ * read-only or disabled control. Another type renders with its own `ssr(field, {name, id, label, value, hint, error,
+ * required})`, found through `types` (a Map of type definitions), else a TypeError names the field.
+ */
+export function controls(params, {values = {}, errors = {}, prefix = '', types} = {}) {
+  let out = '', open = [];
+  for (const f of params) {
+    const path = f.path ?? [f.id], parent = path.slice(0, -1);
+    let same = 0;
+    while (same < open.length && same < parent.length && open[same] === parent[same]) same++;
+    out += '</fieldset>'.repeat(open.length - same);
+    open = open.slice(0, same);
+    for (let i = same; i < parent.length; i++) {
+      const g = f.groups?.[i] ?? {label: parent[i]}, d = read(g.description);
+      out += `<fieldset><legend>${esc(read(g.label) ?? parent[i])}</legend>${d != null ? `<small class="x3-hint">${esc(d)}</small>` : ''}`;
+      open.push(parent[i]);
+    }
+    const id = prefix + f.id, v = values[f.id] !== undefined && Object.hasOwn(values, f.id) ? values[f.id] : read(f.default), ro = !!f.readOnly;
+    const c = {name: f.id, id, label: String(read(f.label) ?? f.id), hint: read(f.description) ?? undefined, error: errors[f.id] != null ? String(errors[f.id]) : undefined,
+      required: !f.optional && f.default === undefined && !ro && !(f.groups ?? []).some(g => g.optional)};
+    if (f.type === 'toggle') {
+      const l = lines(id, c);
+      out += `<div class="x3-field"><label><input${attrs({type: 'checkbox', role: 'switch', id, name: f.id, value: 'true', checked: v === true, disabled: ro, ...l.aria})}><span>${esc(c.label)}</span></label>${l.html}</div>`;
+    } else if (f.type === 'choice') {
+      const opts = (read(f.options) ?? []).map(o => ({value: String(o.value), label: String(read(o.label) ?? o.value)}));
+      out += select({...c, value: v == null ? '' : String(v), disabled: ro, options: v == null ? [{value: '', label: ''}, ...opts] : opts});
+    } else if (f.type === 'range' || f.type === 'number') out += stepper({...c, value: v, min: read(f.min), max: read(f.max), step: f.step ?? 'any', disabled: ro});
+    else if (f.type === 'text') out += input({...c, type: KIND[f.kind] ?? 'text', value: v, minlength: f.minLength, maxlength: f.maxLength, readonly: ro});
+    else if (f.type === 'color') out += input({...c, type: 'color', value: v, disabled: ro});
+    else {
+      const own = (types?.typeOf ? types.typeOf(f.type) : types?.get?.(f.type))?.ssr;
+      if (typeof own !== 'function') throw new TypeError(`ssr.controls: field ${JSON.stringify(f.id)} has type ${JSON.stringify(f.type)}, which has no server control (give the type an ssr(field, context))`);
+      out += own(f, {...c, value: v});
+    }
+  }
+  return out + '</fieldset>'.repeat(open.length);
+}

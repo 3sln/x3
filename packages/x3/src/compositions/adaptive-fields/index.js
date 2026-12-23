@@ -13,7 +13,7 @@ import {ownInput} from '../../core/owned-input.js';
 import {choiceStep, rangeStep} from '../pick/index.js';
 import {long} from '../pick/plan.js';
 import {FALLBACK, PRESENTATIONS, defaultRule, widest} from './schema.js';
-import {schemaOf, validate, read, resolved} from '../../core/fields.js';
+import {schemaOf, validate, read, resolved, why as reasonOf} from '../../core/fields.js';
 
 export {BUILTIN, FALLBACK, PRESENTATIONS, FAST, defaultRule, paramsOf, read, resolved} from './schema.js';
 
@@ -35,7 +35,7 @@ function createFields(ui) {
   const schema = schemaOf(ui), types = schema.types, overrides = new Map(), rules = []; // the types are core's: ui.prefs and ui.commands validate with them
   let lazySelect = null;
   const doc = ui.doc;
-  const P = f => ui.i18n.text(doc.body, f, 'x3.pick');
+  const P = (f, at = doc.body) => ui.i18n.text(at, f, 'x3.pick');
   const stack = (list, x) => { list.push(x); return () => { const i = list.indexOf(x); if (i >= 0) list.splice(i, 1); }; };
 
   /** Paint now and whenever one of `cells` fires, until `signal` aborts. */
@@ -50,8 +50,10 @@ function createFields(ui) {
     el.append(...kids);
     return el;
   };
-  // every control names itself by the field's label (the visible label in a row has the same words) and its description
+  // every control names itself by the field's label (the visible label in a row has the same words) and its description;
+  // a read-only field's control is shown, never edited (a text field stays selectable)
   const named = (el, f, signal) => follow(signal, [f.label, f.description], () => {
+    if (f.readOnly) el.toggleAttribute(el.localName === 'input' && /^(text|number|email|url|date)$/.test(el.type) ? 'readonly' : 'disabled', true);
     el.setAttribute('aria-label', String(read(f.label) ?? f.id));
     const d = read(f.description);
     d ? el.setAttribute('aria-description', String(d)) : el.removeAttribute('aria-description');
@@ -69,8 +71,8 @@ function createFields(ui) {
     why.textContent = reason || '';
     if (reason) { el.setAttribute('aria-errormessage', why.id); if (!why.isConnected) at.after(why); } else { el.removeAttribute('aria-errormessage'); why.remove(); }
   };
-  const input = (type, extra = () => ({})) => (f, {cell, set, signal}) => {
-    const el = h('input', {type, ...extra(f)});
+  const input = (kind, extra = () => ({})) => (f, {cell, set, signal}) => {
+    const type = typeof kind === 'function' ? kind(f) : kind, el = h('input', {type, ...extra(f)});
     if (type !== 'color') el.classList.add('x3f-c');
     named(el, f, signal);
     const commit = v => { const why = api.reason(f, v); invalid(el, why); if (!why) set(api.parse(f, v)); };
@@ -93,7 +95,8 @@ function createFields(ui) {
     }, {signal});
     return el;
   };
-  const bounds = f => ({min: f.min, max: f.max, step: f.step ?? 'any', inputMode: 'decimal'});
+  const bounds = f => ({min: f.min, max: f.max, step: f.step ?? 'any', inputMode: Number.isInteger(f.step) && !(f.min < 0) ? 'numeric' : 'decimal'});
+  const KIND = {email: 'email', uri: 'url', date: 'date'}; // a text kind's input; a date-time is typed (an RFC 3339 time keeps its offset)
 
   const switchControl = (f, {cell, set, signal}) => {
     const b = h('button', {type: 'button', role: 'switch', className: 'x3f-switch'});
@@ -150,7 +153,7 @@ function createFields(ui) {
     choice: {inline: selectControl, panel: selectControl, step: choice},
     range: {inline: rangeControl, panel: rangeControl, step: range},
     number: {inline: input('number', bounds), step: typed},
-    text: {inline: input('text', f => ({maxLength: f.maxLength})), step: typed},
+    text: {inline: input(f => KIND[f.kind] ?? 'text', f => ({maxLength: f.maxLength})), step: typed},
     color: {inline: input('color', () => ({className: 'x3f-color'})), step: typed},
   };
   for (const [name, c] of Object.entries(BUILT)) types.get(name).controls ??= c;
@@ -203,9 +206,12 @@ function createFields(ui) {
       let v;
       try { const t = types.get(f.type); v = t?.parse ? t.parse(String(text), f) : text; } catch { v = undefined; }
       const why = v === undefined ? null : validate(types.get(f.type), f, v);
-      if (!why) return String(P(tr => tr('Not a valid value')));
-      const s = String(why.id ? P(tr => tr(why.id, why.p).singular(why.one)) : why); // a built-in reason, translated
-      return s[0].toLocaleUpperCase(ui.i18n.locale(doc.body)) + s.slice(1);
+      return api.message(why || reasonOf('Not a valid value'));
+    },
+    /** A reason (from `validate`, or `toValue`'s errors) as a sentence in `at`'s language (default the page's): a built-in one translated, and capitalised. */
+    message(why, at = doc.body) {
+      const s = String(why.id ? P(tr => tr(why.id, why.p).singular(why.one), at) : why);
+      return s[0].toLocaleUpperCase(ui.i18n.locale(at)) + s.slice(1);
     },
     /**
      * Mark `el` invalid with `reason` (null clears it): `aria-invalid`, plus a polite alert after `at` (default `el`)

@@ -3,7 +3,11 @@
 // undefined}`; the adaptive fields (`@3sln/x3/adaptive-fields`) add each type's controls and register app types here
 // (`fl.type(name, def)`), so `ui.prefs` validates with them.
 //
-//   field = {id, label, type, default?, optional?, description?, options?, search?, min?, max?, step?, format?, control?}
+//   field = {id, label, type, default?, optional?, readOnly?, description?, options?, search?, min?, max?, step?, format?, control?}
+//
+// A number or range with a `step` takes only `min` (else 0) plus whole steps. Text takes `minLength`, `maxLength` (in
+// code points), `pattern` (a regular expression it must contain a match of, as in JSON Schema) and `kind` ('email', 'uri',
+// 'date' as YYYY-MM-DD, 'date-time' as RFC 3339). `readOnly`: shown, never edited.
 //
 // `optional`: the field keeps its default unless someone changes it (asked under "More options", never as a step).
 // A choice's `search(text, {signal}) -> options | Promise<options>` finds options in a set too large to list (any
@@ -22,13 +26,35 @@ const optionsOf = f => read(f.options) ?? [];
 const fold = s => String(s ?? '').normalize('NFD').replace(/\p{M}/gu, '').toLowerCase().trim();
 // A built-in reason: the English text, carrying its message id (scope x3.pick), params and singular form, so the
 // adaptive fields show it translated.
-const why = (id, p, one) => Object.assign(new String(p ? (p.count === 1 ? one : id).replace(/\{#?(\w*)\}/g, (_, k) => p[k || 'count']) : id), {id, p, one});
+export const why = (id, p, one) => Object.assign(new String(p ? (p.count === 1 ? one : id).replace(/\{#?(\w*)\}/g, (_, k) => p[k || 'count']) : id), {id, p, one});
 const within = (v, f) => !(v < f.min) && !(v > f.max);
 const hex = t => {
   const m = /^#?([0-9a-f]{3}|[0-9a-f]{6})$/i.exec(String(t).trim());
   return m ? `#${(m[1].length === 3 ? m[1].replace(/./g, c => c + c) : m[1]).toLowerCase()}` : undefined;
 };
 const number = t => (String(t).trim() ? Number(t) : undefined);
+// whole steps from `min` (else 0), within float error
+const steps = (v, f) => {
+  const q = (v - (num(f.min) ? f.min : 0)) / f.step;
+  return !(f.step > 0) || Math.abs(q - Math.round(q)) < 1e-9 * Math.max(1, Math.abs(q)) ? null : f.step === 1 ? why('enter a whole number') : why('use a multiple of {step}', f);
+};
+// a real calendar day at the start of `v` (YYYY-MM-DD…)
+const day = v => { const [y, m, n] = v.slice(0, 10).split('-').map(Number), t = new Date(Date.UTC(y, m - 1, n)); return t.getUTCMonth() === m - 1 && t.getUTCDate() === n; };
+const D = '\\d{4}-\\d\\d-\\d\\d', H = '([01]\\d|2[0-3]):[0-5]\\d';
+/** Text kinds (JSON Schema formats): the shape, and the reason text of another shape fails with. */
+const KINDS = {
+  email: [/^[^\s@]+@[^\s@]+$/, 'not an email address'],
+  uri: [/^[a-z][\w+.-]*:\S+$/i, 'not a web address'],
+  date: [RegExp(`^${D}$`), 'not a date such as 2026-12-31'],
+  'date-time': [RegExp(`^${D}T${H}:([0-5]\\d|60)(\\.\\d+)?(Z|[+-]${H})$`, 'i'), 'not a date and time such as 2026-12-31T09:30:00Z'],
+};
+const text = (v, f) => {
+  const n = [...v].length, k = KINDS[f.kind];
+  return f.minLength > n ? why('use at least {#} characters', {count: f.minLength}, 'use at least {#} character')
+    : f.maxLength != null && f.maxLength < n ? why('use at most {#} characters', {count: f.maxLength}, 'use at most {#} character')
+    : k && !(k[0].test(v) && (f.kind[0] !== 'd' || day(v))) ? why(k[1])
+    : f.pattern != null && !RegExp(f.pattern, 'u').test(v) ? why('not in the expected format') : null;
+};
 
 /** The built-in types (the adaptive fields add their controls). */
 export const BUILTIN = {
@@ -42,15 +68,15 @@ export const BUILTIN = {
     parse: (t, f) => optionsOf(f).find(o => String(o.value) === t || fold(read(o.label)) === fold(t))?.value,
   },
   range: {
-    validate: (v, f) => (num(v) && within(v, f) ? null : why('out of range')),
+    validate: (v, f) => (num(v) && within(v, f) ? steps(v, f) : why('out of range')),
     parse: number,
   },
   number: {
-    validate: (v, f) => (num(v) && within(v, f) ? null : why(num(f.min) && num(f.max) ? 'enter a number from {min} to {max}' : num(f.min) ? 'enter a number of {min} or more' : num(f.max) ? 'enter a number of {max} or less' : 'enter a number', f)),
+    validate: (v, f) => (num(v) && within(v, f) ? steps(v, f) : why(num(f.min) && num(f.max) ? 'enter a number from {min} to {max}' : num(f.min) ? 'enter a number of {min} or more' : num(f.max) ? 'enter a number of {max} or less' : 'enter a number', f)),
     parse: number,
   },
   text: {
-    validate: (v, f) => (typeof v !== 'string' ? why('not text') : f.maxLength != null && v.length > f.maxLength ? why('use at most {#} characters', {count: f.maxLength}, 'use at most {#} character') : null),
+    validate: (v, f) => (typeof v !== 'string' ? why('not text') : text(v, f)),
     parse: t => String(t),
   },
   color: {

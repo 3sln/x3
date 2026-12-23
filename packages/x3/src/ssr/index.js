@@ -5,7 +5,7 @@ import {LAYERS} from '../core/tokens.js';
 import {styleText as sheetsText} from '../core/sheets.js';
 import {themeCss} from '../theme/css.js';
 import {iconSvg, iconPreloads, loadIcons, iconData} from './icons.js';
-import {esc, select, textarea, choices, stepper, secret, toast} from './fields.js';
+import {esc, select, textarea, choices, stepper, secret, toast, input, controls} from './fields.js';
 import {badge, callout, progress, spinner, meter, state} from './status.js';
 import {statusCss} from '../compositions/status/css.js';
 import {chartCss} from '../compositions/chart/css.js';
@@ -35,7 +35,9 @@ export const ssr = {
   loadIcons,
   /** The loaded glyphs of `keys` as a JSON `<script>`, so script on the page draws them with no shard load. */
   iconData,
-  select, textarea, choices, stepper, secret, toast,
+  select, textarea, choices, stepper, secret, toast, input,
+  /** A list of adaptive fields as controls for a form, named by field id, nested fields in a fieldset per group. */
+  controls,
   /** Status pieces: badges, callouts, progress bars and spinners, meters, and content states (empty, error, connecting); styled by the status sheet (`head({status: true})`). */
   badge, callout, progress, spinner, meter, state,
   /** A chart's static markup (`chart(el, spec)` of @3sln/x3/chart renders the same): `spec` as there, `{locale, tableLabel}`; styled by the chart sheet (`head({chart: true})`). */

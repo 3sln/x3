@@ -172,6 +172,7 @@ const FIELDS = () => base(`:where(input:not([type=checkbox],[type=radio],[type=r
     background-position:right 1.125rem center,right .75rem center;}
   :where(select:not([multiple],[size])):dir(rtl){background-position:left .75rem center,left 1.125rem center;}
   :where(select:disabled,textarea:disabled,input:disabled:not([type=checkbox],[type=radio])){opacity:.45;cursor:not-allowed;}
+  :where(input[readonly],textarea[readonly]){background:none;border-style:dashed;}
   :where([type=checkbox]:not([role=switch]),[type=radio]){flex:none;inline-size:calc(1.125rem + .125rem * var(--x3-density));block-size:calc(1.125rem + .125rem * var(--x3-density));cursor:pointer;}
   :where([type=checkbox],[type=radio]):is([aria-invalid=true],:user-invalid){outline:2px solid var(--x3-danger);outline-offset:1px;}
   :where(label:has(>[type=checkbox],>[type=radio])){display:inline-flex;align-items:center;gap:var(--x3-space-2);min-block-size:var(--x3-hit);cursor:pointer;}

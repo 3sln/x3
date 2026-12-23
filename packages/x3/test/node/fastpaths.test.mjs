@@ -101,7 +101,7 @@ test('toJSONSchema: each built-in type maps to JSON Schema (type, oneOf with tit
   assert.deepEqual(s.properties.on, {type: 'boolean', title: 'Fade out', default: true});
   assert.deepEqual(s.properties.speed, {type: 'number', oneOf: [{const: 1, title: '1×'}, {const: 1.5, title: '1.5×'}], title: 'Speed', description: 'How fast'}, 'a cell default is the live value: left out');
   assert.deepEqual(s.properties.size, {type: 'string', oneOf: [{const: 's', title: 'Small'}, {const: 'l', title: 'Large'}]});
-  assert.deepEqual(s.properties.minutes, {type: 'number', minimum: 5, maximum: 90, multipleOf: 5, title: 'Minutes', default: 30}, 'cells read now');
+  assert.deepEqual(s.properties.minutes, {type: 'integer', minimum: 5, maximum: 90, multipleOf: 5, title: 'Minutes', default: 30}, 'cells read now; a whole step is an integer');
   assert.deepEqual(s.properties.count, {type: 'number', minimum: 1});
   assert.deepEqual(s.properties.note, {type: 'string', maxLength: 80, default: ''});
   assert.deepEqual(s.properties.tint, {type: 'string', pattern: '^#[0-9a-f]{6}$', default: '#336699'});

@@ -52,6 +52,8 @@ Each helper returns a native control inside a `.x3-field`: a label, the control,
 | `ssr.textarea({value, rows, placeholder, maxlength})` | A `<textarea>` |
 | `ssr.choices({legend, options, value, multiple, switch})` | A `<fieldset>` of radios, or checkboxes with `multiple` (`value` is then an array). `switch: true` draws checkboxes as switches. Options take a `description` line |
 | `ssr.stepper({value, min, max, step, decrease, increase})` | An `<input type="number">` with − and + buttons |
+| `ssr.input({type, value, min, max, step, minlength, maxlength, placeholder, readonly})` | An `<input>`, `type="text"` unless you say |
+| `ssr.controls(params, {values, errors, prefix})` | A control for each [adaptive field](./?c=%2Fadaptive-fields.md), named by field id, a nested object's fields in a `<fieldset>` with its title as the legend. `values` and `errors` are by field id; `prefix` goes before each element id. A choice is a select, a range or number a stepper, a toggle a switch |
 | `ssr.secret(value, {label, id, copy, copied})` | A read-only field to select and copy, with a Copy button |
 | `ssr.toast(message, {action: {label, href}, kind, timeout})` | A status line, shown as a toast once the page kit runs |
 | `ssr.badge(text, {tone, icon})` | A status badge ([Status](./?c=%2Fstatus.md)). This one and the next five need `ssr.head({status: true})` |

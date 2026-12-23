@@ -353,7 +353,14 @@
     "enter a number from {min} to {max}": null,
     "enter a number of {max} or less": null,
     "enter a number of {min} or more": null,
+    "enter a whole number": null,
+    "needs a value": null,
     "not a #rrggbb colour": null,
+    "not a date and time such as 2026-12-31T09:30:00Z": null,
+    "not a date such as 2026-12-31": null,
+    "not a web address": null,
+    "not an email address": null,
+    "not in the expected format": null,
     "not on or off": null,
     "not one of the options": null,
     "not text": null,
@@ -361,6 +368,11 @@
     "still searching…": null,
     "timed out": null,
     "unavailable": null,
+    "use a multiple of {step}": null,
+    "use at least {#} characters": {
+      "one": null,
+      "other": null
+    },
     "use at most {#} characters": {
       "one": null,
       "other": null

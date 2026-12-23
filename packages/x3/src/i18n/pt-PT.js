@@ -134,6 +134,8 @@ const PT = {
     'enter a number from {min} to {max}': 'introduza um número de {min} a {max}',
     'enter a number of {max} or less': 'introduza um número menor ou igual a {max}',
     'enter a number of {min} or more': 'introduza um número maior ou igual a {min}',
+    'enter a whole number': 'introduza um número inteiro',
+    'not an email address': 'não é um endereço de email',
     'still searching…': 'ainda a pesquisar…',
   },
   'x3.preferences': {
