@@ -1,5 +1,6 @@
 // <x3-preferences [group]> (lazy: loaded when the first one connects): the preferences screen, built from the definitions. Narrow (phone): a grouped list, and a
-// group opens as a pushed view with Back. Wide (40rem of its own width): two panes, groups beside the open group.
+// group opens as a pushed view with Back. Wide (40rem of its own width): two panes, groups beside the open group, each its own
+// scroll area when the element is given a block size; in a page that scrolls, the groups stick under the viewport's top.
 // A filter field finds preferences across groups. Each row shows its control and its save state (pending, error); Reset
 // shows once the preference changed. A click anywhere else on the row
 // operates the control (a switch flips, other controls take focus). Rendered with dodo, keyed by preference id: adding,
@@ -17,8 +18,17 @@ import {install as installFields, adaptiveFields} from '../compositions/adaptive
 import {hover} from './tokens.js';
 import {focusTo} from './focus.js';
 
+// Wide, two scroll areas (CSS only). Given a block size (a dialog, a flex item of a shell's main), the host is a flex column: the
+// filter and the foot stay and the list and the pane each scroll inside (grid row minmax(0,1fr), min-block-size 0). In a page
+// that scrolls, nothing bounds the row, so the pane is as tall as its content and scrolls with the page, and the list is
+// sticky under the viewport's top, as tall as its groups up to its row and the viewport (dvh, the safe area and the reserved
+// bottom), scrolling itself past that. Each area keeps its overscroll (contain) only while its scroll timeline is active, that
+// is while it has something to scroll: overscroll-behavior on a scroller that fits stops the wheel reaching the page (Chromium
+// and Firefox); without scroll timelines scrolls chain as usual. The list's focus ring is inset and the pane has room for its
+// controls' rings (grown toward the list and the filter only), so the scrollports clip neither; the pane is positioned so
+// what its rows place (hidden text) stays inside its scroll area.
 export const VIEW_CSS = `
-:host{display:block;container:x3prefs/inline-size}
+:host{display:flex;flex-direction:column;container:x3prefs/inline-size}
 udom-special{display:contents}
 .flab{position:relative;display:block;margin-block-end:var(--x3-space-3)}
 .filter{inline-size:100%;box-sizing:border-box;padding-inline-start:2.1rem}
@@ -60,8 +70,11 @@ ${hover('.row:hover{background:var(--x3-state-hover)}')}
   .si,.grp>x3-icon:last-child{color:CanvasText}
   .grp[aria-current=true]{background:Highlight;color:HighlightText}
   .grp[aria-current=true]>x3-icon:last-child{color:HighlightText}
+  .grp[aria-current=true]:focus-visible{outline-color:HighlightText}
 }
 @keyframes x3set-spin{to{rotate:1turn}}
+@keyframes x3set-contain{from,to{overscroll-behavior:contain}}
+@supports (animation-timeline:scroll()){@container x3prefs (min-width:40rem){.cols[data-view] :is(nav,.pane){animation:x3set-contain auto linear both;animation-timeline:scroll(self)}}}
 @media (prefers-reduced-motion:reduce){.spin{animation:none}}
 .cols[data-view=list] .pane,.cols[data-view=group] nav{display:none}
 @container x3prefs (max-width:30rem){
@@ -74,8 +87,11 @@ ${hover('.row:hover{background:var(--x3-state-hover)}')}
   .x3f-range input{flex:1;min-inline-size:0}
 }
 @container x3prefs (min-width:40rem){
-  .cols{grid-template-columns:minmax(11rem,15rem) 1fr}
-  .cols[data-view] nav,.cols[data-view] .pane{display:block}
+  .cols{grid-template-columns:minmax(11rem,15rem) 1fr;grid-template-rows:minmax(0,1fr);align-items:stretch;flex:1 1 auto;min-block-size:0}
+  .cols[data-view] :is(nav,.pane){display:block;min-block-size:0;overflow:auto}
+  .grp:focus-visible{outline-offset:calc(-1 * var(--x3-focus-width))}
+  .pane{position:relative;--r:calc(var(--x3-focus-width) + var(--x3-focus-offset));padding:var(--r);margin-block-start:calc(-1 * var(--r));margin-inline-start:calc(-1 * var(--r))}
+  nav{align-self:start;position:sticky;inset-block-start:calc(var(--x3-inset-top) + var(--x3-space-3));max-block-size:min(100%,100dvh - var(--x3-inset-top) - var(--x3-reserve-bottom) - 2 * var(--x3-space-3))}
   .back,.chev{display:none}
 }
 `;
@@ -94,7 +110,7 @@ export const connect = (el, ui, live) => dodoFor(ui.options.dodo).then(kit => (l
 
 function mount(el, ui, {dodo: {h, reconcile, special}, watch}) {
   const offs = [], win = ui.win, p = ui.prefs, fl = installFields(ui), km = driverOf('keymap', el), toast = driverOf('toast', el);
-  let group = null, view = 'list', q = '', gen = 0, narrow = false, undo = null, countT = 0, resetting = null, showing; // showing: the group on screen (null: the list), as `x3-preferences-group` last said
+  let group = null, view = 'list', q = '', gen = 0, paneKey, narrow = false, undo = null, countT = 0, resetting = null, showing; // showing: the group on screen (null: the list), as `x3-preferences-group` last said
   const ac = new win.AbortController();
   const last = new Map(), saved = new Set(), savedIds = new Set(), nums = new Map();
   const root = el.shadowRoot ?? el.attachShadow({mode: 'open'});
@@ -201,6 +217,7 @@ function mount(el, ui, {dodo: {h, reconcile, special}, watch}) {
       const run = () => {
         q = ''; clear(); view = 'group'; group = g; render();
         if ($('.back').checkVisibility?.()) focusTo($('h2'), {quiet: true}); // pushed: focus moves to the group's heading
+        else $('h2').scrollIntoView?.({block: 'nearest'}); // beside a sticky list in a page scrolled down: the group's top comes into view
       };
       return h('li', h('button', h('span', label).classes('lab'), mark('mark', s, ''), icon('chevron-right').classes('chev')).classes('grp').on({click: run})
         .attrs(defined({type: 'button', 'data-g': g === KEYS ? null : g, 'data-keys': g === KEYS ? '' : null, 'aria-current': current ? 'true' : null, 'aria-description': say}))).key(g === KEYS ? '\0keys' : g);
@@ -227,6 +244,8 @@ function mount(el, ui, {dodo: {h, reconcile, special}, watch}) {
       h('p').classes('x3-sr-only', 'alert').attrs({role: 'alert'}),
     ]);
     for (const [t, c] of news) say(t, c);
+    const pk = q ? '\0q' : group; // another group, or the filter's results: the pane (its own scroll area when wide) starts at its top
+    if (pk !== paneKey) { paneKey = pk; const pn = $('.pane'); if (pn) pn.scrollTop = 0; }
     // the group showing changed (null: the list of groups): an app that keeps its own history or Back follows it
     const now = narrow && view === 'list' && !q ? null : named(group);
     if (now !== showing) {

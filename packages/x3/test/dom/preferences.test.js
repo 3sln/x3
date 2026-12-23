@@ -472,6 +472,245 @@ describe('preferences: the Keyboard shortcuts section', () => {
   });
 });
 
+describe('preferences: two scroll areas when wide (P5.116)', () => {
+  // its own page (an iframe): `bounded` gives the screen the viewport's block size (a shell's main), `dialog` a dialog's,
+  // `page` leaves it in a document that scrolls; a long group, a long shortcuts list and, with `groups`, a long list of groups
+  const mk = async ({host = 'bounded', dir = 'ltr', groups = 3, width = 1000, height = 600} = {}) => {
+    const f = document.body.appendChild(document.createElement('iframe'));
+    els.push(f);
+    f.style.cssText = `inline-size:${width}px;block-size:${height}px;border:0;display:block`;
+    await new Promise(r => { if (f.contentDocument.readyState === 'complete') r(); else f.addEventListener('load', r, {once: true}); });
+    const doc = f.contentDocument, u = install(doc);
+    offs.push(() => u.dispose());
+    (await import('../../src/compositions/keymap/index.js')).install(u);
+    doc.body.dispatchEvent(new KeyboardEvent('keydown', {key: 'Tab', bubbles: true, composed: true})); // the section is offered on any pointer
+    for (let i = 0; i < 40; i++) u.bindings.bind({id: `two.c${i}`, keys: `Alt+Shift+${String.fromCharCode(65 + (i % 26))} ${i}`, label: `Command ${i}`, group: 'Reading', run() {}});
+    const defs = [];
+    for (let i = 0; i < 30; i++) defs.push({id: `two.t${i}`, label: `Option ${i}`, group: 'Long', type: 'toggle', default: false});
+    for (let g = 1; g < groups; g++) defs.push({id: `two.g${g}`, label: `Setting ${g}`, group: `Group ${g}`, type: 'toggle', default: false});
+    u.prefs.define(defs);
+    doc.documentElement.dir = dir;
+    doc.body.style.margin = '0';
+    doc.body.innerHTML = host === 'bounded' ? '<main style="display:flex;flex-direction:column;block-size:100dvh"><x3-preferences style="flex:1;min-block-size:0"></x3-preferences></main>'
+      : host === 'dialog' ? '<dialog style="block-size:30rem;inline-size:50rem;max-inline-size:none;padding:16px"><x3-preferences style="block-size:100%"></x3-preferences></dialog>'
+        : '<h1 style="margin:0;block-size:120px">Settings</h1><x3-preferences></x3-preferences><footer style="block-size:400px"></footer>';
+    if (host === 'dialog') doc.querySelector('dialog').showModal();
+    const el = doc.querySelector('x3-preferences');
+    await el.ready;
+    await Promise.all(doc.getAnimations().filter(a => a.effect?.target?.localName === 'dialog').map(a => a.finished)); // the dialog's entrance
+    f.contentWindow.focus();
+    const $ = s => el.shadowRoot.querySelector(s), $$ = s => [...el.shadowRoot.querySelectorAll(s)];
+    const rect = s => { const b = (typeof s === 'string' ? $(s) : s).getBoundingClientRect(); return {x: Math.round(b.x), y: Math.round(b.y), w: Math.round(b.width), h: Math.round(b.height)}; };
+    const open = async g => { el.group = g; await frame(); await frame(); if (g === 'Keyboard shortcuts') { await $('.pane x3-keymap-editor').ready; await until(() => $('.pane').scrollHeight > 1000); } };
+    const scroller = doc.scrollingElement;
+    const inside = (n, box) => { const b = n.getBoundingClientRect(), o = box.getBoundingClientRect(); return b.top >= o.top - 1 && b.bottom <= o.bottom + 1; };
+    const onScreen = n => { const b = n.getBoundingClientRect(); return b.top >= -1 && b.bottom <= f.contentWindow.innerHeight + 1; };
+    return {f, doc, u, el, $, $$, rect, open, scroller, inside, onScreen};
+  };
+  const deep = root => { let a = root.activeElement; while (a?.shadowRoot?.activeElement) a = a.shadowRoot.activeElement; return a; };
+  const wheel = async (v, n, dy) => { const fb = v.f.getBoundingClientRect(), b = n.getBoundingClientRect(); await executeServerCommand('mouse', {type: 'wheel', x: Math.round(fb.x + b.x + b.width / 2), y: Math.round(fb.y + Math.max(b.y, 0) + 100), dy}); };
+  const settle = async n => { let a; do { a = n.scrollTop; await sleep(80); } while (a !== n.scrollTop); }; // a keyboard scroll may animate
+
+  for (const host of ['bounded', 'dialog']) {
+    it(`${host}: the pane scrolls inside the element; the list and the filter stay where they are, and the page does not move`, async () => {
+      const v = await mk({host});
+      await v.open('Keyboard shortcuts');
+      await frame(); // a scroll timeline takes effect on the next frame
+      const pane = v.$('.pane'), nav = v.$('nav'), cs = getComputedStyle(pane);
+      expect(cs.overflowY).to.equal('auto');
+      if (CSS.supports('animation-timeline: scroll()')) expect(cs.overscrollBehaviorY).to.equal('contain', 'a pane with something to scroll keeps its overscroll');
+      expect(pane.scrollHeight).to.be.greaterThan(pane.clientHeight + 200, 'the shortcuts are longer than the pane');
+      expect(v.rect(v.el).h).to.be.at.most(v.f.contentWindow.innerHeight, 'the element keeps its given size');
+      const before = {nav: v.rect(nav), filter: v.rect('.flab')};
+      pane.scrollTop = 600;
+      await frame();
+      expect(pane.scrollTop).to.be.greaterThan(500);
+      expect(v.rect(nav)).to.deep.equal(before.nav, 'the list is not moved by the pane');
+      expect(v.rect('.flab')).to.deep.equal(before.filter, 'the filter stays');
+      expect(v.scroller.scrollTop).to.equal(0);
+      await wheel(v, pane, 300); // a real wheel over the pane scrolls the pane only
+      await until(() => pane.scrollTop > 700);
+      expect(pane.scrollTop).to.be.greaterThan(700);
+      expect(v.rect(nav)).to.deep.equal(before.nav);
+      expect(v.scroller.scrollTop).to.equal(0);
+    });
+  }
+
+  it('bounded: a long list of groups scrolls on its own; the pane does not move', async () => {
+    const v = await mk({groups: 60});
+    await v.open('Long');
+    const pane = v.$('.pane'), nav = v.$('nav');
+    expect(nav.scrollHeight).to.be.greaterThan(nav.clientHeight + 200);
+    pane.scrollTop = 200;
+    const before = v.rect(pane);
+    nav.scrollTop = 400;
+    await frame();
+    expect(nav.scrollTop).to.be.greaterThan(300);
+    expect(pane.scrollTop).to.equal(200);
+    expect(v.rect(pane)).to.deep.equal(before);
+    expect(v.scroller.scrollTop).to.equal(0);
+  });
+
+  it('bounded: Tab into a far row scrolls the pane to it; Page Down scrolls the focused area; another group starts at its top', async () => {
+    const v = await mk({groups: 60});
+    await v.open('Long');
+    const pane = v.$('.pane'), nav = v.$('nav'), sw = v.$$('.row [role=switch]');
+    const at = v.rect(nav);
+    sw[24].focus();
+    await sendKeys({press: 'Tab'}); // past Reset (hidden) to the next row's switch
+    const now = deep(v.doc);
+    expect(now).to.equal(sw[25]);
+    await frame();
+    expect(pane.scrollTop).to.be.greaterThan(0);
+    expect(v.inside(now, pane), 'the focused row is inside the pane\'s scrollport').to.equal(true);
+    expect(v.rect(nav)).to.deep.equal(at);
+    expect(v.scroller.scrollTop).to.equal(0);
+    sw[0].focus();
+    pane.scrollTop = 0;
+    await sendKeys({press: 'PageDown'});
+    await settle(pane);
+    expect(pane.scrollTop, 'Page Down in the pane').to.be.greaterThan(100);
+    expect(nav.scrollTop).to.equal(0);
+    v.$('.grp').focus();
+    await sendKeys({press: 'PageDown'});
+    await settle(nav);
+    expect(nav.scrollTop, 'Page Down in the list').to.be.greaterThan(100);
+    expect(v.scroller.scrollTop).to.equal(0);
+    // a group picked from the list (the filter cleared) shows from its top
+    const input = v.$('.filter');
+    input.value = 'option';
+    input.dispatchEvent(new Event('input'));
+    await frame();
+    expect(pane.scrollTop, 'the filter\'s results start at the top').to.equal(0);
+    pane.scrollTop = 300;
+    v.$$('.grp').find(b => 'keys' in b.dataset).click();
+    await v.$('.pane x3-keymap-editor').ready;
+    await frame();
+    expect(input.value).to.equal('');
+    expect(pane.scrollTop).to.equal(0);
+  });
+
+  it('bounded: the shortcuts list\'s far row takes focus inside the pane', async () => {
+    const v = await mk();
+    await v.open('Keyboard shortcuts');
+    const pane = v.$('.pane'), ed = v.$('.pane x3-keymap-editor');
+    const far = [...ed.shadowRoot.querySelectorAll('button')].at(-1);
+    far.focus();
+    await frame();
+    expect(deep(v.doc)).to.equal(far);
+    expect(pane.scrollTop).to.be.greaterThan(500);
+    expect(v.inside(far, pane)).to.equal(true);
+    expect(v.scroller.scrollTop).to.equal(0);
+  });
+
+  it('page: the list sticks under the top while the page scrolls; the pane scrolls with the page and is no scroll area of its own', async () => {
+    const v = await mk({host: 'page'});
+    await v.open('Keyboard shortcuts');
+    const pane = v.$('.pane'), nav = v.$('nav');
+    expect(pane.scrollHeight).to.be.at.most(pane.clientHeight + 1, 'nothing to scroll inside the pane');
+    for (const n of [pane, nav]) expect(getComputedStyle(n).overscrollBehaviorY).to.equal('auto', 'what fits passes the wheel on');
+    expect(v.scroller.scrollHeight).to.be.greaterThan(v.f.contentWindow.innerHeight + 600);
+    v.scroller.scrollTop = 500;
+    await frame();
+    const top = v.rect(nav).y, inset = parseFloat(getComputedStyle(nav).insetBlockStart);
+    expect(top).to.equal(Math.round(inset), 'stuck at its inset');
+    v.scroller.scrollTop = 900;
+    await frame();
+    expect(v.rect(nav).y).to.equal(top);
+    await wheel(v, pane, 200); // a wheel over the pane scrolls the page
+
+    await until(() => v.scroller.scrollTop > 1000);
+    expect(v.scroller.scrollTop).to.be.greaterThan(1000);
+    expect(v.rect(nav).y).to.equal(top);
+    // Page Down with focus in the pane scrolls the page
+    const far0 = v.$('.pane x3-keymap-editor').shadowRoot.querySelector('button');
+    v.scroller.scrollTop = 0;
+    far0.focus({preventScroll: true});
+    await sendKeys({press: 'PageDown'});
+    await settle(v.scroller);
+    expect(v.scroller.scrollTop, 'Page Down').to.be.greaterThan(200);
+    // a far row of the shortcuts takes focus: the page scrolls to it, the list stays
+    v.scroller.scrollTop = 0;
+    await frame();
+    const far = [...v.$('.pane x3-keymap-editor').shadowRoot.querySelectorAll('button')].at(-1);
+    far.focus();
+    await frame();
+    expect(v.scroller.scrollTop).to.be.greaterThan(500);
+    expect(v.onScreen(far)).to.equal(true);
+    expect(v.rect(nav).y).to.equal(top);
+    // another group picked from the stuck list: its heading comes into view
+    v.$('.grp[data-g="Long"]').click();
+    await frame();
+    expect(v.onScreen(v.$('h2'))).to.equal(true);
+  });
+
+  it('page: a list of groups taller than the viewport scrolls on its own', async () => {
+    const v = await mk({host: 'page', groups: 60});
+    await v.open('Long');
+    const nav = v.$('nav'), h = v.f.contentWindow.innerHeight;
+    expect(nav.clientHeight).to.be.lessThan(h);
+    expect(nav.scrollHeight).to.be.greaterThan(nav.clientHeight + 200);
+    v.scroller.scrollTop = 300;
+    nav.scrollTop = 500;
+    await frame();
+    expect(nav.scrollTop).to.be.greaterThan(400);
+    expect(v.scroller.scrollTop).to.equal(300);
+    const b = nav.getBoundingClientRect();
+    expect(b.bottom).to.be.at.most(h, 'the whole list is on screen');
+    // Tab to a far group scrolls the list, not the page
+    nav.scrollTop = 0;
+    const g = v.$$('.grp')[50];
+    g.focus();
+    await frame();
+    expect(v.inside(g, nav)).to.equal(true);
+    expect(v.scroller.scrollTop).to.equal(300);
+  });
+
+  for (const host of ['bounded', 'page']) {
+    it(`${host}, right to left: the list is on the right, keeps its place while the pane scrolls`, async () => {
+      const v = await mk({host, dir: 'rtl'});
+      await v.open('Keyboard shortcuts');
+      const nav = v.$('nav'), pane = v.$('.pane');
+      expect(v.rect(nav).x).to.be.greaterThan(v.rect(pane).x);
+      const before = v.rect(nav);
+      if (host === 'bounded') pane.scrollTop = 600; else v.scroller.scrollTop = 600;
+      await frame();
+      const after = v.rect(nav);
+      expect(after.x).to.equal(before.x);
+      if (host === 'bounded') expect(after).to.deep.equal(before);
+      else expect(after.y).to.equal(Math.round(parseFloat(getComputedStyle(nav).insetBlockStart)));
+    });
+  }
+
+  it('bounded, 200% text and forced colours: still two scroll areas, and Tab reaches a far row inside the pane', async () => {
+    await executeServerCommand('media', {forcedColors: 'active'});
+    try {
+      const v = await mk({width: 1400, height: 700});
+      v.doc.documentElement.style.fontSize = '200%';
+      await frame(); await frame();
+      await v.open('Long');
+      const pane = v.$('.pane'), nav = v.$('nav');
+      expect(getComputedStyle(pane).overflowY, 'still wide at 1400 px with 32 px text').to.equal('auto');
+      expect(pane.scrollHeight).to.be.greaterThan(pane.clientHeight);
+      const at = v.rect(nav), sw = v.$$('.row [role=switch]');
+      sw[20].focus();
+      await sendKeys({press: 'Tab'});
+      await frame();
+      expect(deep(v.doc)).to.equal(sw[21]);
+      expect(v.inside(sw[21], pane)).to.equal(true);
+      expect(v.rect(nav)).to.deep.equal(at);
+      expect(v.scroller.scrollTop).to.equal(0);
+      expect(v.rect(v.el).h).to.be.at.most(700);
+    } finally { await executeServerCommand('media', {forcedColors: 'none'}); }
+  });
+
+  it('narrow: the drill-in layout keeps one scroll (the list and the pane are no scroll areas)', async () => {
+    const v = await mk({width: 400});
+    for (const s of ['nav', '.pane']) expect(getComputedStyle(v.$(s)).overflowY).to.equal('visible');
+    expect(getComputedStyle(v.$('nav')).position).to.equal('static');
+  });
+});
+
 describe('preferences in search', () => {
   let search;
   before(() => { search = installSearch(ui); });

@@ -41,6 +41,7 @@ function inputPlugin() {
       }
       if (command === 'mouse') {
         const {type, x, y, button} = payload;
+        if (type === 'wheel') { await page.mouse.move(x, y); await page.mouse.wheel(payload.dx ?? 0, payload.dy ?? 0); return true; } // a real wheel turn over a point
         if (type === 'click') { await page.mouse.click(x, y, {button}); return true; } // move, press and release in one go: no round trip for a hover timer to race
         await page.mouse.move(x, y);
         if (type === 'down') await page.mouse.down();
