@@ -18,6 +18,7 @@ export default {
     Menu: 'Menu',
     More: 'Plus',
     'More actions': 'Plus d’actions',
+    'More actions for {name}': 'Plus d’actions pour {name}',
     'No results': 'Aucun résultat',
     Notifications: 'Notifications',
     OK: 'OK',

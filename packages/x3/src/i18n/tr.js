@@ -18,6 +18,7 @@ export default {
     Menu: 'Menü',
     More: 'Daha fazla',
     'More actions': 'Diğer işlemler',
+    'More actions for {name}': '{name} için diğer işlemler',
     'No results': 'Sonuç yok',
     Notifications: 'Bildirimler',
     OK: 'Tamam',

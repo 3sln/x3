@@ -15,6 +15,7 @@
     "./theme/apps/*": "./src/theme/apps/*.js",
     "./owned-input": "./src/core/owned-input.js",
     "./roving-grid": "./src/core/roving-grid.js",
+    "./row-menu": "./src/core/row-menu.js",
     "./overlay": "./src/internal/overlay.js",
     "./internal/anchors": "./src/internal/anchors.js",
     "./icons/material": "./src/icons/material/index.js",

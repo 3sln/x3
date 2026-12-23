@@ -17,6 +17,7 @@ export default {
     "Menu": "القائمة",
     "More": "المزيد",
     "More actions": "إجراءات إضافية",
+    "More actions for {name}": "إجراءات إضافية لـ {name}",
     "No results": "لا توجد نتائج",
     "Notifications": "الإشعارات",
     "OK": "حسنًا",

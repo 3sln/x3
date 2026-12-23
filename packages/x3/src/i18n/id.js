@@ -17,6 +17,7 @@ export default {
     Menu: 'Menu',
     More: 'Lainnya',
     'More actions': 'Tindakan lainnya',
+    'More actions for {name}': 'Tindakan lainnya untuk {name}',
     'No results': 'Tidak ada hasil',
     Notifications: 'Notifikasi',
     OK: 'OK',

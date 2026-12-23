@@ -17,6 +17,7 @@ export default {
     Menu: 'منو',
     More: 'بیشتر',
     'More actions': 'کنش‌های بیشتر',
+    'More actions for {name}': 'کنش‌های بیشتر برای {name}',
     'No results': 'نتیجه‌ای یافت نشد',
     Notifications: 'اعلان‌ها',
     OK: 'تأیید',

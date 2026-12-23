@@ -12,6 +12,7 @@ import {isCell, ready} from '../../internal/cells.js';
 import {i18n, localeOf} from '../../core/i18n.js';
 import {hover} from '../../core/tokens.js';
 import {rovingGrid} from '../../core/roving-grid.js';
+import {rowMenu} from '../../core/row-menu.js';
 import {nextSort, selectState, rangeOf, pageOf} from './logic.js';
 
 export {sortRows, nextSort} from './logic.js';
@@ -46,8 +47,7 @@ tbody tr:last-child>*{border-block-end:0}
 td x3-icon{--x3-icon-size:1rem;margin-inline-end:var(--x3-space-1)}
 .check{inline-size:2.25rem;padding-inline-end:0}.check input,.bar input{margin:0}
 .menu{inline-size:2.5rem;padding:0 var(--x3-space-1);text-align:end}
-.menu button{--x3-icon-size:1rem}
-${hover('tbody tr:hover>*{background:var(--x3-state-hover)}.menu button{opacity:0}tr:hover .menu button,tr:focus-within .menu button,.menu button[aria-expanded=true]{opacity:1}')}
+${hover('tbody tr:hover>*{background:var(--x3-state-hover)}')}
 .x3-pressing>*{background:var(--x3-state-hover)}
 tr[aria-selected=true]>*{background:var(--x3-accent-soft);color:var(--x3-accent-soft-ink)}
 :focus-visible{outline:var(--x3-focus-width) solid var(--x3-focus);outline-offset:calc(-1 * var(--x3-focus-width))}
@@ -89,7 +89,7 @@ function define(win) {
   const el = (tag, props, ...kids) => { const e = doc.createElement(tag); for (const k in props) k in e && !k.includes('-') ? e[k] = props[k] : e.setAttribute(k, props[k]); e.append(...kids.filter(k => k != null)); return e; };
 
   win.customElements.define('x3-table', class X3Table extends win.HTMLElement {
-    #root; #table; #head; #body; #bar; #pager; #grid; #offs = []; #page = 0; #anchor = null; #queued = false; #shown = []; #ctx;
+    #root; #table; #head; #body; #bar; #pager; #grid; #offs = []; #page = 0; #anchor = null; #queued = false; #shown = []; #rm;
     #cols = []; #rows = []; #sort = null; #sel = []; #actions = []; #dirty = 0; #sorted = 'null';
 
     constructor() {
@@ -134,14 +134,14 @@ function define(win) {
     connectedCallback() {
       const ui = uiOf(this);
       this.#root.adoptedStyleSheets = [...(ui?.css.shadow ?? []), driverOf('table', this)?.css.table].filter(Boolean);
-      this.#ctx = ui?.contextMenu?.(this.#body, ({item}) => this.#items(item), {for: 'tr[data-key]', label: ({item}) => this.#labelOf(item)});
+      this.#rm = ui && rowMenu(ui, this.#body, tr => this.#items(tr), {rows: 'tr[data-key]', label: tr => this.#labelOf(tr)}); // "⋯", right-click, long-press, Shift+F10
       this.#unwatch = i18n.watch(this, () => this.#queue());
       this.#watch();
     }
     #unwatch;
     disconnectedCallback() {
       this.#offs.splice(0).forEach(off => off());
-      this.#ctx?.(); this.#unwatch?.();
+      this.#rm?.dispose(); this.#unwatch?.();
     }
 
     #watch() {
@@ -210,7 +210,7 @@ function define(win) {
       this.#body.replaceChildren(...(loading ? [solo([t(tr => tr('Loading…'))])]
         : !rows.length ? [solo([el('slot', {name: 'empty'}, t(tr => tr('No results')))])]
           : this.#shown.map((row, i) => {
-            const tr = el('tr', {role: 'row', 'aria-rowindex': String(p.start + i + 2)});
+            const tr = el('tr', {role: 'row', class: 'x3-row', 'aria-rowindex': String(p.start + i + 2)});
             tr.dataset.key = row.id;
             if (multi) tr.append(el('td', {role: 'gridcell', class: 'check'}, el('input', {type: 'checkbox', 'aria-labelledby': `r${i}`})));
             this.#cols.forEach((c, n) => {
@@ -230,7 +230,7 @@ function define(win) {
               tr.append(cell);
             });
             if (menu) {
-              const b = el('button', {type: 'button', class: 'x3-quiet x3-round', 'aria-label': t(tr => tr('More actions')), 'aria-haspopup': 'menu'}, el('x3-icon', {key: 'more'}));
+              const b = el('button', {type: 'button', class: 'x3-quiet x3-round x3-row-more'}, el('x3-icon', {key: 'more'})); // named by rowMenu
               tr.append(el('td', {role: 'gridcell', class: 'menu'}, b));
             }
             return tr;
@@ -253,6 +253,7 @@ function define(win) {
       });
       this.#bar.querySelector('.acts').replaceChildren(...acts);
 
+      this.#rm?.refresh();
       this.#grid.refresh();
       if (focused && !this.#table.contains(this.#root.activeElement)) this.#grid.focus();
     }
@@ -321,11 +322,6 @@ function define(win) {
       if (!tr) return;
       const id = this.#idOf(tr);
       if (ctl?.matches('.check input')) return this.#toggle(id, e.shiftKey);
-      if (ctl?.matches('.menu button')) {
-        const m = uiOf(this)?.openMenu?.(this.#items(tr), {anchor: ctl, label: this.#labelOf(tr)});
-        if (m) { ctl.setAttribute('aria-expanded', 'true'); m.addEventListener('toggle', ev => ev.newState === 'closed' && ctl.setAttribute('aria-expanded', 'false')); }
-        return;
-      }
       if (ctl) return;
       if (!this.#multi && this.#selectable) return this.#toggle(id);
       if (this.#list()) this.#table.classList.contains('selecting') ? this.#toggle(id) : this.#open(tr);

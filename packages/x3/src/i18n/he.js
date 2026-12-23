@@ -18,6 +18,7 @@ export default {
     "Menu": "תפריט",
     "More": "עוד",
     "More actions": "פעולות נוספות",
+    "More actions for {name}": "פעולות נוספות עבור {name}",
     "No results": "אין תוצאות",
     "Notifications": "התראות",
     "OK": "אישור",

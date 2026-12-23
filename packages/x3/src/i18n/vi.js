@@ -16,6 +16,7 @@ export default {
     Menu: 'Menu',
     More: 'Thêm',
     'More actions': 'Thao tác khác',
+    'More actions for {name}': 'Thao tác khác cho {name}',
     'No results': 'Không có kết quả',
     Notifications: 'Thông báo',
     OK: 'OK',

@@ -16,6 +16,7 @@ export default {
     Menu: '菜单',
     More: '更多',
     'More actions': '更多操作',
+    'More actions for {name}': '{name}的更多操作',
     'No results': '无结果',
     Notifications: '通知',
     OK: '好',

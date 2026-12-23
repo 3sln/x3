@@ -18,6 +18,7 @@ export default {
     Menu: 'Meny',
     More: 'Mer',
     'More actions': 'Fler åtgärder',
+    'More actions for {name}': 'Fler åtgärder för {name}',
     'No results': 'Inga resultat',
     Notifications: 'Aviseringar',
     OK: 'OK',

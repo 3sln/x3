@@ -17,6 +17,7 @@ export default {
     Menu: 'मेन्यू',
     More: 'ज़्यादा',
     'More actions': 'ज़्यादा कार्रवाइयां',
+    'More actions for {name}': '{name} के लिए ज़्यादा कार्रवाइयां',
     'No results': 'कोई नतीजा नहीं मिला',
     Notifications: 'सूचनाएं',
     OK: 'ठीक है',

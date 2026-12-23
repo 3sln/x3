@@ -66,6 +66,8 @@ const off = ui.contextMenu(list, ({item}) => itemsFor(item), {for: 'li', label: 
 
 `menu` is an `<x3-menu>`, an item list, or a function called at open time. `for` is a selector, so one call covers every row of a long list. It works inside dialogs. Shift+F10 and the menu key open it for the focused row: x3 sends any focused element a `contextmenu` at its box, so a plain `contextmenu` handler of your own works from the keyboard too.
 
+For list rows with a quiet "⋯" button as well, use [List rows](./?c=%2Frow-menu.md).
+
 ## Gotchas
 
 - A menu inside a shadow root needs `ui.css.base` adopted there for its item styles.

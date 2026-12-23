@@ -18,6 +18,7 @@ export default {
     Menu: 'মেনু',
     More: 'আরও',
     'More actions': 'আরও অ্যাকশন',
+    'More actions for {name}': '{name}-এর জন্য আরও অ্যাকশন',
     'No results': 'কোনও ফলাফল নেই',
     Notifications: 'বিজ্ঞপ্তি',
     OK: 'ঠিক আছে',

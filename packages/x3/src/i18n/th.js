@@ -16,6 +16,7 @@ export default {
     Menu: 'เมนู',
     More: 'เพิ่มเติม',
     'More actions': 'การทำงานเพิ่มเติม',
+    'More actions for {name}': 'การทำงานเพิ่มเติมสำหรับ {name}',
     'No results': 'ไม่พบผลลัพธ์',
     Notifications: 'การแจ้งเตือน',
     OK: 'ตกลง',

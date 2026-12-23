@@ -17,6 +17,7 @@ export default {
     Menu: '메뉴',
     More: '더 보기',
     'More actions': '기타 작업',
+    'More actions for {name}': '{name} 기타 작업',
     'No results': '결과 없음',
     Notifications: '알림',
     OK: '확인',
