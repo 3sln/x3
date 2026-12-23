@@ -2,6 +2,12 @@ import {expect} from 'chai';
 import {createFlags, all, not, holds, compare} from '../../src/core/flags.js';
 
 const tick = () => new Promise(r => setTimeout(r, 40));
+// an IntersectionObserver reports in a later rendering step, which a loaded machine can hold back past any fixed wait
+const until = async (fn, ms = 2000) => {
+  const start = performance.now();
+  while (!fn() && performance.now() - start < ms) await tick();
+  return fn();
+};
 const mount = html => {
   const host = document.createElement('div');
   host.innerHTML = html;
@@ -135,8 +141,7 @@ describe('context: visibility', () => {
     await tick();
     expect(ctx.has('player.visible')).to.equal(false);
     p.scrollIntoView();
-    await tick();
-    expect(ctx.has('player.visible')).to.equal(true);
+    expect(await until(() => ctx.has('player.visible'))).to.equal(true);
     expect(ctx.active().map(a => a.id)).to.include('player.visible');
     expect(ctx.label('player.visible')).to.equal('Player visible');
     off();
@@ -154,7 +159,7 @@ describe('context: resolution with live sources', () => {
       ctx.track(host.querySelector('#p'), 'player', {focus: false, visible: true}),
     ];
     host.querySelector('#p').scrollIntoView();
-    await tick();
+    expect(await until(() => ctx.has('player.visible'))).to.equal(true);
     ctx.set('card.revealed', false);
     const bindings = [
       {id: 'audio.toggle', when: ctx.cell('player.visible')},

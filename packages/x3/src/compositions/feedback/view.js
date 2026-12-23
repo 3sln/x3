@@ -318,18 +318,23 @@ export function mount(ui, o, api) {
   // ---- the draft: kept on this device (IndexedDB, else memory) until it is sent or discarded; with `account`, one per account
   const draftName = (c = o.account, a = c?.hasValue?.() !== false ? c?.getValue() : null) => `x3:v1:app:${ui.app}:feedback${a == null ? '' : `:account:${a}`}`;
   let name = draftName(), store = createDraftStore(win, name), gate = null; // gate: the earlier accounts' last writes
-  // another account: what the form shows is saved for the last one, the form empties, then shows the new account's draft
+  // another account: what the form shows is saved for the last one, the form empties, then shows the new account's draft.
+  // The empty form can be edited before that draft has loaded: those edits are kept, after what the account had stored.
   const offAccount = o.account?.onDirty(() => queueMicrotask(async () => {
     if (life.aborted || draftName() === name) return;
     flush();
     gate = Promise.all([gate, store.close()]);
     const st = store = createDraftStore(win, name = draftName());
     applyDraft(null);
+    const from = edits;
     await gate;
-    const d = await st.load();
-    if (st === store && !life.aborted) applyDraft(d);
+    let d = await st.load(), e = edits !== from && snapshot();
+    if (st !== store || life.aborted || e && !d) return; // edited, nothing stored: the form is the draft, its pending write saves it
+    if (e) d = {...d, message: [d.message, e.message].filter(m => m?.trim()).join('\n\n'), attachments: [...d.attachments ?? [], ...e.attachments]};
+    applyDraft(d);
+    e && changed(true);
   }));
-  let seen = null, timer = 0, dirty = false; // `seen`: the `updated` of the draft this form shows
+  let seen = null, timer = 0, dirty = false, edits = 0; // `seen`: the `updated` of the draft this form shows; `edits`: counts changes
   let saving = Promise.resolve();
   const hasContent = () => !!(text.value.trim() || entries.length);
   const snapshot = () => ({type, message: text.value, attachments: entries.map(e => ({id: e.id, kind: e.kind, file: e.file, name: e.name, src: e.src})), updated: Date.now()});
@@ -345,7 +350,7 @@ export function mount(ui, o, api) {
   /** The draft changed: text and kind are written after a pause, attachments at once. */
   function changed(now) {
     paint();
-    dirty = true;
+    dirty = true; edits++;
     win.clearTimeout(timer);
     if (now) flush(); else timer = win.setTimeout(flush, 400);
   }

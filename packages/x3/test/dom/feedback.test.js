@@ -1070,6 +1070,50 @@ describe('@3sln/x3/feedback', () => {
       await Promise.all(['a', 'b'].map(n => new Promise(r => { const q = indexedDB.deleteDatabase(`${DB}:account:${n}`); q.onsuccess = q.onerror = () => r(); setTimeout(r, 1500); })));
     });
 
+    it('what is typed while the new account\'s draft is still loading is kept, and merged with that draft when it has one', async () => {
+      // the new account's database answers late (a loaded machine): the form is empty and editable meanwhile
+      const real = indexedDB.open, late = new Set(['b', 'c']);
+      indexedDB.open = function (n, v) {
+        const r = real.call(this, n, v), who = /:account:(\w+)$/.exec(n)?.[1];
+        if (!late.has(who)) return r;
+        const slow = {get result() { return r.result; }, get error() { return r.error; }};
+        r.onupgradeneeded = e => slow.onupgradeneeded?.(e);
+        r.onsuccess = e => setTimeout(() => slow.onsuccess?.(e), 300);
+        r.onerror = e => slow.onerror?.(e);
+        return slow;
+      };
+      const account = cell('a');
+      try {
+        const a = await make({account});
+        // c already has a draft on this device
+        await new Promise((resolve, reject) => {
+          const r = real.call(indexedDB, `${DB}:account:c`, 1);
+          r.onupgradeneeded = () => r.result.createObjectStore('draft');
+          r.onsuccess = () => { const t = r.result.transaction('draft', 'readwrite'); t.objectStore('draft').put({type: null, message: 'c from before', attachments: [], updated: 1}, 'draft'); t.oncomplete = () => { r.result.close(); resolve(); }; };
+          r.onerror = () => reject(r.error);
+        });
+        account.setValue('b');
+        expect(await until(() => box(a.d).value === ''), 'B sees an empty form').to.equal(true);
+        type(a.d, 'for B');
+        await sleep(700); // B's draft has loaded (nothing stored) and the typing has been written
+        expect(box(a.d).value, 'the typing survived the load').to.equal('for B');
+        account.setValue('c');
+        expect(await until(() => box(a.d).value === ''), 'C sees an empty form').to.equal(true);
+        type(a.d, 'typed early');
+        expect(await until(() => box(a.d).value !== 'typed early'), 'C\'s draft arrives').to.equal(true);
+        expect(box(a.d).value, 'C: its draft and the early typing').to.equal('c from before\n\ntyped early');
+        account.setValue('b');
+        expect(await until(() => box(a.d).value === 'for B'), 'back on B: its own').to.equal(true);
+        account.setValue('c');
+        expect(await until(() => box(a.d).value === 'c from before\n\ntyped early'), 'back on C: the merge was saved').to.equal(true);
+        a.fb.dispose(); drivers.pop();
+        await sleep(50);
+      } finally {
+        indexedDB.open = real;
+        await Promise.all(['a', 'b', 'c'].map(n => new Promise(r => { const q = indexedDB.deleteDatabase(`${DB}:account:${n}`); q.onsuccess = q.onerror = () => r(); setTimeout(r, 1500); })));
+      }
+    });
+
     it('files that arrive while a send is in flight stay in the draft, and the thanks says so', async () => {
       let release; const sent = [];
       const {fb, d} = await make({submit: r => new Promise(res => { sent.push(r); release = res; })});

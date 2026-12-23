@@ -38,7 +38,7 @@ The report is `{type, message, attachments: [{kind: 'screenshot' | 'file', file}
 - `types`: kinds as chips, `[{value, label, placeholder?, default?}]`, for example Bug and Idea.
 - `toast`: the [toast](./?c=%2Ftoast.md) driver. Pass it: success and "Draft saved" then show as toasts.
 - `notice`: `{text, version}`, a notice people agree to once, before their first send (below).
-- `account`: a Cell of the signed-in account's id. Each account has its own draft: after a switch the composer shows that account's draft, never the last one's.
+- `account`: a Cell of the signed-in account's id. Each account has its own draft: after a switch the composer shows that account's draft, never the last one's. Anything entered in the moment before that draft has loaded is kept, after the draft's own text and attachments.
 - `context`: an object, or a function returning one, for `report.context`.
 - `attach(files, {signal})`: prepare or upload picked files; return the files to keep.
 - `maxFiles`, `maxFileBytes`, `accept`: attachment limits and the file picker's filter.
