@@ -227,22 +227,24 @@ describe('chart: accessibility', () => {
     expect(cs(area.$('.x3-chart-area'), 'fill')).to.equal('none');
   });
 
-  it('right-to-left: the time axis mirrors (latest at the left), labels follow, and the arrows move as drawn', async () => {
+  it('right-to-left: time still runs left to right (latest at the right), the text is right-to-left, and the arrows move as drawn', async () => {
     const {$, $$} = mount(STORAGE, {dir: 'rtl'});
-    expect(cs($('svg'), 'scale')).to.equal('-1 1');
+    expect(cs($('svg'), 'scale')).to.equal('none');
+    expect(cs($('figcaption'), 'direction')).to.equal('rtl', 'the caption reads right to left');
+    expect(cs($('.x3-chart-data'), 'direction')).to.equal('rtl', 'the data table reads right to left');
     const [first, , last] = $$('.x3-chart-x span').map(s => s.getBoundingClientRect());
-    expect(last.left).to.be.below(first.left);
+    expect(last.left).to.be.above(first.left);
     const pts = $$('.x3-chart-pt').map(p => p.getBoundingClientRect().left);
-    expect(pts[4]).to.be.below(pts[0]);
+    expect(pts[4]).to.be.above(pts[0]);
     const y = $('.x3-chart-y').getBoundingClientRect(), plot = $('.x3-chart-plot').getBoundingClientRect();
-    expect(y.left).to.be.above(plot.left, 'the y labels on the right');
+    expect(y.right).to.be.at.most(plot.left + 1, 'the y labels on the left');
     const end = $('.x3-chart-plot > i').getBoundingClientRect();
-    expect(Math.abs(end.left - plot.left)).to.be.below(2, 'the latest marker at the left edge');
-    $('.x3-chart-pt[data-i="4"]').focus();
+    expect(Math.abs(end.left - plot.right)).to.be.below(2, 'the latest marker at the right edge');
+    $('.x3-chart-pt[data-i="3"]').focus();
     await sendKeys({press: 'ArrowRight'});
-    expect(document.activeElement.dataset.i).to.equal('3', 'right goes back in time');
+    expect(document.activeElement.dataset.i).to.equal('4', 'right goes forward in time');
     await sendKeys({press: 'ArrowLeft'});
-    expect(document.activeElement.dataset.i).to.equal('4');
+    expect(document.activeElement.dataset.i).to.equal('3');
   });
 });
 
@@ -283,10 +285,11 @@ describe('chart: server-rendered, no script', () => {
     const doc = await page(ssr.chart(STORAGE), {head: ssr.head()});
     expect(doc.defaultView.getComputedStyle(doc.querySelector('.x3-chart-body')).display).to.equal('block');
   });
-  it('right-to-left with no script: the plot mirrors', async () => {
+  it('right-to-left with no script: time still runs left to right', async () => {
     const doc = await page(ssr.chart(STORAGE), {dir: 'rtl'});
     const [first, , last] = [...doc.querySelectorAll('.x3-chart-x span')].map(s => s.getBoundingClientRect());
-    expect(last.left).to.be.below(first.left);
-    expect(doc.defaultView.getComputedStyle(doc.querySelector('svg')).scale).to.equal('-1 1');
+    expect(last.left).to.be.above(first.left);
+    expect(doc.defaultView.getComputedStyle(doc.querySelector('svg')).scale).to.equal('none');
+    expect(doc.defaultView.getComputedStyle(doc.querySelector('figcaption')).direction).to.equal('rtl');
   });
 });

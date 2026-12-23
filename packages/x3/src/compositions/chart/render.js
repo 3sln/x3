@@ -1,6 +1,6 @@
 // A chart's markup (D625), DOM-free: one source for `chart(el, spec)` (@3sln/x3/chart) and `ssr.chart(spec)`. The plot is an
 // SVG on a 100 x 100 viewBox stretched to its box (non-scaling strokes); text and markers are HTML placed in percentages, so
-// they keep their size at any width and mirror with `inset-inline-start` in right-to-left text (the SVG flips in CSS).
+// they keep their size at any width and stay left to right in right-to-left text (the body and the sparkline are `direction: ltr`; D629).
 import {isCell} from '../../internal/cells.js';
 
 const esc = v => String(v).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);

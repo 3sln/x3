@@ -73,7 +73,7 @@ The plot itself is hidden from screen readers. The figure is named by its title,
 
 ## Right-to-left
 
-In right-to-left text the time axis mirrors: the latest value is on the left, the y labels on the right, and the right arrow key goes back in time.
+In right-to-left text the plot keeps its left-to-right axes: time runs left to right, the latest value is on the right, the y labels are on the left, and the right arrow key goes forward in time. Everything that is text reads right to left: the title, the summary, the key, each label, the readout and the data table. This is the common practice in Arabic and Hebrew charts and what Hebrew readers prefer for charts and trend graphs.
 
 ## Server-rendered pages
 

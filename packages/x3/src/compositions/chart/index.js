@@ -75,21 +75,21 @@ export function chart(el, spec, {tableLabel} = {}) {
   el.addEventListener('pointermove', e => {
     const plot = el.querySelector('.x3-chart-plot');
     if (!plot || !fine.matches || e.pointerType === 'touch' || doc.documentElement.dataset.x3Input === 'touch' || !plot.contains(e.target)) return;
-    const r = plot.getBoundingClientRect(), n = s.x.length, rtl = win.getComputedStyle(plot).direction === 'rtl';
-    const u = Math.min(1, Math.max(0, (rtl ? r.right - e.clientX : e.clientX - r.left) / r.width));
+    const r = plot.getBoundingClientRect(), n = s.x.length;
+    const u = Math.min(1, Math.max(0, (e.clientX - r.left) / r.width));
     const i = Math.round(s.kind === 'bar' ? u * n - 0.5 : u * (n - 1));
     if (i !== at) show(Math.max(0, Math.min(n - 1, i)));
   }, on);
   el.addEventListener('pointerleave', () => { const p = focused(); p ? show(+p.dataset.i) : hide(); }, on);
   el.addEventListener('focusin', e => e.target.matches('.x3-chart-pt') && show(+e.target.dataset.i), on);
   el.addEventListener('focusout', e => !el.contains(e.relatedTarget) && hide(), on);
-  // one tab stop: the arrows move along the time axis as drawn (mirrored in right-to-left text), Home and End to the ends
+  // one tab stop: the arrows move along the time axis as drawn (left to right in every direction, D629), Home and End to the ends
   el.addEventListener('keydown', e => {
     const p = e.target.closest?.('.x3-chart-pt');
     if (!p) return;
     if (e.key === 'Escape') { if (hide()) { e.preventDefault(); e.stopPropagation(); } return; }
-    const n = s.x.length, i = +p.dataset.i, rtl = win.getComputedStyle(p).direction === 'rtl';
-    const to = {ArrowRight: rtl ? i - 1 : i + 1, ArrowLeft: rtl ? i + 1 : i - 1, Home: 0, End: n - 1}[e.key];
+    const n = s.x.length, i = +p.dataset.i;
+    const to = {ArrowRight: i + 1, ArrowLeft: i - 1, Home: 0, End: n - 1}[e.key];
     if (to == null) return;
     e.preventDefault();
     const q = pt(Math.max(0, Math.min(n - 1, to)));

@@ -120,14 +120,16 @@ test('ssr.chart is chartHtml with no script points; styleText({chart}) and head(
   assert.ok(ssr.head({chart: true}).includes(chartCss()));
 });
 
-test('the chart sheet: one x3.base block, no color-mix, reduced motion and forced colours handled, RTL flips the plot', () => {
+test('the chart sheet: one x3.base block, no color-mix, reduced motion and forced colours handled, the plot left to right in every direction (D629)', () => {
   const css = chartCss();
   assert.match(css, /^@layer x3\.norm, x3\.tokens, x3\.base;@layer x3\.base\{/);
   assert.doesNotMatch(css, /color-mix/);
   assert.match(css, /@media \(prefers-reduced-motion:no-preference\)\{[^@]*animation:x3-chart-in/);
   assert.equal((css.match(/animation:/g) || []).length, 1, 'the one animation sits under no-preference');
   assert.match(css, /@media \(forced-colors:active\)\{/);
-  assert.match(css, /:dir\(rtl\)>svg\{scale:-1 1\}/);
+  assert.doesNotMatch(css, /scale:-1/);
+  assert.match(css, /\.x3-chart-body\)\{direction:ltr;/);
+  assert.match(css, /\.x3-spark\)\{direction:ltr;/);
   for (const t of ['--x3-chart-1', '--x3-chart-2', '--x3-chart-3', '--x3-chart-grid', '--x3-chart-axis']) assert.ok(css.includes(`var(${t})`), t);
 });
 

@@ -19,7 +19,7 @@ ${C}>figcaption>span,${C}>p{margin:0;color:var(--x3-fg-muted)}
 :where([data-kind=line]) :where(.x3-chart-key) .x3-s3 i{border-block-start-style:dotted}
 :where([data-kind=bar]) :where(.x3-chart-key) :is(.x3-s2,.x3-s3) i{box-sizing:border-box;border:1.5px solid var(--x3-s);background:none}
 :where([data-kind=bar]) :where(.x3-chart-key) .x3-s2 i::before{content:"";display:block;block-size:100%;background:var(--x3-s);opacity:.3}
-:where(.x3-chart-body){display:grid;grid-template:1fr auto/auto 1fr;column-gap:var(--x3-space-2);flex:1 1 8rem;min-block-size:4rem;margin-block-start:.5rem}
+:where(.x3-chart-body){direction:ltr;display:grid;grid-template:1fr auto/auto 1fr;column-gap:var(--x3-space-2);flex:1 1 8rem;min-block-size:4rem;margin-block-start:.5rem}
 :where(.x3-chart-y,.x3-chart-x){font-size:var(--x3-text-xs);line-height:1rem;color:var(--x3-fg-muted);font-variant-numeric:tabular-nums;white-space:nowrap}
 :where(.x3-chart-y,.x3-chart-x)>*,:where(.x3-chart-data) td,.x3-chart-readout>*{unicode-bidi:plaintext}
 :where(.x3-chart-y){display:flex;flex-direction:column;justify-content:space-between;margin-block:-.5rem;text-align:end}
@@ -28,7 +28,6 @@ ${C}>figcaption>span,${C}>p{margin:0;color:var(--x3-fg-muted)}
 :where(.x3-chart-x)>[data-edge=start]{justify-content:flex-start}:where(.x3-chart-x)>[data-edge=end]{justify-content:flex-end}
 :where(.x3-chart-plot,.x3-spark){position:relative;min-inline-size:0}
 :where(.x3-chart-plot,.x3-spark)>svg{position:absolute;inset:0;inline-size:100%;block-size:100%;overflow:visible}
-:where(.x3-chart-plot,.x3-spark):dir(rtl)>svg{scale:-1 1}
 :where(.x3-chart) :where(line,path,rect){vector-effect:non-scaling-stroke}
 :where(.x3-chart-grid){stroke:var(--x3-chart-grid)}:where(.x3-chart-axis){stroke:var(--x3-chart-axis)}
 :where(.x3-chart-line){fill:none;stroke:var(--x3-s);stroke-width:2;stroke-linejoin:round;stroke-linecap:round}
@@ -55,7 +54,7 @@ ${C}>figcaption>span,${C}>p{margin:0;color:var(--x3-fg-muted)}
 :where(.x3-chart-data) table{margin-block-start:var(--x3-space-2);border-collapse:collapse;font-size:var(--x3-text-xs)}
 :where(.x3-chart-data) :is(th,td){padding:var(--x3-space-1) var(--x3-space-3);border-block-end:1px solid var(--x3-line);text-align:start;font-weight:inherit}
 :where(.x3-chart-data) :is(td,thead th){text-align:end;font-variant-numeric:tabular-nums}:where(.x3-chart-data) thead th{font-weight:var(--x3-weight-strong)}
-:where(.x3-spark){display:inline-block;font-size:inherit;inline-size:5em;block-size:1.25em;vertical-align:middle}
+:where(.x3-spark){direction:ltr;display:inline-block;font-size:inherit;inline-size:5em;block-size:1.25em;vertical-align:middle}
 :where(.x3-spark) .x3-chart-line{stroke-width:1.5}:where(.x3-spark) i::before{inline-size:5px;block-size:5px;box-shadow:none}
 @media (prefers-reduced-motion:no-preference){:where(.x3-chart:not(.x3-chart-still)) svg>g{animation:x3-chart-in calc(var(--x3-duration-5) * var(--x3-motion-scale,1)) var(--x3-ease-enter) both}}
 @keyframes x3-chart-in{from{clip-path:inset(0 100% 0 0)}}
