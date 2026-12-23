@@ -1,4 +1,19 @@
 import {playwrightLauncher} from '@web/test-runner-playwright';
+import {inflateSync} from 'node:zlib';
+
+/** The [r, g, b] of a 1x1 PNG (what a one-pixel screenshot is): IHDR's colour type, then the one filtered row. */
+function pixelOf(png) {
+  let at = 8, type = 2;
+  const data = [];
+  while (at < png.length) {
+    const len = png.readUInt32BE(at), name = png.toString('ascii', at + 4, at + 8);
+    if (name === 'IHDR') type = png[at + 8 + 9];
+    if (name === 'IDAT') data.push(png.subarray(at + 8, at + 8 + len));
+    at += 12 + len;
+  }
+  const row = inflateSync(Buffer.concat(data)); // filter byte, then the pixel (with no neighbours every filter leaves it as is)
+  return type === 0 || type === 4 ? [row[1], row[1], row[1]] : [row[1], row[2], row[3]];
+}
 
 // Real input for gesture tests. Chromium: CDP Input.dispatchTouchEvent (real touch
 // pointers, multi-touch). Firefox has no touch injection in Playwright, so tests fall
@@ -9,9 +24,10 @@ function inputPlugin() {
   return {
     name: 'gesture-input',
     async executeCommand({command, payload, session}) {
-      if (command !== 'touch' && command !== 'mouse' && command !== 'media' && command !== 'ax') return undefined;
+      if (command !== 'touch' && command !== 'mouse' && command !== 'media' && command !== 'ax' && command !== 'pixel') return undefined;
       const page = session.browser.getPage(session.id);
       if (command === 'media') { await page.emulateMedia(payload); return true; } // e.g. {forcedColors: 'active'}
+      if (command === 'pixel') return pixelOf(await page.screenshot({clip: {x: payload.x, y: payload.y, width: 1, height: 1}, animations: 'disabled'})); // [r, g, b] at a point of the page
       if (command === 'ax') { // Chromium's accessibility node for a selector in the test page: {role, name, description, value, min, max}; false elsewhere
         if (session.browser.type !== 'playwright' || page.context().browser()?.browserType().name() !== 'chromium') return false;
         const cdp = await page.context().newCDPSession(page);

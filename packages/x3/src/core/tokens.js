@@ -1,7 +1,7 @@
 // Core tokens (D010, D012, D025): the static scales, the registered property list,
 // the density-derived sizes, and the precomputed default theme. The solver lives in
 // @3sln/x3/theme and is never imported here; tokens.generated.js is its baked output.
-import {DEFAULT_DECLS} from './tokens.generated.js';
+import {DEFAULT_DECLS, FORCED_DECLS} from './tokens.generated.js';
 
 export const LAYERS = '@layer x3.norm, x3.tokens, x3.base;';
 /** Prefix a component sheet (unlayered, so it wins inside its own shadow root) with the layer order. */
@@ -101,6 +101,7 @@ export const tokensCss = () => `${LAYERS}@layer x3.tokens{:root{${STATIC_TOKENS(
 :root[data-x3-input=touch]{--x3-density:1;--x3-hit:2.75rem}
 @media (prefers-reduced-motion:reduce){:root{--x3-motion-scale:0}}
 @media (prefers-contrast:more){:root{--x3-contrast:1}}
+@media (forced-colors:active){:root{${FORCED_DECLS}}}
 }`;
 
 /** Registers the typed properties on a window; safe to call repeatedly. */

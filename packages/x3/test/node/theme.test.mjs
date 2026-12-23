@@ -116,7 +116,8 @@ test('default palette: slate neutrals, indigo accent, a quiet selection tint (P5
   }
 });
 // A ground seed's declarations as the browser resolves them for one --x3-ground-hue and --x3-ground-chroma.
-const expand = (css, h, c) => Object.fromEntries(Object.entries(css).map(([k, v]) => [k, parseColor(v
+// a token written as a reference to another (the meter regions) resolves to that token's CSS first
+const expand = (css, h, c) => Object.fromEntries(Object.entries(css).map(([k, v]) => [k, parseColor((css[v.match(/^var\((--x3-[\w-]+)\)$/)?.[1]] ?? v)
   .replace(/calc\(var\(--x3-ground-chroma\)\*([\d.]+)\)/g, (_, f) => (c * f).toFixed(6))
   .replace(/var\(--x3-ground-chroma\)/g, c.toFixed(6)).replace(/var\(--x3-ground-hue\)/g, String(h)))]));
 test('ground seeds: every floor holds as the CSS resolves, any hue, chroma 0 to the maximum, light and dark, normal and more', {timeout: 60_000}, () => {

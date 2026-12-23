@@ -1,6 +1,7 @@
 import {adopt} from './adopt.js';
 import {explain} from './explain.js';
 import * as toast from '@3sln/x3/toast';
+import {install as status} from '@3sln/x3/status';
 
 // An inbox that waits on a live connection. Connecting shows a spinner in place of the list (only after a short
 // wait); offline keeps the list and says so in a toast with Retry; open in another tab replaces the list with
@@ -9,6 +10,7 @@ const MAIL = ['Mira: Draft for Friday', 'Billing: Your invoice for May', 'Jon: R
 export default driver => {
   driver.panel('Inbox', (container, signal) => {
     const ui = adopt(container), toaster = toast.install(ui), {hint} = explain(container);
+    adopt(container, status(ui).css.status);
     container.append(hint('Pick a connection state to see what the inbox shows.'));
     const app = document.createElement('div');
     app.style.cssText = 'display:grid;gap:var(--x3-space-3);max-inline-size:30rem';

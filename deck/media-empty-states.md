@@ -27,7 +27,7 @@ slug: media-empty-states
 
 ## The content state
 
-`.x3-state` is what a region shows instead of its content: a centred column of an icon (or a spinner), a `<strong>` title, a sentence and a `<div>` of actions. Use it for empty, error and connection states alike.
+`.x3-state` is what a region shows instead of its content: a centred column of an icon (or a spinner), a `<strong>` title, a sentence and a `<div>` of actions. Use it for empty, error and connection states alike. It is styled by the status sheet, with the spinner ([Status](./?c=%2Fstatus.md#the-status-sheet)).
 
 ```html
 <div class="x3-state">

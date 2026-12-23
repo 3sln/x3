@@ -55,7 +55,7 @@ const SURF = ['--x3-bg', '--x3-surface-1', '--x3-surface-2', '--x3-surface-3', '
 const HOVER = SURF.map(k => k + '+hover');
 /** Every guarantee, as data: [name, token, ground tokens, floor key, use]. Overrides are checked by the same table. */
 export const CHECKS = [
-  ['fg', '--x3-fg', SURF, 'fg', 'body text'],
+  ['fg', '--x3-fg', [...SURF, ...Object.keys(STATUS).map(n => `--x3-${n}-soft`)], 'fg', 'body text'],
   ['fg-muted', '--x3-fg-muted', [...SURF, ...HOVER], 'muted', 'secondary text, meta, times, also on a hovered or focused row'],
   ['fg-subtle (tertiary)', '--x3-fg-subtle', SURF, 'subtle', 'tertiary text: counts, times, numbering, dividers, placeholders'],
   ['line-strong', '--x3-line-strong', SURF, 'lineStrong', 'field boundaries'],
@@ -68,6 +68,7 @@ export const CHECKS = [
   ['accent-soft-ink', '--x3-accent-soft-ink', ['--x3-accent-soft'], 'accentText', 'selected chips, rows'],
   ...Object.keys(STATUS).map(n => [`${n}-text`, `--x3-${n}-text`, [...SURF, `--x3-${n}-soft`], 'status', '']),
   ['danger-ink', '--x3-danger-ink', ['--x3-danger'], 'ink', 'destructive button label'],
+  ...['ok', 'high', 'over'].map(n => [`meter-${n}`, `--x3-meter-${n}`, ['--x3-surface-3'], 'graphic', 'meter fill']),
 ];
 
 /** Accepts the full form {seeds, overrides, contrast, fixOverrides} or bare seeds {bg, accent} (+ {contrast} as 2nd arg). */
@@ -177,18 +178,26 @@ export function deriveTheme(input, opts) {
   const onAll = floor => (minContrast(acc, allSurf) >= floor + MARGIN ? acc : solveAll(accV(s => s.surf), floor + MARGIN, dir).col);
   const accText = set('--x3-accent-text', onAll(F.accentText));
   set('--x3-accent-graphic', onAll(F.graphic));
-  set('--x3-accent-progress', solveAll(accV(s => [rail(s)]), F.progress + MARGIN, dir).col); // past the rail in lightness, so progress reads without hue
+  const progress = solveAll(accV(s => [rail(s)]), F.progress + MARGIN, dir).col;
+  set('--x3-accent-progress', progress); // past the rail in lightness, so progress reads without hue
   set('--x3-focus', onAll(F.focus));
   R.accentTextNudged = T['--x3-accent-text'] !== fmt(acc);
   const soft = set('--x3-accent-soft', {l: g.l + dir * (dark ? 0.09 : 0.06), c: clamp(acc.c * 0.25, 0.02, 0.05), h: acc.h}); // quiet: a selected row is a tint, not a second accent
   set('--x3-accent-soft-ink', minContrast(accText, [soft]) >= F.accentText + MARGIN ? accText : solve([soft], {c: acc.c, h: acc.h}, F.accentText + MARGIN, dir).col);
+  const statusText = {};
   for (const [name, [h, c]] of Object.entries(STATUS)) {
     const sft = set(`--x3-${name}-soft`, {l: g.l + dir * (dark ? 0.08 : 0.05), c: c * 0.28, h});
-    set(`--x3-${name}-text`, solveAll(S.map(s => ({grounds: [...s.surf, sft], c, h})), F.status + MARGIN, dir).col);
+    set(`--x3-${name}-text`, statusText[name] = solveAll(S.map(s => ({grounds: [...s.surf, sft], c, h})), F.status + MARGIN, dir).col);
   }
   const danger = {l: 0.56, c: 0.19, h: STATUS.danger[0]};
   set('--x3-danger', minContrast(danger, [inkLight]) >= F.ink + MARGIN ? danger : solve([inkLight], {c: 0.19, h: STATUS.danger[0]}, F.ink + MARGIN, -1, danger.l).col);
   set('--x3-danger-ink', inkLight);
+  // a meter's three regions (D608): good is the progress fill, near the limit the warning tone, at or past it the attention tone.
+  // Written as references (W), so they follow the scope's own values and an override of the token they name; checked as values.
+  const W = {'--x3-meter-ok': '--x3-accent-progress', '--x3-meter-high': '--x3-warning-text', '--x3-meter-over': '--x3-danger-text'};
+  set('--x3-meter-ok', progress);
+  set('--x3-meter-high', statusText.warning);
+  set('--x3-meter-over', statusText.danger);
   set('--x3-shadow-color', tok('shadow', 0.18), dark ? 1 : 0.55, K.shadow);
   set('--x3-scrim', tok('ink', 0.12), dark ? 0.62 : 0.36, K.ink);
   set('--x3-edge-light', {l: 1, c: 0, h: 0}, dark ? 0.07 : 0.6);
@@ -203,6 +212,7 @@ export function deriveTheme(input, opts) {
     R.overridden.push(k);
   }
 
+  for (const k in W) if (!R.overridden.includes(k)) T[k] = T[W[k]]; // a reference follows an override of what it names
   // Validation: every pair, on the final (possibly overridden) emitted strings.
   const hov = Object.fromEntries(SURF.map((k, i) => [k + '+hover', hovered[i]]));
   const col = k => gamut(parseColor(T[k] ?? hov[k]));
@@ -235,7 +245,7 @@ export function deriveTheme(input, opts) {
   };
   for (const [n, list] of Object.entries(rampOverrides || {})) ramps[n] = list.map(x => fmt(parseColor(x)));
   // css: the declarations as written, a ground seed's neutrals relative to var(--x3-ground-hue) and var(--x3-ground-chroma)
-  const css = Object.fromEntries(Object.keys(T).map(k => [k, G[k] && !R.overridden.includes(k) ? G[k] : T[k]]));
+  const css = Object.fromEntries(Object.keys(T).map(k => [k, R.overridden.includes(k) ? T[k] : W[k] ? `var(${W[k]})` : G[k] || T[k]]));
   return {scheme: dark ? 'dark' : 'light', tokens: T, css, ramps, report: R, level, seeds: {bg: fmt(groundIn), accent: fmt(acc), ...(gs && {ground: {h: gs.h, c: gs.c}})}, ground: fmt(g)};
 }
 

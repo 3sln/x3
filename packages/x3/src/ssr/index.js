@@ -7,12 +7,14 @@ import {themeCss} from '../theme/css.js';
 import {iconSvg, iconPreloads, loadIcons, iconData} from './icons.js';
 import {esc, select, textarea, choices, stepper, secret, toast} from './fields.js';
 import {badge, callout, progress, spinner, meter, state} from './status.js';
+import {statusCss} from '../compositions/status/css.js';
 
 /**
- * norm + default tokens + base + anim: exactly what install() would adopt. With `theme` (what `themeCss` takes, such as
+ * norm + default tokens + base + anim: exactly what install() would adopt. With `status: true`, the status pieces' sheet
+ * follows (what `install(ui)` from @3sln/x3/status adopts). With `theme` (what `themeCss` takes, such as
  * `{seeds: schemesFor('#c8581f')}`), the app's theme follows, as the declarations that differ from the default.
  */
-export const styleText = ({theme} = {}) => sheetsText() + (theme ? themeCss(theme, ':root', {diff: true}) : '');
+export const styleText = ({theme, status} = {}) => sheetsText() + (status ? statusCss() : '') + (theme ? themeCss(theme, ':root', {diff: true}) : '');
 /** Where an app stores its light/dark choice: `x3:v1:app:<app>:scheme` (deck/install.md). */
 export const schemeKey = (app = 'app') => `x3:v1:app:${app}:scheme`;
 
@@ -21,7 +23,7 @@ const nonceAttr = nonce => (nonce ? ` nonce="${esc(nonce)}"` : '');
 export const ssr = {
   /** Must be the first child of <head>: pins x3 below any later-declared app layer. Never removed. */
   orderStyle: ({nonce} = {}) => `<style data-x3-order${nonceAttr(nonce)}>${LAYERS}</style>`,
-  /** norm + default tokens + base + anim (what install() would adopt), then the app's `theme` if given. */
+  /** norm + default tokens + base + anim (what install() would adopt), the status sheet with `status: true`, then the app's `theme` if given. */
   styleText,
   /** Inline `<svg class="x3-icon">` for a key; the chain is explicit (`sets`). `await loadIcons` first for non-core keys. */
   iconSvg,
@@ -32,17 +34,17 @@ export const ssr = {
   /** The loaded glyphs of `keys` as a JSON `<script>`, so script on the page draws them with no shard load. */
   iconData,
   select, textarea, choices, stepper, secret, toast,
-  /** Status pieces: badges, callouts, progress bars and spinners, meters, and content states (empty, error, connecting). */
+  /** Status pieces: badges, callouts, progress bars and spinners, meters, and content states (empty, error, connecting); styled by the status sheet (`head({status: true})`). */
   badge, callout, progress, spinner, meter, state,
   /** The app's scheme key, `x3:v1:app:<app>:scheme`. */
   schemeKey,
   /** Applies the app's stored `color-scheme` ('light' | 'dark', under `schemeKey(app)`) to <html> before first paint. */
   prepaint: app =>
     `try{var s=localStorage.getItem(${JSON.stringify(schemeKey(app))});if(s==='light'||s==='dark')document.documentElement.style.colorScheme=s}catch(e){}`,
-  /** Everything x3 needs in <head>, with the app's `theme` if given; put the app's own styles after it. With `app`, adds that app's prepaint. */
-  head({nonce, app, theme} = {}) {
+  /** Everything x3 needs in <head>, with the status sheet (`status: true`) and the app's `theme` if given; put the app's own styles after it. With `app`, adds that app's prepaint. */
+  head({nonce, app, theme, status} = {}) {
     const n = nonceAttr(nonce);
-    return ssr.orderStyle({nonce}) + `<style data-x3${n}>${styleText({theme})}</style>`
+    return ssr.orderStyle({nonce}) + `<style data-x3${n}>${styleText({theme, status})}</style>`
       + (app != null ? `<script${n}>${ssr.prepaint(app)}</script>` : '');
   },
 };

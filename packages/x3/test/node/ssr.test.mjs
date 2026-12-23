@@ -3,7 +3,8 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {ssr, schemeKey, styleText} from '../../src/ssr/index.js';
 import {normCss, baseCss} from '../../src/core/sheets.js';
-import {themeCss, schemesFor} from '../../src/theme/index.js';
+import {themeCss, schemesFor, deriveTheme, DEFAULT_SEEDS, FLOORS, FORCED, contrast, parseColor} from '../../src/theme/index.js';
+import {statusCss} from '../../src/compositions/status/css.js';
 import {registerSet} from '../../src/core/icons-registry.js';
 import {tokensCss, LAYERS} from '../../src/core/tokens.js';
 import {animCss, defineMotion} from '../../src/core/motion.js';
@@ -201,8 +202,9 @@ test('the page kit loads neither the registries nor the sheets module (its CSS c
 
 // ---- P5.107: status pieces ----
 
-test('base styles the status pieces with no script; tones come after the pieces they recolour; no color-mix', () => {
-  const base = baseCss();
+test('the status sheet styles the pieces with no script; tones come after the pieces they recolour; no color-mix', () => {
+  const base = statusCss();
+  assert.ok(base.startsWith(LAYERS + '@layer x3.base{'), 'the layer order, then the base layer');
   for (const s of ['.x3-badge', '.x3-callout', '.x3-state', ':where(progress,meter,.x3-segments)', '::-webkit-progress-value', '::-moz-progress-bar',
     '::-webkit-meter-optimum-value', ':-moz-meter-sub-optimum', '.x3-segments', '.x3-legend', '.x3-meter', '.x3-spinner',
     '@keyframes x3-sweep', '@keyframes x3-spin', '@keyframes x3-pulse', '@media (prefers-reduced-motion:reduce)']) assert.ok(base.includes(s), s);
@@ -212,8 +214,68 @@ test('base styles the status pieces with no script; tones come after the pieces 
   assert.ok(!base.includes('x3-tone-danger){--x3-tone'), 'no danger tone for status');
   const forced = base.slice(base.lastIndexOf('@media (forced-colors:active){'));
   for (const s of ['.x3-badge', ':where(progress,meter,.x3-segments){forced-color-adjust:none', ':where(.x3-spinner){forced-color-adjust:none']) assert.ok(forced.includes(s), s);
+  assert.ok(!base.includes('--x3-meter-ok:'), 'the meter regions are theme tokens, not declared by the sheet');
   assert.ok(!/color-mix/.test(base));
-  assert.ok(!styleText().includes('@container'), 'the server sheet still has no container queries');
+  assert.ok(!styleText({status: true}).includes('@container'), 'the server sheet still has no container queries');
+});
+
+// ---- P5.109: the status sheet is opt-in; its tokens are the theme's ----
+
+test('core\'s base has no status piece; the server text has the status sheet only when asked', () => {
+  for (const s of ['.x3-badge', '.x3-callout', '.x3-state', '.x3-meter', '.x3-spinner', '.x3-segments', '.x3-tone-info', 'meter)', '@keyframes x3-spin'])
+    assert.ok(!baseCss().includes(s), `core base: ${s}`);
+  assert.ok(!styleText().includes('.x3-badge'), 'styleText() alone');
+  assert.ok(!ssr.head().includes('.x3-badge'), 'head() alone');
+  assert.equal(styleText({status: true}), styleText() + statusCss(), 'after core\'s sheets, before a theme');
+  const themed = styleText({status: true, theme: {seeds: schemesFor('#c8581f')}});
+  assert.ok(themed.indexOf(statusCss()) < themed.indexOf(':root{--x3-accent'), 'the theme comes last');
+  const head = ssr.head({status: true, nonce: 'n'});
+  const style = head.match(/<style data-x3 nonce="n">([\s\S]*?)<\/style>/)[1];
+  assert.ok(style.includes(statusCss()), 'in the same <style data-x3>');
+  assert.equal(head.match(/<style/g).length, 2, 'the order style and one x3 style');
+  // the tokens are in core whether or not the sheet is there
+  for (const t of ['--x3-info-soft', '--x3-success-text', '--x3-warning-soft', '--x3-danger-text', '--x3-meter-ok', '--x3-meter-high', '--x3-meter-over'])
+    assert.ok(tokensCss().includes(t + ':'), t);
+});
+
+test('the theme generator emits every tone token for light and dark, normal and more contrast, and they meet the floors', () => {
+  const TOKENS = ['info', 'success', 'warning', 'danger'].flatMap(n => [`--x3-${n}-soft`, `--x3-${n}-text`]).concat(['--x3-meter-ok', '--x3-meter-high', '--x3-meter-over']);
+  for (const seeds of [DEFAULT_SEEDS, schemesFor('#c8581f'), {bg: '#ffffff', accent: '#2a6f97'}, {bg: '#101418', accent: '#e9b949'}]) for (const level of ['normal', 'more']) {
+    const t = deriveTheme({seeds, contrast: level});
+    for (const s of t.light ? [t.light, t.dark] : [t]) {
+      const where = `${JSON.stringify(seeds).slice(0, 40)} ${s.scheme} ${level}`;
+      for (const k of TOKENS) assert.ok(s.tokens[k] && s.css[k], `${where}: ${k}`);
+      const col = k => parseColor(s.tokens[k]);
+      for (const n of ['info', 'success', 'warning', 'danger']) {
+        const soft = col(`--x3-${n}-soft`);
+        // text on the tone's own tint: its text colour at the status floor (a badge), body text at the body floor (a callout)
+        assert.ok(contrast(col(`--x3-${n}-text`), soft) >= FLOORS[level].status, `${where}: ${n}-text on ${n}-soft`);
+        assert.ok(contrast(col('--x3-fg'), soft) >= FLOORS[level].fg, `${where}: fg on ${n}-soft`);
+      }
+      for (const k of ['--x3-meter-ok', '--x3-meter-high', '--x3-meter-over']) assert.ok(contrast(col(k), col('--x3-surface-3')) >= FLOORS[level].graphic, `${where}: ${k} on the track`);
+      assert.equal(s.tokens['--x3-meter-high'], s.tokens['--x3-warning-text'], 'near the limit is the warning tone');
+      assert.equal(s.tokens['--x3-meter-over'], s.tokens['--x3-danger-text'], 'at the limit is the attention tone');
+      assert.deepEqual(s.report.pairs.filter(p => !p.pass).map(p => p.name), [], `${where}: every checked pair passes`);
+    }
+  }
+  // the meter regions are written as references, so a scope's own values reach them
+  const css = themeCss({seeds: schemesFor('#c8581f')}, '[data-publisher=a]');
+  assert.match(css, /^\[data-publisher=a\]\{[^}]*--x3-meter-high:var\(--x3-warning-text\);/);
+  // forced colours: the scope maps the tokens it declares to system colours
+  const forced = css.slice(css.indexOf('@media (forced-colors:active){'));
+  assert.ok(forced.startsWith('@media (forced-colors:active){[data-publisher=a]{'), forced.slice(0, 80));
+  for (const [k, v] of Object.entries(FORCED)) assert.ok(forced.includes(`${k}:${v};`), k);
+  assert.equal(themeCss(DEFAULT_SEEDS, ':root', {diff: true}), ':root{}', 'a diff with no tone token has no forced block');
+  assert.ok(tokensCss().includes(`@media (forced-colors:active){:root{${Object.entries(FORCED).map(([k, v]) => `${k}:${v};`).join('')}}}`), 'core maps them too');
+});
+
+test('an override of what a meter region names reaches the region, and is checked there', () => {
+  const t = deriveTheme({seeds: {bg: '#ffffff', accent: '#2a6f97'}, overrides: {'--x3-warning-text': '#8a5a00'}});
+  assert.equal(t.tokens['--x3-meter-high'], t.tokens['--x3-warning-text']);
+  assert.equal(t.css['--x3-meter-high'], 'var(--x3-warning-text)');
+  const own = deriveTheme({seeds: {bg: '#ffffff', accent: '#2a6f97'}, overrides: {'--x3-meter-high': '#fff3d0'}});
+  assert.equal(own.css['--x3-meter-high'], own.tokens['--x3-meter-high'], 'its own override is written as the value');
+  assert.ok(own.report.pairs.find(p => p.name === 'meter-high' && !p.pass), 'a pale fill fails on the track');
 });
 
 test('badge: a span with the tone class and an optional icon, escaped; neutral has no class; an unknown tone throws', () => {

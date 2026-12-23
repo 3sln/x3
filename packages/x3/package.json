@@ -39,6 +39,7 @@
     "./select": "./src/compositions/select/index.js",
     "./toolbar": "./src/compositions/toolbar/index.js",
     "./table": "./src/compositions/table/index.js",
+    "./status": "./src/compositions/status/index.js",
     "./package.json": "./package.json"
   },
   "files": ["src", "LICENSES"],

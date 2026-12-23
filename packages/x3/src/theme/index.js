@@ -5,4 +5,4 @@
  */
 export {parseColor, contrast, toHex, fmt} from './color.js';
 export {deriveTheme, ramp, DEFAULT_SEEDS, GROUNDS, GROUND_CHROMA_MAX, FLOORS, CHECKS, BRAND_GRADIENT} from './derive.js';
-export {themeCss, schemesFor, defaultDecls} from './css.js';
+export {themeCss, schemesFor, defaultDecls, forcedDecls, FORCED} from './css.js';

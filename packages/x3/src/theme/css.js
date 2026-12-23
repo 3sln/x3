@@ -1,13 +1,24 @@
 /* CSS generation: token declarations, themeCss, schemesFor. Pure and DOM-free. */
 import {parseColor, fmt} from './color.js';
-import {DEFAULT_SEEDS, BRAND_GRADIENT, deriveTheme, normalize} from './derive.js';
+import {DEFAULT_SEEDS, BRAND_GRADIENT, STATUS, deriveTheme, normalize} from './derive.js';
+
+/**
+ * Forced colours: the status tones and a meter's regions as system colours, so a piece drawn with
+ * `forced-color-adjust: none` (a meter's fill) stays visible, and an app's own status UI gets them too.
+ */
+export const FORCED = {
+  ...Object.fromEntries(Object.keys(STATUS).flatMap(n => [[`--x3-${n}-soft`, 'Canvas'], [`--x3-${n}-text`, 'CanvasText']])),
+  '--x3-meter-ok': 'CanvasText', '--x3-meter-high': 'CanvasText', '--x3-meter-over': 'CanvasText',
+};
+/** The forced-colours declarations for `keys` (default: every mapped token). */
+export const forcedDecls = (keys = Object.keys(FORCED)) => keys.filter(k => k in FORCED).map(k => `${k}:${FORCED[k]};`).join('');
 
 /** Normal and more-contrast values for every token (pair seeds folded into light-dark()). */
 function tokenValues(input, level) {
   const t = deriveTheme({...normalize(input), contrast: level});
   if (t.scheme === 'light-dark') {
     const L = t.light.css, D = t.dark.css;
-    return {theme: t, scheme: 'light dark', values: Object.fromEntries(Object.keys(L).map(k => [k, `light-dark(${L[k]},${D[k]})`]))};
+    return {theme: t, scheme: 'light dark', values: Object.fromEntries(Object.keys(L).map(k => [k, L[k] === D[k] && L[k].startsWith('var(') ? L[k] : `light-dark(${L[k]},${D[k]})`]))};
   }
   return {theme: t, scheme: t.scheme, values: t.css};
 }
@@ -51,7 +62,9 @@ export function themeCss(input, selector = ':root', {ramps = false, icons, diff 
   }
   // icons: an icon-set chain for this scope, e.g. ['storia-brand', 'material'] -> --x3-icons
   const chain = icons ? `--x3-icons:${[].concat(icons).join(', ')};` : '';
-  return `${selector}{${d.css}${chain}${ramps ? rampDecls(d.theme) : ''}}`;
+  // forced colours: the mapped tokens this scope declares, as system colours (else the scope's own value would beat the root's mapping)
+  const forced = forcedDecls(d.css.split(';').map(x => x.slice(0, x.indexOf(':'))));
+  return `${selector}{${d.css}${chain}${ramps ? rampDecls(d.theme) : ''}}${forced ? `@media (forced-colors:active){${selector}{${forced}}}` : ''}`;
 }
 /**
  * Seeds for both schemes from one accent (the common app case), on the default ground or on

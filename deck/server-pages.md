@@ -34,9 +34,9 @@ page(document);
 
 ## The head
 
-`ssr.head({nonce, app, theme})` returns the layer order, x3's stylesheet and, with `app`, a script that applies the stored light or dark choice before first paint. `theme` takes what `themeCss` takes ([Theming](./?c=%2Ftheming.md)); the theme goes in the same `<style>`, after x3's defaults. Put your own styles after it.
+`ssr.head({nonce, app, theme, status})` returns the layer order, x3's stylesheet and, with `app`, a script that applies the stored light or dark choice before first paint. `theme` takes what `themeCss` takes ([Theming](./?c=%2Ftheming.md)); the theme goes in the same `<style>`, after x3's defaults. `status: true` adds the status sheet there, which the badges, callouts, progress bars, meters and content states need ([Status](./?c=%2Fstatus.md)). Put your own styles after it.
 
-`ssr.styleText({theme})` is that stylesheet alone. A build that ships a static stylesheet writes it to a file:
+`ssr.styleText({theme, status})` is that stylesheet alone. A build that ships a static stylesheet writes it to a file:
 
 ```js
 writeFileSync('public/x3.css', ssr.styleText({theme: {seeds: schemesFor('#c8581f')}}));
@@ -54,7 +54,7 @@ Each helper returns a native control inside a `.x3-field`: a label, the control,
 | `ssr.stepper({value, min, max, step, decrease, increase})` | An `<input type="number">` with − and + buttons |
 | `ssr.secret(value, {label, id, copy, copied})` | A read-only field to select and copy, with a Copy button |
 | `ssr.toast(message, {action: {label, href}, kind, timeout})` | A status line, shown as a toast once the page kit runs |
-| `ssr.badge(text, {tone, icon})` | A status badge ([Status](./?c=%2Fstatus.md)) |
+| `ssr.badge(text, {tone, icon})` | A status badge ([Status](./?c=%2Fstatus.md)). This one and the next five need `ssr.head({status: true})` |
 | `ssr.callout({tone, title, text, icon, actions, dismiss, role})` | A callout with the tone's icon. `actions`: `{label, href}` links, `{label, action, name, value}` buttons that post a form, or `{label, attrs}` buttons for script; `primary: true` on one |
 | `ssr.progress({label, value, max, text, tone})` | A labelled `<progress>` with its value line; indeterminate without `value` |
 | `ssr.spinner({label})` | A spinner: named by `label`, or hidden beside words |
@@ -96,7 +96,7 @@ Without script the menu is a native popover beside its button, and the dialog a 
 - **Stepper** buttons appear and step the number, firing `input` and `change`.
 - **Dismiss**: a callout's ✕ from `ssr.callout({dismiss: {}})` appears, removes the callout and fires `x3-dismiss` (bubbling, `detail: {id}`) on it. Listen for it to remember the dismiss; with `dismiss: {action}` the ✕ posts to your server instead and works without script.
 
-The kit needs `ssr.head()` in the page: its elements' styles come from that stylesheet. Call `enhance(root)` after you add server-rendered markup to the page. The kit sets up no commands, key bindings, flags or preferences, no `<x3-icon>` (draw icons with `ssr.iconSvg`), no `data-tip` tooltips, and no `ui.openMenu` or `ui.contextMenu`; calling `install(document)` later adds them all to the same `ui`.
+The kit needs `ssr.head()` in the page: its elements' styles come from that stylesheet, and its shadow roots read their sheets from it, the status sheet included when the head has it. Call `enhance(root)` after you add server-rendered markup to the page. The kit sets up no commands, key bindings, flags or preferences, no `<x3-icon>` (draw icons with `ssr.iconSvg`), no `data-tip` tooltips, and no `ui.openMenu` or `ui.contextMenu`; calling `install(document)` later adds them all to the same `ui`.
 
 ## Icons in script on the page
 

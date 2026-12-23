@@ -1,15 +1,33 @@
 ---
 title: Status
-summary: "Badges, callouts, progress bars, spinners and meters: plain HTML with x3's classes, styled with no script."
-tags: [core]
+summary: "Badges, callouts, progress bars, spinners and meters: plain HTML with x3's classes, styled by the opt-in status sheet with no script."
+tags: [composition]
 slug: status
 ---
 
 # Status
 
-Status pieces show the state of something: a badge on an account ("Past due"), a callout above a page ("Storage almost full"), a progress bar for an upload, a meter for a quota. Each is native HTML plus an x3 class, styled by x3's stylesheet, so it looks the same on a server-rendered page with no script, in an app, and inside a shadow root that adopts `ui.css.shadow`.
+Status pieces show the state of something: a badge on an account ("Past due"), a callout above a page ("Storage almost full"), a progress bar for an upload, a meter for a quota. Each is native HTML plus an x3 class, styled by the status sheet, so it looks the same on a server-rendered page with no script, in an app, and inside a shadow root that adopts `ui.css.shadow`.
 
 <deck-demo id="x3-status" src="/demos/status.js"></deck-demo>
+
+## The status sheet
+
+The pieces' styles are not in core: add the status sheet where you use them.
+
+- **In an app**, install it once, before you build shadow roots that use the pieces. It adopts the sheet into the document and adds it to `ui.css.shadow`.
+
+  ```js
+  import {install} from '@3sln/x3';
+  import {install as status} from '@3sln/x3/status';
+
+  const ui = install(document);
+  status(ui); // {css: {status}, dispose()}
+  ```
+
+- **On a server-rendered page**, ask for it in the head: `ssr.head({status: true})` (or `ssr.styleText({status: true})` for a static stylesheet). It goes in the same `<style data-x3>`, so it works with no script, and the [page kit](./?c=%2Fserver-pages.md) reads it from there for its shadow roots.
+
+Without the sheet, the classes do nothing. The colours are theme tokens, which every page has with or without the sheet (see [Tokens for your own status UI](#tokens-for-your-own-status-ui)).
 
 ```html
 <span class="x3-badge x3-tone-success">Active</span>
@@ -62,12 +80,28 @@ With reduced motion, nothing sweeps or turns: an indeterminate bar is striped an
 
 ## Meters
 
-`<meter>` shows an amount against a limit. Its fill is the accent below `low`, the warning colour between `low` and `high`, and the attention colour past `high`, when `optimum` is below `low`. For a quota, set `optimum="0"`, `low` where it is worth a look and `high` near the limit.
+`<meter>` shows an amount against a limit, in one of three colours that the browser picks from `low`, `high` and `optimum`:
+
+| The value is | The fill is |
+|---|---|
+| In the optimum region | The accent |
+| One region away from it | Amber, the warning tone: near the limit |
+| Two regions away | Red, the attention tone: at or past the limit |
+
+For a quota, where less is better:
+
+- `optimum="0"`, so the low end is the good end.
+- `low` where the amount is worth a look, such as 80% of the limit. At or below it, the fill is the accent; above it, amber.
+- `high` just under the limit (`max`), such as `9999` for a limit of 10,000 or `9.99` for 10 GB. Above it, which means at the limit, the fill is red.
+
+Don't set `high` well below the limit: red is for a quota that is used up and blocks something, and a quota that is nearly used up is amber. Say which it is in the value line too ("Limit reached"), since colour is never the only signal.
 
 ```html
-<div class="x3-meter"><label for="st">Storage</label><span id="st-v">9.1 GB of 10 GB</span>
-  <meter id="st" max="10" low="8" high="9.5" optimum="0" value="9.1" aria-describedby="st-v"></meter></div>
+<div class="x3-meter"><label for="sends">Monthly sends</label><span id="sends-v">9,600 of 10,000</span>
+  <meter id="sends" max="10000" low="8000" high="9999" optimum="0" value="9600" aria-describedby="sends-v"></meter></div>
 ```
+
+Here 9,600 is amber, 10,000 would be red, and 8,000 or less is the accent.
 
 `.x3-meter` lays out a label and a value line on one row and the bar under it, and can hold a hint after the bar. The value line keeps its own text direction, so "9.1 GB" reads correctly in right-to-left text.
 
@@ -86,10 +120,24 @@ The shares are inline styles, so a page whose content security policy blocks sty
 
 ## Server-rendered pages
 
-`@3sln/x3/ssr` writes each piece: `ssr.badge`, `ssr.callout`, `ssr.progress`, `ssr.spinner`, `ssr.meter` (with `parts` for the segmented bar) and `ssr.state` ([Server-rendered pages](./?c=%2Fserver-pages.md)).
+`@3sln/x3/ssr` writes each piece: `ssr.badge`, `ssr.callout`, `ssr.progress`, `ssr.spinner`, `ssr.meter` (with `parts` for the segmented bar) and `ssr.state` ([Server-rendered pages](./?c=%2Fserver-pages.md)). They need the status sheet: `ssr.head({status: true})`.
+
+## Tokens for your own status UI
+
+Each tone is a pair of theme tokens: a soft ground and a text colour for that ground and for every surface. The theme generator writes them for light and dark, for more contrast, and for forced colours, so status UI of your own that uses them is themed without the status sheet.
+
+| Tone | Ground | Text and icons |
+|---|---|---|
+| Neutral | `--x3-surface-2` | `--x3-fg-muted` |
+| Info | `--x3-info-soft` | `--x3-info-text` |
+| Success | `--x3-success-soft` | `--x3-success-text` |
+| Warning | `--x3-warning-soft` | `--x3-warning-text` |
+| Attention | `--x3-danger-soft` | `--x3-danger-text` |
+
+A meter's fills are `--x3-meter-ok` (the progress accent), `--x3-meter-high` (the warning text colour) and `--x3-meter-over` (the attention text colour). Body text (`--x3-fg`) is readable on every soft ground.
 
 ## Forced colours
 
-Badges and callouts get an outline, bars and meters draw in the system text colour on the system background, and the spinner keeps its arc. The words and icons carry the tone.
+Badges and callouts get an outline, bars and meters draw in the system text colour on the system background, and the spinner keeps its arc. The tone tokens become system colours. A meter near its limit and one at it look the same, so the value line says which; the words and icons carry the tone.
 
 See also: [Media and content states](./?c=%2Fmedia-empty-states.md) for what a region shows while it is empty, failing or connecting.

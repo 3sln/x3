@@ -11,13 +11,13 @@ The theme generator ([Theming](./?c=%2Ftheming.md)) solves every colour token ag
 
 | Token | Floor | Use |
 |---|---|---|
-| `fg` | 7 | Body text |
+| `fg` | 7 | Body text, also on each status tone's soft ground (a callout) |
 | `fg-muted` | 4.5 | Secondary text: meta, times, captions, help text |
 | `fg-subtle` | 3 | Text the reader can do without: counts, durations, "Saved", placeholders. Never instructions, errors, links or values |
 | `line-strong` | 3 | Field boundaries |
 | `line` | – | Decorative separators only |
-| `accent-text`, `{status}-text` | 4.5 | Links, accent and status text |
-| `accent-graphic`, `focus` | 3 | Bars, rings, toggles; the focus ring |
+| `accent-text`, `{status}-text` | 4.5 | Links, accent and status text; status text on its own soft ground too (a badge) |
+| `accent-graphic`, `focus`, `meter-*` | 3 | Bars, rings, toggles; the focus ring; a meter's fills on their track |
 
 ## Rules
 

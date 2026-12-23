@@ -29,7 +29,7 @@ Names follow `--x3-{category}-{role}[-{variant}]`. Numbered scales grow with the
 | Lines | `line`, `line-strong` | Separators; field borders |
 | State | `state-hover`, `state-press` | Translucent overlays |
 | Accent | `accent`, `accent-hover`, `accent-ink`, `accent-text`, `accent-graphic`, `accent-soft`, `accent-soft-ink`, `focus` | The fill and its label; links; bars, rings and toggles; selected rows and chips; the focus ring |
-| Status | `danger-text`, `danger-soft` (likewise `warning`, `success`, `info`), `danger`, `danger-ink` | Message text on its tinted background; the destructive fill and its label |
+| Status | `danger-text`, `danger-soft` (likewise `warning`, `success`, `info`), `danger`, `danger-ink`, `meter-ok`, `meter-high`, `meter-over` | Message text on its tinted background ([Status](./?c=%2Fstatus.md): the tones); the destructive fill and its label; a meter's fill in its good region, near its limit and at it |
 | Effects | `shadow-color`, `scrim`, `edge-light` | Shadow tint, modal scrim, the top edge of raised dark surfaces |
 | Brand | `brand-gradient` | The 3sln logo's gradient, for a brand mark or hero, never a control |
 | Ground | `ground-hue`, `ground-chroma` | Two numbers the neutral colours read: the hue and chroma of the background, surfaces, text and lines ([Theming](./?c=%2Ftheming.md)) |
