@@ -15,6 +15,7 @@
 // true (handled) | false, `el.end(commit)` and `el.say` (what a screen reader should hear now).
 import {FAST, dragSpots, dragPick, rangeAt, read, widest} from './schema.js';
 import {hover} from '../../core/tokens.js';
+import {sheet} from '../../core/sheet.js';
 
 export {dragSpots, dragPick, rangeAt};
 
@@ -53,9 +54,12 @@ ${hover('.x3f-strip button:hover{background:var(--x3-state-hover)}')}
 const same = (a, b) => Object.is(a, b) || String(a) === String(b);
 const done = new WeakSet();
 
-/** Give the fields driver `fl` the built-in strip, drag and hint controls (once). Returns `FAST_CSS`. */
+/** The fast controls' sheet (one copy per document). */
+export const FAST_SHEET = /* @__PURE__ */ sheet(FAST_CSS);
+
+/** Give the fields driver `fl` the built-in strip, drag and hint controls (once). Returns `FAST_SHEET`. */
 export function provideFast(fl, ui) {
-  if (done.has(fl)) return FAST_CSS;
+  if (done.has(fl)) return FAST_SHEET;
   done.add(fl);
   const doc = ui.doc, win = ui.win;
   const T = (s, scope = 'x3.nook') => String(ui.i18n.text(doc.body, tr => tr(s), scope));
@@ -235,5 +239,5 @@ export function provideFast(fl, ui) {
   fl.provide('strip', {toggle: stripList, choice: stripList, range: stripRange});
   fl.provide('drag', {toggle: dragList, choice: dragList, range: dragRange});
   fl.provide('hint', {toggle: hintList, choice: hintList, range: hintRange});
-  return FAST_CSS;
+  return FAST_SHEET;
 }

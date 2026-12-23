@@ -2,7 +2,7 @@
 // an attachment strip above it and, where the app defines kinds, a chip row. It is an <x3-popover>: anchored to what opened
 // it on desktop, a bottom sheet over the keyboard on a phone. During a capture session it steps aside (its draft stays in the
 // DOM) and a compact toolbar floats over the app. See deck/feedback.md.
-import {sheet} from '../../internal/driver.js';
+import {sheet} from '../../core/sheet.js';
 import {createTabCaptureSession, supported} from '../capture/index.js';
 import {ariaKeys} from '../../core/keys-display.js';
 import {deepActive, restoreFocus} from '../../core/popover.js';
@@ -111,7 +111,7 @@ let uid = 0;
 
 export function mount(ui, o, api) {
   const {doc, win} = ui;
-  const id = `x3fb-${++uid}`, css = sheet(ui, FEEDBACK_CSS);
+  const id = `x3fb-${++uid}`, css = FEEDBACK_SHEET(ui.doc);
   doc.adoptedStyleSheets = [...doc.adoptedStyleSheets, css];
   const ac = new AbortController(), life = ac.signal;
   const maxFiles = o.maxFiles ?? 5, maxBytes = o.maxFileBytes ?? 10 * 1024 * 1024;
@@ -701,3 +701,6 @@ export function mount(ui, o, api) {
     },
   };
 }
+
+// the sheets (one copy per document)
+const FEEDBACK_SHEET = /* @__PURE__ */ sheet(FEEDBACK_CSS);

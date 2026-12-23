@@ -10,6 +10,7 @@ import {install as installToolbar} from '../../src/compositions/toolbar/index.js
 import {install as installToast} from '../../src/compositions/toast/index.js';
 import {medium} from '../../src/compositions/nook/tutorial.js';
 import {phone} from './nook-phone.js';
+import {sheet} from '../../src/core/sheet.js';
 
 const TOUCH = !navigator.userAgent.includes('Firefox');
 const sleep = ms => new Promise(r => setTimeout(r, ms));
@@ -100,7 +101,7 @@ describe('touch mode: the document behaves as touch', () => {
     const res = {};
     for (const [k, p] of [['touch', t], ['plain', d]]) {
       const root = p.$('#host').attachShadow({mode: 'open'});
-      root.adoptedStyleSheets = [p.ui.sheet(`b{display:block;inline-size:100%;block-size:100%;background:rgb(0,0,255)}${hover('b:hover{background:rgb(255,0,0)}')}`)];
+      root.adoptedStyleSheets = [sheet(`b{display:block;inline-size:100%;block-size:100%;background:rgb(0,0,255)}${hover('b:hover{background:rgb(255,0,0)}')}`)(root)];
       root.innerHTML = '<b></b>';
       res[k] = {root, b: p.$('#b')};
       const c = p.at(res[k].b);

@@ -9,9 +9,6 @@ const all = new WeakMap(); // ui -> Map(name -> {driver, options})
 /** The `name` driver installed for `el`'s document, or null. */
 export const driverOf = (name, el) => all.get(uiOf(el))?.get(name)?.driver ?? null;
 
-/** A component sheet built in `ui`'s realm, opening with the layer order (one per package and text). */
-export const sheet = (ui, css) => ui.componentSheet(css);
-
 const same = (a, b) => { const k = Object.keys(a); return k.length === Object.keys(b).length && k.every(n => Object.is(a[n], b[n])); };
 
 /**

@@ -13,12 +13,12 @@ A field is a small description of one value someone can change: its type, label,
 
 ```js
 import {install} from '@3sln/x3';
-import * as adaptiveFields from '@3sln/x3/adaptive-fields';
+import {install as installFields, adaptiveFields} from '@3sln/x3/adaptive-fields';
 import {cell} from '@3sln/dodo/reactive';
 
 const ui = install(document);
-const fl = adaptiveFields.install(ui);
-document.adoptedStyleSheets = [...document.adoptedStyleSheets, fl.css.fields];
+const fl = installFields(ui);
+document.adoptedStyleSheets = [...document.adoptedStyleSheets, adaptiveFields(document)];
 
 const speed = cell(1), controller = new AbortController();
 form.append(fl.control(
@@ -78,6 +78,6 @@ For a type you added, give it a `jsonSchema(field)` and pass the driver: `toJSON
 
 ## Gotchas
 
-- Adopt `fl.css.fields` in each document or shadow root that shows the controls.
+- Adopt the `adaptiveFields` sheet in each document or shadow root that shows the controls; a shadow root adopts core's `fields`, `switches` and `focus` with it ([Sheets](./?c=%2Finstall.md)).
 - `fl.control` returns `null` when the type has no control for that surface.
 - An unknown type, a choice without options or a range without `min` and `max` throws a `TypeError` naming the field.

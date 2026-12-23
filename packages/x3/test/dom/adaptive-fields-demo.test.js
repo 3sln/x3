@@ -5,9 +5,11 @@ import {install} from '../../src/core/install.js';
 import fieldsDemo from '../../../../deck/demos/adaptive-fields.js';
 
 import {install as installFields} from '../../src/compositions/adaptive-fields/index.js';
+import {adaptiveFields} from '../../src/compositions/adaptive-fields/index.js';
 
 const ui = install(document);
-document.adoptedStyleSheets = [...document.adoptedStyleSheets, installFields(ui).css.fields]; // the demo adopts it in its shadow root
+installFields(ui);
+document.adoptedStyleSheets = [...document.adoptedStyleSheets, adaptiveFields(document)]; // the demo adopts it in its shadow root
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const hosts = [];
 afterEach(async () => { hosts.splice(0).forEach(h => h.remove()); await setViewport({width: 800, height: 600}); });

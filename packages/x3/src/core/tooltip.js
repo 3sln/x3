@@ -11,6 +11,8 @@ import {place, loadCallout} from './place.js';
 import {showAria} from './keys-display.js';
 import {gesture} from './gesture.js';
 import {delegate} from './delegate.js';
+import {sheet} from './sheet.js';
+import {norm as x3Norm} from './sheets.js';
 
 export const TOOLTIP_CSS = `
 :host{position:fixed;inset:auto;margin:0;padding:0;border:0;background:none;overflow:visible;max-inline-size:18rem;pointer-events:none;opacity:0;transition:opacity var(--x3-duration-2) var(--x3-ease-standard),overlay var(--x3-duration-2) allow-discrete,display var(--x3-duration-2) allow-discrete}
@@ -23,6 +25,7 @@ export const TOOLTIP_CSS = `
 @media (forced-colors:active){.b{border:1px solid CanvasText;background:Canvas;color:CanvasText;box-shadow:none}.k{color:CanvasText}}
 :host([data-x3-arrow]){border-radius:var(--x3-radius-2);--x3-arrow-bg:var(--x3-surface-inverse)}:host([data-x3-arrow]) .b{margin:0;background:none;box-shadow:none;border:0}
 `;
+const TOOLTIP = /* @__PURE__ */ sheet(TOOLTIP_CSS); // the element's own
 
 export function makeTooltip(win) {
   return class X3Tooltip extends win.HTMLElement {
@@ -53,7 +56,7 @@ export function startTooltips(ui) {
   // touch mode: nothing hovers (an over/out inside one shadow root never reaches the window, where touch mode makes every pointer a finger)
   let tip = null, pend = null, timer = 0, hideTimer = 0, warmUntil = 0, current = null, lastPointer = ui.options.input || 'mouse', viaFocus = false;
   const get = () => {
-    if (!tip) { tip = doc.createElement('x3-tooltip'); tip.adopt([...ui.css.shadow, ui.css.tooltip].filter(Boolean)); }
+    if (!tip) { tip = doc.createElement('x3-tooltip'); tip.adopt([x3Norm(tip.shadowRoot), TOOLTIP(tip.shadowRoot)]); }
     const host = ui.layers.topModal?.container ?? doc.body; // a modal makes everything outside it inert
     if (tip.parentNode !== host) { tip.hide(); host.append(tip); }
     return tip;

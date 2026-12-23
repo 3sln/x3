@@ -7,7 +7,7 @@
 // targets, each with its position, state and reason); focus returns to where it was when the card closes. While it
 // is open it owns the keyboard (a capturing listener on the window): arrows, digits, typing, Enter, Backspace and
 // Escape are its own, Tab and any other chord close it and go on to their target.
-import {sheet as built} from '../../internal/driver.js';
+import {sheet} from '../../core/sheet.js';
 import {anchors} from '../../internal/anchors.js';
 import {inwardOf} from './position.js';
 import {valueText} from './model.js';
@@ -52,7 +52,7 @@ const deepActive = doc => { let a = doc.activeElement; while (a?.shadowRoot?.act
 export function lists(nook, {ui, quick, ask, speak, hide}) {
   const win = ui.win, doc = ui.doc, root = nook.root, T = (s, p) => String(nook.t(s, p));
   const el = (tag, cls, ...kids) => { const n = doc.createElement(tag); if (cls) n.className = cls; n.append(...kids); return n; };
-  const sheet = built(ui, LISTS_CSS);
+  const sheet = LISTS_SHEET(ui.doc);
   let card = null, menu = null, title = null, typed = null, bk = null, ac = null, ix = null, back = null;
   let level = null, filter = '', at = 0, group = null; // level: 'quick' | 'groups' | 'items'; group: the name of the open group
   let shownRows = [];
@@ -222,3 +222,6 @@ export function lists(nook, {ui, quick, ask, speak, hide}) {
 
   return {open, close, get isOpen() { return !!card; }, get level() { return level; }};
 }
+
+// the sheets (one copy per document)
+const LISTS_SHEET = /* @__PURE__ */ sheet(LISTS_CSS);

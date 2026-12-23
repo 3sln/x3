@@ -9,6 +9,8 @@ import {install as installNook} from '../../src/compositions/nook/index.js';
 import {install as installSearch} from '../../src/compositions/app-search/index.js';
 import {install as installFeedback} from '../../src/compositions/feedback/index.js';
 import {phone} from './nook-phone.js';
+import * as x3css from '../../src/core/sheets.js';
+import {sheet} from '../../src/core/sheet.js';
 
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const frames = (n = 3) => new Promise(r => { const f = () => (n-- > 0 ? requestAnimationFrame(f) : r()); f(); });
@@ -45,16 +47,16 @@ const frame = async (css = '', opts = {}) => {
 describe('consumer trial: [hidden] beats app display rules', () => {
   const APP = '.field{display:flex}.ceremony-status{display:block}';
   const BODY = '<div class="field" hidden>f</div><p class="ceremony-status" hidden>s</p><button class="x3-secondary" hidden>Copy</button>';
-  for (const [name, opts] of [['installed', {}], ['installed without norm', {install: {norm: false}}], ['server-rendered', {ssr: true}]]) {
+  for (const [name, opts] of [['installed', {}], ['installed without norm', {install: {sheets: x3css.SHEETS.filter(s => s !== x3css.norm)}}], ['server-rendered', {ssr: true}]]) {
     it(`${name}: a hidden element with an app or role display stays hidden`, async () => {
       const {doc, win} = await frame(APP, opts);
       doc.body.innerHTML = BODY;
       for (const el of doc.body.children) expect(win.getComputedStyle(el).display, el.className).to.equal('none');
     });
   }
-  it('inside a shadow root that adopts ui.css.shadow', async () => {
+  it('inside a shadow root that adopts the hidden sheet (and the role buttons)', async () => {
     const host = mk('<div></div>'), root = host.attachShadow({mode: 'open'});
-    root.adoptedStyleSheets = [...ui.css.shadow, ui.sheet`.field{display:flex}`];
+    root.adoptedStyleSheets = [x3css.norm(ui.doc), x3css.buttons(ui.doc), x3css.hidden(ui.doc), sheet`.field{display:flex}`(ui.doc)];
     root.innerHTML = BODY;
     for (const el of root.children) expect(getComputedStyle(el).display, el.className).to.equal('none');
   });

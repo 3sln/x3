@@ -1040,7 +1040,7 @@ describe('install() wiring and real keys', () => {
     expect('keymap' in base).to.equal(false);
     expect(typeof customElements.get('x3-key-hints')).to.equal('function');
     expect(typeof customElements.get('x3-keymap-editor')).to.equal('function');
-    expect(keymap.css.hints instanceof CSSStyleSheet).to.equal(true);
+    expect(keymap).to.not.have.property('css');
   });
 
   it('really holding Alt shows the shared <x3-key-hints>, and releasing hides it', async () => {

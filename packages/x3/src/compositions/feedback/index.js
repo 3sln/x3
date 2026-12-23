@@ -62,7 +62,6 @@ function create(ui, options) {
     /** The composer's `<x3-popover>` once it has opened. */
     get surface() { return view?.surface ?? null; },
     get capturing() { return !!view?.capturing; },
-    css: {},
     dispose() { gen++; off(); if (options.share !== false) win.launchQueue?.setConsumer?.(() => {}); view?.dispose(); view = opening = null; },
   };
   // a share opens the page (or, with launch_handler focus-existing, reaches the open window through launchQueue) with the marker

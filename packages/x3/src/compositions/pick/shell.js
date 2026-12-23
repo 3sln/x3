@@ -10,6 +10,7 @@
 //  - Tab is never captured; a polite live region says the counts, failures and "still searching…".
 import {runSources, fold} from './sources.js';
 import {focusTo} from '../../core/focus.js';
+import {norm as x3Norm, states as x3States, focus as x3Focus, kbd as x3Kbd, buttons as x3Buttons, switches as x3Switches, fields as x3Fields, details as x3Details, surfaces as x3Surfaces, grip as x3Grip, hidden as x3Hidden} from '../../core/sheets.js';
 
 const SCOPE = 'x3.pick';
 let uid = 0;
@@ -93,7 +94,7 @@ mark{text-decoration:underline}
  * step: {title, placeholder?, sources: source[], onPick(row) -> result,   a nested question in the same field
  *        digits?,                     1-9 in the empty field pick the first nine rows
  *        value?, inputMode?, enter?(text) -> result | {why},   the field is the input: prefilled and selected, Enter answers
- *        form?(signal, answer) -> Element, css?}   a form in place of the list (`answer(result)` when it is submitted)
+ *        form?(signal, answer) -> Element, css?}   a form in place of the list (`answer(result)` when it is submitted); css: sheet functions
  */
 export function createPick(ui, options, sheet, live) {
   const o = {limit: 50, settle: 250, announce: 350, presentation: 'auto', ...options};
@@ -111,7 +112,8 @@ export function createPick(ui, options, sheet, live) {
 
   const host = h('div', {'data-x3-surface': '', style: 'display:contents'});
   const root = host.attachShadow({mode: 'open'});
-  root.adoptedStyleSheets = [...ui.css.shadow, sheet];
+  const r = root; // the field, rows and their key hints, the row controls and asked forms (adaptive fields, More options), its dialog and the sheet's grip
+  r.adoptedStyleSheets = [x3Norm(r), x3States(r), x3Focus(r), x3Kbd(r), x3Buttons(r), x3Switches(r), x3Fields(r), x3Details(r), x3Surfaces(r), x3Grip(r), x3Hidden(r), sheet(r)];
   const listId = `x3pick-${++uid}`;
   const input = h('input', {type: 'text', role: 'combobox', 'aria-expanded': 'true', 'aria-controls': listId, 'aria-autocomplete': 'list', autocomplete: 'off', spellcheck: 'false'});
   const crumb = h('button', {class: 'crumb', type: 'button', hidden: ''});
@@ -168,7 +170,7 @@ export function createPick(ui, options, sheet, live) {
   };
 
   /**
-   * A row's action (a link out) and live control (`ctl: {key, make(signal) -> Element, css?}`, made once per key) are
+   * A row's action (a link out) and live control (`ctl: {key, make(signal) -> Element, css?}`, made once per key; css: a sheet function) are
    * siblings BESIDE its option, never inside it: an option holds no interactive content.
    */
   const ctls = new Set();
@@ -186,7 +188,7 @@ export function createPick(ui, options, sheet, live) {
     } else ln.act?.remove();
     if (c) {
       const box = ln.ctl ??= h('span', {class: 'ctl'});
-      if (c.css && !root.adoptedStyleSheets.includes(c.css)) root.adoptedStyleSheets = [...root.adoptedStyleSheets, c.css];
+      if (c.css && !root.adoptedStyleSheets.includes(c.css(root))) root.adoptedStyleSheets = [...root.adoptedStyleSheets, c.css(root)];
       if (box.key !== c.key) {
         box.ac?.abort();
         ctls.delete(box.ac);
@@ -446,7 +448,7 @@ export function createPick(ui, options, sheet, live) {
     const title = T(next.title), fm = !!next.form;
     crumb.hidden = false;
     ttl.textContent = title;
-    for (const c of [next.css ?? []].flat()) if (!root.adoptedStyleSheets.includes(c)) root.adoptedStyleSheets = [...root.adoptedStyleSheets, c];
+    for (const c of [next.css ?? []].flat().map(f => f(root))) if (!root.adoptedStyleSheets.includes(c)) root.adoptedStyleSheets = [...root.adoptedStyleSheets, c];
     shell.toggleAttribute('data-form', fm);
     if (fm) { crumb.after(ttl); formBox.append(next.form((formAc = new ui.win.AbortController()).signal, r => answer(r, null))); } // the form's own CSS (`css`) lays it out
     next.inputMode ? input.setAttribute('inputmode', next.inputMode) : input.removeAttribute('inputmode');

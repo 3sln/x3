@@ -7,8 +7,10 @@
 //
 // The trigger is `role=combobox` (select-only pattern); focus stays on it while the popup is open, with
 // `aria-activedescendant` into the listbox. With a filter, the filter field owns focus instead. A sheet with no filter
-// focuses its listbox. `install(ui)` defines the element and returns {css: {select}, dispose()}.
-import {single, sheet, uiOf, driverOf} from '../../internal/driver.js';
+// focuses its listbox. `install(ui)` defines the element and returns {dispose()}.
+import {single, uiOf, driverOf} from '../../internal/driver.js';
+import {sheet} from '../../core/sheet.js';
+import {norm as x3Norm, states as x3States, focus as x3Focus, fields as x3Fields, hidden as x3Hidden} from '../../core/sheets.js';
 import {isCell} from '../../internal/cells.js';
 import {i18n} from '../../core/i18n.js';
 import {focusTo} from '../../core/focus.js';
@@ -85,9 +87,9 @@ mark{background:none;color:inherit;font-weight:var(--x3-weight-strong);text-deco
 const SCOPE = 'x3.select';
 let uid = 0;
 
-/** The select driver for `ui`: defines `<x3-select>`; `{css: {select}, dispose()}`. */
+/** The select driver for `ui`: defines `<x3-select>`; `{dispose()}`. */
 export function install(ui, options = {}) {
-  return single('select', ui, options, () => ({css: {select: sheet(ui, SELECT_CSS)}, dispose() {}}), define);
+  return single('select', ui, options, () => ({dispose() {}}), define);
 }
 
 const same = (a, b) => Object.is(a, b) || (a != null && b != null && String(a) === String(b));
@@ -218,7 +220,8 @@ function define(win) {
       }
       if (ui && !this.#ready) {
         this.#ready = true;
-        this.shadowRoot.adoptedStyleSheets = [...ui.css.shadow, driverOf('select', this)?.css.select].filter(Boolean);
+        const r = this.shadowRoot; // the trigger, the filter field, the options' selected mark, the count line
+        r.adoptedStyleSheets = [x3Norm(r), x3States(r), x3Focus(r), x3Fields(r), x3Hidden(r), SELECT_SHEET(r)];
         this.#unwatch = i18n.watch(this, () => this.#sync());
       } else if (!ui) console.warn('x3-select: install @3sln/x3/select first');
       if (isCell(this.#src)) this.#off = this.#src.onDirty(() => this.#fromSrc());
@@ -526,3 +529,6 @@ function define(win) {
     }
   });
 }
+
+// the sheets (one copy per document)
+const SELECT_SHEET = /* @__PURE__ */ sheet(SELECT_CSS);

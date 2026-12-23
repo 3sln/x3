@@ -12,11 +12,12 @@ A theme is a stylesheet that sets the `--x3-*` [tokens](./?c=%2Ftokens.md) on `:
 <deck-demo id="x3-theme-playground" src="/demos/theme-playground.js"></deck-demo>
 
 ```js
-import {install} from '@3sln/x3';
+import {install, sheet} from '@3sln/x3';
 import {themeCss, schemesFor} from '@3sln/x3/theme';
 
-const ui = install(document);
-document.adoptedStyleSheets.push(ui.sheet`${themeCss({seeds: schemesFor('#c8581f')})}`);
+install(document);
+const theme = sheet(themeCss({seeds: schemesFor('#c8581f')}));
+document.adoptedStyleSheets = [...document.adoptedStyleSheets, theme(document)];
 ```
 
 Any sheet you add wins over the default theme; to switch themes, replace that one sheet. On a server-rendered page, pass the same input as `ssr.head({theme})` or `ssr.styleText({theme})`: the theme goes in x3's stylesheet, after the defaults ([Server-rendered pages](./?c=%2Fserver-pages.md)). The generator needs no DOM: it runs in a Worker, Node or Bun too.

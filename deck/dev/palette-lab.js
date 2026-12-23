@@ -1,16 +1,16 @@
-import {install} from '@3sln/x3';
+import {install, buttons, sheet} from '@3sln/x3';
 import {deriveTheme, themeCss, parseColor, BRAND_GRADIENT} from '@3sln/x3/theme';
 import * as select from '@3sln/x3/select';
 import {TOAST_CSS} from '@3sln/x3/toast';
-import {FIELDS_CSS} from '@3sln/x3/adaptive-fields';
+import {adaptiveFields} from '@3sln/x3/adaptive-fields';
 import {PALETTES} from '../demos/palettes.js';
 
 // Dev-only page: the same specimen under each logo palette, light and dark, side by side.
 // Not part of the deck: no card, no search entry, not in the build.
 const ui = install(document, {dev: true});
 select.install(ui);
-const fields = ui.sheet`${FIELDS_CSS}`, toasts = ui.sheet`${TOAST_CSS}`;
-document.adoptedStyleSheets = [...document.adoptedStyleSheets, ...[ui.css.norm, ui.css.base, ui.css.anim, fields].filter(Boolean)];
+const toasts = sheet(TOAST_CSS);
+document.adoptedStyleSheets = [...document.adoptedStyleSheets, adaptiveFields(document)];
 
 const CSS = `
 .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(20rem,1fr));gap:12px}
@@ -78,7 +78,7 @@ for (const scheme of ['light', 'dark']) {
     const host = pal.querySelector('.toasts');
     host.style.cssText = 'position:static;display:block;max-inline-size:none;pointer-events:auto';
     const root = host.attachShadow({mode: 'open'});
-    root.adoptedStyleSheets = [ui.css.base, toasts];
+    root.adoptedStyleSheets = [buttons(root), toasts(root)];
     root.innerHTML = `<div class="list" style="padding:0;justify-items:stretch">${TOASTS.map(([kind, msg]) => `<div class="t" data-kind="${kind}"><span class="msg">${msg}</span><button>${kind === 'error' ? 'Retry' : 'Undo'}</button></div>`).join('')}</div>`;
     grid.append(pal);
   });

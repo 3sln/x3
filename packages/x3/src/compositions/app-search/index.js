@@ -12,7 +12,7 @@
 import {single, driverOf, uiOf, turn} from '../../internal/driver.js';
 import {install as picker} from '../pick/index.js';
 import {commandRow as cmdRow, runCommand} from '../pick/commands.js'; // shared with the palette
-import {install as adaptiveFields} from '../adaptive-fields/index.js';
+import {install as installFields, adaptiveFields} from '../adaptive-fields/index.js';
 import {lexical, prepare, score} from './lexical.js';
 import {preferencesSource} from './preferences.js';
 import {deepActive} from '../../core/popover.js';
@@ -138,14 +138,13 @@ function createSearch(ui) {
   // its live control (switch, choice, slider: the adaptive fields' `row` presentation) sits beside the option.
   const made = new Map(); // preference id -> {key, css, make}
   function controlOf(src, row) {
-    const prefs = ui.prefs, fl = adaptiveFields(ui), d = src?.events === prefs && row.preference && prefs.field(row.preference);
+    const prefs = ui.prefs, fl = installFields(ui), d = src?.events === prefs && row.preference && prefs.field(row.preference);
     if (!d || !fl.presentation(d, {surface: 'row'})) return null;
-    return made.get(d.id) ?? made.set(d.id, {key: d.id, css: fl.css.fields, make: signal => fl.control(d, {cell: prefs.cell(d.id), set: v => prefs.set(d.id, v), surface: 'row', signal})}).get(d.id);
+    return made.get(d.id) ?? made.set(d.id, {key: d.id, css: adaptiveFields, make: signal => fl.control(d, {cell: prefs.cell(d.id), set: v => prefs.set(d.id, v), surface: 'row', signal})}).get(d.id);
   }
 
   Object.defineProperty(t, 'engine', {get: () => engine});
   const api = Object.assign(t, {
-    css: {},
     /** The app decides the engine for every document source that does not name its own. */
     configure({engine: e} = {}) {
       if (!e) return;

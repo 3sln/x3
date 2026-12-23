@@ -1,7 +1,9 @@
-// What a library built on x3 uses from it (P5.95): focusTo, uiOf and ui.componentSheet, and the busy look of a button.
+// What a library built on x3 uses from it (P5.95): focusTo, uiOf and `sheet` (P5.111), and the busy look of a button.
 import {expect} from 'chai';
 import {executeServerCommand, sendKeys} from '@web/test-runner-commands';
 import {install, focusTo, uiOf} from '../../src/core/index.js';
+import * as x3css from '../../src/core/sheets.js';
+import {sheet} from '../../src/core/sheet.js';
 
 const ui = install(document);
 const sleep = ms => new Promise(r => setTimeout(r, ms));
@@ -13,7 +15,7 @@ const made = [];
 const mk = (html, parent = document.body) => { const t = document.createElement('template'); t.innerHTML = html.trim(); const el = t.content.firstChild; parent.append(el); made.push(el); return el; };
 const shadowed = (lang, html) => {
   const host = mk(`<div${lang ? ` lang="${lang}"` : ''}></div>`), root = host.attachShadow({mode: 'open'});
-  root.adoptedStyleSheets = [...ui.css.shadow];
+  root.adoptedStyleSheets = x3css.SHEETS.map(s => s(ui.doc));
   root.innerHTML = html;
   return {host, root};
 };
@@ -39,7 +41,7 @@ describe('focusTo (exported)', () => {
   });
 });
 
-describe('uiOf and ui.componentSheet', () => {
+describe('uiOf and sheet', () => {
   it('finds ui from an element in a shadow root, from the document, and nothing elsewhere', () => {
     const {root} = shadowed(null, '<p><span>x</span></p>');
     expect(uiOf(root.querySelector('span'))).to.equal(ui);
@@ -49,15 +51,15 @@ describe('uiOf and ui.componentSheet', () => {
     expect(uiOf(null)).to.equal(null);
   });
 
-  it('a component sheet opens with x3 layer order, is shared per text, and beats base inside its root', () => {
-    const css = '.card{padding-left:7px}button{color:rgb(1,2,3)}';
-    const s = ui.componentSheet(css);
-    expect(ui.componentSheet(css)).to.equal(s);
+  it('a component sheet opens with x3 layer order, is one per document, and beats base inside its root', () => {
+    const card = sheet('.card{padding-left:7px}button{color:rgb(1,2,3)}');
+    const s = card(document);
+    expect(card(document)).to.equal(s);
     expect(s.cssRules[0]).to.be.instanceOf(CSSLayerStatementRule);
     expect([...s.cssRules[0].nameList]).to.deep.equal(['x3.norm', 'x3.tokens', 'x3.base']);
     // adopted BEFORE x3's own sheets, the layer order still holds: an app layer declared later ranks above x3.base
     const host = mk('<div></div>'), root = host.attachShadow({mode: 'open'});
-    root.adoptedStyleSheets = [s, ui.sheet`@layer app{button{background-color:rgb(4,5,6)}}`, ...ui.css.shadow];
+    root.adoptedStyleSheets = [s, sheet`@layer app{button{background-color:rgb(4,5,6)}}`(ui.doc), x3css.norm(ui.doc), x3css.buttons(ui.doc)];
     root.innerHTML = '<div class="card"></div><button class="x3-secondary">b</button>';
     expect(getComputedStyle(root.querySelector('.card')).paddingLeft).to.equal('7px');
     const b = root.querySelector('button');

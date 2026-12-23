@@ -6,9 +6,10 @@
 //
 // The strip is a plain popover (ui's light dismiss: Escape and a tap outside close it), focus goes into it, and a changed
 // range says so with Undo when nook has a toast driver.
-import {sheet} from '../../internal/driver.js';
+import {sheet} from '../../core/sheet.js';
 import {paramsOf, read} from '../adaptive-fields/schema.js';
 import {provideFast} from '../adaptive-fields/fast.js';
+import {adaptiveFields} from '../adaptive-fields/index.js';
 import {focusTo} from '../../core/focus.js';
 
 export const PRESENT_CSS = `
@@ -28,7 +29,7 @@ const last = new WeakMap(); // nook -> Map(command name -> values it last ran wi
  */
 export async function present(nook, s, {ui, input = 'touch-tap', at, dir = 'u'}) {
   const fl = nook.fields, root = nook.root;
-  const css = [sheet(ui, provideFast(fl, ui)), sheet(ui, PRESENT_CSS), fl.css.fields];
+  const css = [provideFast(fl, ui)(root), PRESENT_SHEET(root), adaptiveFields(root)];
   root.adoptedStyleSheets = [...root.adoptedStyleSheets.filter(x => !css.includes(x)), ...css];
   const fs = paramsOf(s), n = fs.length;
   const p = n ? fl.presentation(fs[0], {surface: 'nook', input, fields: n}) : null;
@@ -98,3 +99,6 @@ export async function present(nook, s, {ui, input = 'touch-tap', at, dir = 'u'})
   focusTo(first ?? pop.querySelector('button'));
   return p;
 }
+
+// the sheets (one copy per document)
+const PRESENT_SHEET = /* @__PURE__ */ sheet(PRESENT_CSS);

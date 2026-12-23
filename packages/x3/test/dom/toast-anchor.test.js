@@ -66,7 +66,7 @@ describe('@3sln/x3/toast anchor and onClose', () => {
 
   it('makes the toast buttons 44px targets for a coarse pointer', () => {
     toaster.show('Hi', {undo() {}});
-    const sheet = toaster.css.toast;
+    const sheet = toaster.region.shadowRoot.adoptedStyleSheets.at(-1); // the region's own
     const text = [...sheet.cssRules].map(r => r.cssText).join('\n');
     expect(text).to.match(/pointer: coarse[\s\S]*min-block-size:\s*2\.75rem/);
   });

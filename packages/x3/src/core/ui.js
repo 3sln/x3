@@ -1,18 +1,18 @@
-// The `ui` object without the registries: sheets, layers, the viewport, i18n, the
-// baseline overlays and icons (their elements and services). install() builds on it and mounts the
-// registries; the page kit (@3sln/x3/page) uses it alone, with its sheets read from the server's style.
+// The `ui` object without the registries: layers, the viewport, i18n, the
+// baseline overlays and icons (their elements and services). install() builds on it, adopts the page's sheets and mounts
+// the registries; the page kit (@3sln/x3/page) uses it alone, its page styled by the server's style.
 //
 // Idempotent per Document, one instance per window: the registry lives at
 // window[Symbol.for('@3sln/x3')], so a second copy of this module delegates to the first. Each
 // document, an iframe included, gets its own sheets because a constructed sheet can only be adopted
 // by the realm that built it.
-import {LAYERS, registerProperties, componentCss} from './tokens.js';
+import {LAYERS, registerProperties} from './tokens.js';
 import {createLayers} from './layers.js';
 import {trackViewport, setOverlayInset} from './viewport.js';
 import {place} from './place.js';
 import {i18n} from './i18n.js';
 import './overlays.js'; // registers the baseline overlays through the seams below
-import {registered, applySheet, startService} from './registry.js';
+import {registered, startService} from './registry.js';
 import {trackKeys} from './focus.js';
 
 export const KEY = Symbol.for('@3sln/x3');
@@ -41,28 +41,15 @@ function ensureOrder(doc, nonce) {
   (doc.head || doc.documentElement).prepend(style);
 }
 
-/** `texts()` -> {norm, tokens, base}: the sheet texts (install() has them as strings; the page kit reads the server's). */
-function build(doc, options, texts, extend) {
+function build(doc, options, extend) {
   const win = doc.defaultView;
   const reg = win[KEY];
   const existing = reg.packages.get(doc);
   if (existing) return existing; // the first call's options win
 
-  const make = text => { const s = new win.CSSStyleSheet(); s.replaceSync(text); return s; };
-  const parts = new Map(); // css -> component sheet
   const disposers = [];
   registerProperties(win);
   ensureOrder(doc, options.nonce);
-
-  // Sheets. Tokens are adopted internally and never exposed (they inherit through shadow roots).
-  const t = texts(doc);
-  const tokens = make(t.tokens);
-  // `shadow`: what every library shadow root adopts first, the reset and base
-  // `anim` (install's: the motion keyframes, so runtime defineMotion() reaches the document; the page kit has no motion)
-  const norm = make(t.norm), base = make(t.base), anim = t.anim?.(doc), css = {norm, base, ...(anim && {anim}), shadow: [norm, base]};
-  // If the server sent <style data-x3>, it stays (no swap, no flash): adopt only anim.
-  const served = !!doc.querySelector('style[data-x3]');
-  const adopted = (served ? [anim] : [norm, tokens, base, anim]).filter(s => s && (options.norm !== false || s !== norm));
 
   // `input: 'touch'` (a phone demo, a kiosk): the document behaves as touch whatever pointer it really has. The mouse is a finger
   // (every pointer event says `touch`), nothing hovers, and the input queries answer coarse.
@@ -72,13 +59,9 @@ function build(doc, options, texts, extend) {
   const dev = options.dev === true; // development warnings (`install(doc, {dev: true})`, `page(doc, {dev: true})`)
   const ui = {
     get dev() { return dev; },
-    version: VERSION, doc, win, options, css, disposed: false,
+    version: VERSION, doc, win, options, disposed: false,
     /** The app id saved state is keyed by (`x3:v1:app:<app>:…`): nook preferences, keymap remaps, pick recents. */
     app: String(options.app ?? 'app'),
-    /** Tagged template (or plain string): a sheet built in THIS document's realm. Raw text, so CSS escapes survive. */
-    sheet: (strings, ...values) => make(typeof strings === 'string' ? strings : String.raw(strings, ...values)),
-    /** A shared sheet for a component's shadow root (one per text), opening with x3's layer order. Don't mutate it. */
-    componentSheet: css => parts.get(css) ?? parts.set(css, make(componentCss(css))).get(css),
     breakpoints: BREAKPOINTS,
     /** `matchMedia` for the input queries: with `input: 'touch'` the pointer is a finger whatever the device really has. */
     mq,
@@ -95,7 +78,6 @@ function build(doc, options, texts, extend) {
       ui.disposed = true;
       for (const name of registered.services.keys()) ui[name]?.dispose?.();
       for (const d of disposers.splice(0)) d();
-      doc.adoptedStyleSheets = doc.adoptedStyleSheets.filter(s => !adopted.includes(s));
       reg.packages.delete(doc);
     },
   };
@@ -111,9 +93,6 @@ function build(doc, options, texts, extend) {
   ui.layers.addEventListener('change', () => doc.documentElement.classList.toggle('x3-lock', ui.layers.all.some(e => e.modal || e.el.presentation === 'sheet')));
   disposers.push(() => doc.documentElement.classList.remove('x3-lock'));
 
-  // x3 sheets first: layered app CSS then ranks above them, and unlayered app CSS always wins.
-  doc.adoptedStyleSheets = [...adopted, ...doc.adoptedStyleSheets.filter(s => !adopted.includes(s))];
-
   for (const f of options.fonts ?? []) {
     try { const face = new win.FontFace(f.family, f.src, f.descriptors); doc.fonts.add(face); face.load().catch(() => {}); } catch { /* bad font: skip */ }
   }
@@ -124,21 +103,20 @@ function build(doc, options, texts, extend) {
 }
 
 /**
- * Give `ui` every registered sheet, service and element it lacks: once when it is made, and again when install()
+ * Give `ui` every registered service and element it lacks: once when it is made, and again when install()
  * takes over a ui the page kit made (install's modules register more: icons, tooltips, the menu services).
  */
 export function complete(ui) {
-  for (const [name, text] of registered.sheets) if (!ui.css[name]) applySheet(ui, name, text);
   for (const [name, factory] of registered.services) startService(ui, name, factory);
   if (ui.options.elements !== false) for (const define of registered.definers) define(ui, ui.win);
 }
 
 /**
- * The `ui` for `doc` (or the existing one, whoever made it). `texts` supplies the sheets; `extend(ui)` runs on a new
+ * The `ui` for `doc` (or the existing one, whoever made it). `extend(ui)` runs on a new
  * ui before its services start (install() mounts the registries there).
  */
-export function openUi(doc, options, texts, extend) {
+export function openUi(doc, options, extend) {
   const reg = registryOf(doc);
   reg.open ??= build;
-  return reg.open(doc, options, texts, extend);
+  return reg.open(doc, options, extend);
 }

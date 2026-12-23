@@ -1,7 +1,8 @@
 // <x3-icon>, the per-document `ui.icons` service and the icon sheet (D014, D038). Plugs into
-// install() through core's registry seams (registerSheet / registerService / registerElements). Sets, resolution and loading are in icons-registry.js.
+// install() through core's registry seams (registerService / registerElements). Sets, resolution and loading are in icons-registry.js.
 import {setState} from './popover.js';
-import {registerSheet, registerElements, registerService} from './registry.js';
+import {registerElements, registerService} from './registry.js';
+import {sheet} from './sheet.js';
 import {
   DEFAULT_METRICS, MISSING, chainOf, resolve, status, names, preload, registerSet, registerShard, define,
   describeSets, onChange, warnOnce, innerSvg, transformOf, seed,
@@ -111,7 +112,7 @@ function defineElement(ui, win) {
       super();
       try { this.#int = this.attachInternals(); } catch { /* no ElementInternals */ }
       const root = this.attachShadow({mode: 'open'});
-      root.adoptedStyleSheets = [ui.css.icon];
+      root.adoptedStyleSheets = [ICON(root)];
       this.#svg = ui.doc.createElementNS(SVGNS, 'svg');
       this.#svg.setAttribute('viewBox', '0 0 24 24');
       this.#svg.setAttribute('part', 'svg');
@@ -189,12 +190,13 @@ function defineElement(ui, win) {
   win.customElements.define('x3-icon', X3Icon);
 }
 
+const ICON = /* @__PURE__ */ sheet(ICON_CSS); // <x3-icon>'s own
+
 let registered = false;
-/** Wire icons into install(): the sheet, the `ui.icons` service and the element. Idempotent. */
+/** Wire icons into install(): the `ui.icons` service and the element. Idempotent. */
 export function registerIcons() {
   if (registered) return;
   registered = true;
-  registerSheet('icon', ICON_CSS);
   registerService('icons', ui => createService(ui));
   registerElements((ui, win) => defineElement(ui, win));
 }

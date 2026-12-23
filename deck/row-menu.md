@@ -51,7 +51,7 @@ The markup can come from the server: `rowMenu()` works on the rows already in th
 | `label` | the row's `aria-label`, else its primary action's text | `row => string`: the row's name. It titles the menu and names "⋯". |
 | `placement` | `bottom-start` | Where the menu opens ([Place and layers](./?c=%2Fplace-layers.md)). |
 
-It returns `{refresh(), dispose()}`. The row styles go into the list's root, the document or a shadow root.
+It returns `{refresh(), dispose()}`. It adopts the row styles (the `row` sheet from `@3sln/x3/row-menu`) into the list's root, the document or a shadow root. A shadow root also adopts what the rows render: `focus`, `buttons` for "⋯", `hidden`, and `menu` for the long-press ([Sheets](./?c=%2Finstall.md)).
 
 ## What users see
 

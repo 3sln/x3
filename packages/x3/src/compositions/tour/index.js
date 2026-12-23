@@ -2,7 +2,8 @@
 // A step spotlights targets (a dimmed backdrop with holes the person can still use), explains them in a callout and
 // can draw arrows, rings, labels and a finger gesture over the page. Everything renders in a lease on the shared top
 // overlay (`@3sln/x3/overlay`), so it sits above popovers, menus and modals. See deck/tour.md.
-import {sheet} from '../../internal/driver.js';
+import {sheet} from '../../core/sheet.js';
+import {norm as x3Norm, focus as x3Focus, buttons as x3Buttons, hidden as x3Hidden} from '../../core/sheets.js';
 import {overlay} from '../../internal/overlay.js';
 import {place} from '../../core/place.js';
 import {tail, drawArrow, keepOut, solveCallout} from '../../core/callout.js';
@@ -111,7 +112,7 @@ export function tour(ui, options = {}) {
     host.setAttribute('data-x3-keep-open', ''); // the backdrop and callout never close the popovers and menus a step spotlights
     host.style.display = 'contents';
     const shadow = host.attachShadow({mode: 'open'});
-    shadow.adoptedStyleSheets = [...ui.css.shadow, sheet(ui, TOUR_CSS)];
+    shadow.adoptedStyleSheets = [x3Norm(shadow), x3Focus(shadow), x3Buttons(shadow), x3Hidden(shadow), TOUR_SHEET(shadow)];
     lease.root.append(host);
     const el = (tag, cls, part, ns) => {
       const e = ns ? doc.createElementNS(SVG, tag) : doc.createElement(tag);
@@ -544,3 +545,6 @@ export function tour(ui, options = {}) {
   };
   return api;
 }
+
+// the sheets (one copy per document)
+const TOUR_SHEET = /* @__PURE__ */ sheet(TOUR_CSS);

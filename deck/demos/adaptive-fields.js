@@ -1,7 +1,7 @@
 import {adopt} from './adopt.js';
 import {explain} from './explain.js';
 import {cell} from '@3sln/dodo/reactive';
-import {install as installFields} from '@3sln/x3/adaptive-fields';
+import {install as installFields, adaptiveFields} from '@3sln/x3/adaptive-fields';
 
 // A podcast app's sleep-timer panel, built from field schemas: one row per field, each control picked by type.
 // "Stop after" is a `duration` type the app adds once (format, parse, validate and its own control); from then on
@@ -12,7 +12,7 @@ export default driver => {
     const {hint} = explain(container);
     container.append(hint('Type <code>45:00</code> or <code>abc</code> in <b>Stop after</b>: the app’s own type parses and checks it. <kbd>Esc</kbd> drops a draft.'));
     const root = container.getRootNode();
-    if (root instanceof ShadowRoot && !root.adoptedStyleSheets.includes(fl.css.fields)) root.adoptedStyleSheets = [...root.adoptedStyleSheets, fl.css.fields];
+    if (root instanceof ShadowRoot) adopt(container, adaptiveFields);
 
     // The app's type: seconds, shown as m:ss, edited as text with quiet ± five minute buttons beside it.
     const mmss = v => `${Math.floor(v / 60)}:${String(v % 60).padStart(2, '0')}`;

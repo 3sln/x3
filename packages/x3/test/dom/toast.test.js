@@ -47,10 +47,8 @@ describe('@3sln/x3/toast', () => {
     expect(toaster.show).to.be.a('function');
     expect(installToast(ui)).to.equal(toaster);
     expect(customElements.get('x3-toasts')).to.be.a('function');
-    expect(toaster.css.toast).to.be.instanceOf(CSSStyleSheet);
-    expect(toaster.css.toast.cssRules[0].cssText).to.match(/^@layer x3\.norm/);
+    expect(toaster).to.not.have.property('css');
     expect('toast' in ui).to.equal(false);
-    expect('toast' in ui.css).to.equal(false);
   });
 
   it('shows the message in a polite, labelled live region that is not a layer', async () => {

@@ -8,6 +8,7 @@ import {install} from '../../src/core/install.js';
 import {rowMenu} from '../../src/core/row-menu.js';
 import {rovingGrid} from '../../src/core/roving-grid.js';
 import {install as installTable} from '../../src/compositions/table/index.js';
+import * as x3css from '../../src/core/sheets.js';
 
 const TOUCH = !navigator.userAgent.includes('Firefox');
 const sleep = ms => new Promise(r => setTimeout(r, ms));
@@ -234,11 +235,12 @@ describe('row menu: layout', () => {
     const p = await page({html: '<div id="host"></div>'});
     const root = p.$('#host').attachShadow({mode: 'open'});
     root.innerHTML = ROWS();
-    root.adoptedStyleSheets = [...p.ui.css.shadow];
+    const own = [x3css.norm(p.ui.doc), x3css.focus(p.ui.doc), x3css.buttons(p.ui.doc), x3css.hidden(p.ui.doc), x3css.menu(p.ui.doc)]; // a list with role buttons and long-press
+    root.adoptedStyleSheets = own;
     const list = root.querySelector('.people');
     rowMenu(p.ui, list, ITEMS);
     rowMenu(p.ui, list, ITEMS).dispose();
-    expect(root.adoptedStyleSheets.length).to.equal(p.ui.css.shadow.length + 1);
+    expect(root.adoptedStyleSheets.length).to.equal(own.length + 1);
     expect(p.win.getComputedStyle(root.querySelector('.x3-row')).display).to.equal('flex');
     root.querySelector('.x3-row-more').click();
     await frames(2);

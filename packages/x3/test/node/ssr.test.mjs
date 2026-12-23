@@ -2,7 +2,12 @@ import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {ssr, schemeKey, styleText} from '../../src/ssr/index.js';
-import {normCss, baseCss} from '../../src/core/sheets.js';
+import {norm, fields, SHEETS} from '../../src/core/sheets.js';
+import {anim} from '../../src/core/motion.js';
+import {sheet} from '../../src/core/sheet.js';
+// every base sheet of core's, as one text (what the document gets by default)
+const baseCss = () => SHEETS.slice(1).map(s => s.css).join('');
+const normCss = () => norm.css;
 import {themeCss, schemesFor, deriveTheme, DEFAULT_SEEDS, FLOORS, FORCED, contrast, parseColor} from '../../src/theme/index.js';
 import {statusCss} from '../../src/compositions/status/css.js';
 import {registerSet} from '../../src/core/icons-registry.js';
@@ -16,16 +21,18 @@ test('imports and runs with no DOM at all', () => {
 
 test('every sheet opens with the full layer statement', () => {
   assert.equal(LAYERS, '@layer x3.norm, x3.tokens, x3.base;');
-  for (const css of [normCss(), baseCss(), tokensCss(), animCss({prelude: LAYERS})]) assert.ok(css.startsWith(LAYERS));
+  for (const css of [...SHEETS.map(s => s.css), tokensCss(), anim.css]) assert.ok(css.startsWith(LAYERS));
 });
 
 test('styleText is norm + default tokens + base + anim, the strings install() adopts', () => {
-  assert.equal(ssr.styleText(), normCss() + tokensCss() + baseCss() + animCss({prelude: LAYERS}));
+  // tokens, each of core's sheets' own text (`card.css`, what install() adopts) in SHEETS order, anim
+  assert.equal(ssr.styleText(), tokensCss() + SHEETS.map(s => s.css).join('') + anim.css);
+  assert.equal(anim.css, LAYERS + animCss());
   assert.equal(styleText(), ssr.styleText());
 });
 
 test('sheets are balanced CSS', () => {
-  for (const css of [normCss(), baseCss(), tokensCss(), styleText()]) {
+  for (const css of [...SHEETS.map(s => s.css), tokensCss(), styleText()]) {
     assert.equal([...css].filter(c => c === '{').length, [...css].filter(c => c === '}').length);
   }
 });
@@ -118,7 +125,7 @@ test('base styles the no-script controls: checkbox, radio, switch, fieldset, leg
   for (const s of ['[type=checkbox]:not([role=switch]),[type=radio]', ':where(fieldset){', ':where(legend){', ':where(summary){', ':where(summary)::before',
     ':where(details[open]>summary)::before', ':where(summary:dir(rtl))::before', ':where(select:not([multiple],[size])){appearance:none',
     '.x3-field', '.x3-hint', '.x3-error', '.x3-stepper', '.x3-secret', '.x3-toast', ':user-invalid', 'x3-menu):not(']) assert.ok(base.includes(s), s);
-  const forced = base.slice(base.lastIndexOf('@media (forced-colors:active){'));
+  const text = fields.css, forced = text.slice(text.lastIndexOf('@media (forced-colors:active){'));
   assert.ok(forced.includes(':where(select:not([multiple],[size])){appearance:auto'), 'forced colours: the native select');
   assert.ok(!/color-mix/.test(base), 'no color-mix in base');
 });
@@ -181,7 +188,7 @@ test('iconData: the loaded shard and pin glyphs as JSON, nothing for core glyphs
   assert.ok(!m[1].includes('<'), 'no < inside the script');
 });
 
-test('the page kit loads neither the registries nor the sheets module (its CSS comes from the served style)', async () => {
+test('the page kit loads none of the registries (its elements adopt the core sheets they render themselves)', async () => {
   const {fileURLToPath} = await import('node:url'), {dirname, resolve, relative, sep} = await import('node:path');
   const src = fileURLToPath(new URL('../../src/', import.meta.url)), seen = new Set(), todo = [resolve(src, 'page/index.js')];
   while (todo.length) {
@@ -196,7 +203,7 @@ test('the page kit loads neither the registries nor the sheets module (its CSS c
   }
   const graph = [...seen].map(f => relative(src, f).split(sep).join('/'));
   assert.ok(graph.includes('core/ui.js') && graph.includes('compositions/toast/index.js'), graph.join(', '));
-  const banned = ['sheets', 'flags', 'bindings', 'commands', 'prefs', 'stores', 'fields', 'registries', 'install'].map(n => `core/${n}.js`);
+  const banned = ['flags', 'bindings', 'commands', 'prefs', 'stores', 'fields', 'registries', 'install'].map(n => `core/${n}.js`);
   assert.deepEqual(graph.filter(f => banned.includes(f)), []);
 });
 
@@ -331,4 +338,17 @@ test('state: a content state with an icon or a spinner, words and actions', () =
   const away = ssr.state({icon: 'warning', title: 'Open in another tab', text: 'Use it here?', actions: [{label: 'Use here', primary: true, attrs: {'data-command': 'live.useHere'}}]});
   assert.ok(away.startsWith(`<div class="x3-state">${ssr.iconSvg('warning')}<strong>Open in another tab</strong><p>Use it here?</p><div>`), away);
   assert.ok(away.includes('<button type="button" class="x3-primary" data-command="live.useHere">Use here</button>'));
+});
+
+// ---- P5.111: the sheet primitive, without a DOM ----
+
+test('sheet: the text opens with the layer order once; card.css is it; replace() changes it; no document throws', () => {
+  const card = sheet`.a{color:red}`;
+  assert.equal(card.css, LAYERS + '.a{color:red}');
+  assert.equal(sheet(LAYERS + '.b{}').css, LAYERS + '.b{}', 'not twice');
+  assert.equal(sheet('.c{content:"\\2713"}').css, LAYERS + '.c{content:"\\2713"}');
+  card.replace('.a{color:blue}');
+  assert.equal(card.css, LAYERS + '.a{color:blue}');
+  assert.throws(() => card(), TypeError);
+  assert.throws(() => card({}), TypeError);
 });

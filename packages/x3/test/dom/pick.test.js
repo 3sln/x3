@@ -51,11 +51,11 @@ describe('pick: wiring and presentation', () => {
   it('install(ui) returns one picker with its sheet, adds nothing to ui; the host is a surface', () => {
     expect(picker.create).to.be.a('function');
     expect(installPick(ui)).to.equal(picker);
-    expect(picker.css.pick).to.be.instanceOf(CSSStyleSheet);
-    expect('pick' in ui || 'pick' in ui.css).to.equal(false);
+    expect(picker).to.not.have.property('css');
+    expect('pick' in ui).to.equal(false);
     const p = mk([src('a', items(2))]);
     expect(p.host.hasAttribute('data-x3-surface')).to.equal(true);
-    expect(p.host.shadowRoot.adoptedStyleSheets.includes(picker.css.pick)).to.equal(true);
+    expect([...p.host.shadowRoot.adoptedStyleSheets.at(-1).cssRules].some(r => /\.row/.test(r.cssText)), 'its own sheet last').to.equal(true);
   });
 
   it('disposing the picker ends every pick it made; a later install makes a new one', () => {

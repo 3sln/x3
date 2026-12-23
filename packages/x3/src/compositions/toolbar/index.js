@@ -29,8 +29,10 @@
 // The tab stop always sits on a rendered control (one hidden by CSS or `hidden`, or removed, hands it on).
 // `refresh()` re-measures (after fonts or labels change). Children hidden by CSS (not just `hidden`) are skipped.
 // Event `x3-overflow` {folded} when the set changes (bubbles, composed). A disabled entry renders dimmed.
-// `install(ui)` defines the element and returns the driver: {css: {toolbar}, dispose()}.
-import {single, sheet, uiOf, driverOf} from '../../internal/driver.js';
+// `install(ui)` defines the element and returns the driver: {dispose()}.
+import {single, uiOf, driverOf} from '../../internal/driver.js';
+import {sheet} from '../../core/sheet.js';
+import {norm as x3Norm, states as x3States, focus as x3Focus, kbd as x3Kbd, buttons as x3Buttons, hidden as x3Hidden, menu as x3Menu} from '../../core/sheets.js';
 import {i18n} from '../../core/i18n.js';
 import {fillMenu} from '../../core/menu.js';
 import {touch} from '../../core/tokens.js';
@@ -74,9 +76,9 @@ const choicesOf = (k, win) => {
 };
 const folded = new WeakSet(); // children a toolbar hid (an author's own `hidden` is left alone)
 
-/** The toolbar driver for `ui`: defines `<x3-toolbar>`; `{css: {toolbar}, dispose()}`. */
+/** The toolbar driver for `ui`: defines `<x3-toolbar>`; `{dispose()}`. */
 export function install(ui, options = {}) {
-  return single('toolbar', ui, options, () => ({css: {toolbar: sheet(ui, TOOLBAR_CSS)}, dispose() {}}), define);
+  return single('toolbar', ui, options, () => ({dispose() {}}), define);
 }
 
 function define(win) {
@@ -116,7 +118,8 @@ function define(win) {
       const ui = this.#ui = uiOf(this);
       if (!ui) return;
       const driver = driverOf('toolbar', this), cmds = this.#cmds = ui.commands;
-      this.shadowRoot.adoptedStyleSheets = [...ui.css.shadow, driver?.css.toolbar].filter(Boolean);
+      const r = this.shadowRoot; // More and its menu (the folded items, their shortcuts and checked marks)
+      r.adoptedStyleSheets = [x3Norm(r), x3States(r), x3Focus(r), x3Kbd(r), x3Buttons(r), x3Hidden(r), x3Menu(r), TOOLBAR_SHEET(r)];
       if (!this.hasAttribute('role')) this.setAttribute('role', 'toolbar');
       const label = () => {
         const text = i18n.text(this, tr => tr('More actions'), 'x3');
@@ -368,3 +371,6 @@ function define(win) {
     }
   });
 }
+
+// the sheets (one copy per document)
+const TOOLBAR_SHEET = /* @__PURE__ */ sheet(TOOLBAR_CSS);

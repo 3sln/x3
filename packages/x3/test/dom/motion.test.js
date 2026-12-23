@@ -1,5 +1,5 @@
 import {expect} from 'chai';
-import {motion, createMotion, animSheet, animCss} from '../../src/core/motion.js';
+import {motion, createMotion, anim, animCss} from '../../src/core/motion.js';
 
 const rules = sheet => [...sheet.cssRules];
 const kfRule = (sheet, name) => rules(sheet).find(r => r instanceof CSSKeyframesRule && r.name === `x3-${name}`);
@@ -22,7 +22,7 @@ const midpoint = (el, via) => {
 describe('motion: sheet and WAAPI agree', () => {
   let sheet;
   before(() => {
-    sheet = animSheet(document);
+    sheet = anim(document);
     document.adoptedStyleSheets = [...document.adoptedStyleSheets, sheet];
   });
   after(() => {
@@ -30,7 +30,7 @@ describe('motion: sheet and WAAPI agree', () => {
   });
 
   it('shares one sheet per document and compiles every motion', () => {
-    expect(animSheet(document)).to.equal(sheet);
+    expect(anim(document)).to.equal(sheet);
     for (const name of motion.names) expect(kfRule(sheet, name), name).to.exist;
     expect(kfRule(sheet, 'enter').cssRules).to.have.length(2);
   });
@@ -116,7 +116,7 @@ describe('motion: reduced motion swaps both outputs', () => {
 
   it('prefers-reduced-motion (a window that matches it) swaps WAAPI to the sheet\'s reduced frames', () => {
     const m = createMotion({window: Object.create(window, {matchMedia: {value: () => ({matches: true})}})});
-    const media = mediaRule(animSheet(document));
+    const media = mediaRule(anim(document));
     const rule = [...media.cssRules].find(r => r.name === 'x3-enter');
     const frames = m.enter;
     expect(frames).to.have.length(rule.cssRules.length);

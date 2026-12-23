@@ -3,18 +3,10 @@
 // gestures or menus built from code, so server-rendered
 // `<x3-menu>`, `<x3-popover>` and `<x3-dialog>` upgrade, and enhances the markup the ssr helpers write: notices
 // become toasts, dialog invokers open sheets on phones, Copy, the stepper's buttons and a callout's dismiss appear where they work.
-// The shadow roots' sheets are read from the server's `<style data-x3>`, so this bundle carries no copy of x3's CSS.
+// Its elements' shadow roots adopt the sheets they render (`sheet`s, D611): the page itself is styled by the server's style.
 // A later `install(document)` adds the rest to the same `ui`.
 import {openUi, registryOf} from '../core/ui.js';
-import {LAYERS} from '../core/tokens.js';
 import {install as toasts} from '../compositions/toast/index.js';
-
-/** The served sheet's layers, as the texts the shadow roots adopt. */
-const served = doc => {
-  const rules = [...(doc.querySelector('style[data-x3]')?.sheet?.cssRules ?? [])];
-  const layer = name => LAYERS + rules.filter(r => r.name === name).map(r => r.cssText).join('');
-  return {norm: layer('x3.norm'), tokens: layer('x3.tokens'), base: layer('x3.base')};
-};
 
 /**
  * Set up `doc` (once; a second call returns the same kit). Options are install()'s (`dev`, `app`, `nonce`, `input`, `fonts`).
@@ -26,7 +18,7 @@ export function page(doc = globalThis.document, options = {}) {
   const kits = reg.kits ??= new WeakMap();
   if (kits.has(doc)) return kits.get(doc);
   const own = !reg.packages.has(doc);
-  const ui = openUi(doc, options, served), win = ui.win, toast = toasts(ui), ac = new win.AbortController();
+  const ui = openUi(doc, options), win = ui.win, toast = toasts(ui), ac = new win.AbortController();
 
   /** Show the parts that work here, and turn server notices into toasts. */
   const enhance = (root = doc) => {

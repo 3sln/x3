@@ -1,4 +1,7 @@
-import {install} from '@3sln/x3';
+import {install, norm, buttons, sheet} from '@3sln/x3';
+
+// the card's own sheet (one copy per document it is used in)
+const UP = sheet`.up{display:flex;gap:8px;align-items:center;justify-content:space-between;color:var(--x3-fg)}`;
 import {ssr} from '@3sln/x3/ssr';
 import {adopt} from './adopt.js';
 import {explain} from './explain.js';
@@ -37,7 +40,7 @@ export default driver => {
       if (!doc?.body || ui) return;
       ui = install(doc, {dev: true});
       const root = doc.getElementById('card').attachShadow({mode: 'open'});
-      root.adoptedStyleSheets = [ui.css.norm, ui.css.base, ui.sheet`.up{display:flex;gap:8px;align-items:center;justify-content:space-between;color:var(--x3-fg)}`];
+      root.adoptedStyleSheets = [norm(root), buttons(root), UP(root)]; // the sheets this card renders
       root.innerHTML = '<div class="up"><span>Up next: Episode 13, Colour that works in the dark</span><button class="x3-secondary">Queue</button></div>';
       go.disabled = true;
     }, {signal});

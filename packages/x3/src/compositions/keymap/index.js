@@ -7,13 +7,13 @@
 //
 // The hint handlers do not listen until a <x3-key-hints> is connected (or start() is called); the driver itself
 // only watches for a first hardware key (`keyboard`).
-import {single, sheet} from '../../internal/driver.js';
+import {single} from '../../internal/driver.js';
 import {editable} from '../../core/bindings.js';
 import {isCell} from '../../internal/cells.js';
 import {toData} from '../../core/flags.js';
 import {storageKey, parseLayer, stringifyLayer, webStorage, empty} from './store.js';
 import {createHold} from './hold.js';
-import {HINTS_CSS, makeKeyHints} from './hints.js';
+import {makeKeyHints} from './hints.js';
 import {makeEditor} from './editor.js';
 
 export {storageKey, parseLayer, stringifyLayer} from './store.js';
@@ -309,11 +309,11 @@ export function createKeymap(ui, {storage, timers, tabDigits, dodo = null, toast
 }
 
 /**
- * The keymap for `ui`: `createKeymap`'s API plus `css: {hints}`; defines `<x3-key-hints>` and
+ * The keymap for `ui`: `createKeymap`'s API; defines `<x3-key-hints>` and
  * `<x3-keymap-editor>`, which use it. Options as `createKeymap`.
  */
 export function install(ui, options = {}) {
-  return single('keymap', ui, options, () => Object.assign(createKeymap(ui, options), {css: {hints: sheet(ui, HINTS_CSS)}}), win => {
+  return single('keymap', ui, options, () => createKeymap(ui, options), win => {
     if (win.customElements.get('x3-key-hints')) return;
     win.customElements.define('x3-key-hints', makeKeyHints(win));
     win.customElements.define('x3-keymap-editor', makeEditor(win));

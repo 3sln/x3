@@ -5,7 +5,7 @@
 // row's menu (right-click, long-press, Shift+F10 or the menu key).
 import {quickSlots, isOwn, quickContext, orderFor} from './model.js';
 import {focusTo} from '../../core/focus.js';
-import {sheet} from '../../internal/driver.js';
+import {sheet} from '../../core/sheet.js';
 
 const CSS = `
 .x3nk-slots{display:grid;gap:var(--x3-space-2);min-inline-size:min(18rem,100%)}
@@ -64,7 +64,7 @@ export function slots(ui, box, {cell, set, items, sources, T}) {
   let offs = [];
   let sig = '';
   function paint(force) {
-    const r = box.getRootNode(), css = sheet(ui, CSS);
+    const r = box.getRootNode(), css = OWN_SHEET(ui.doc);
     if (r.adoptedStyleSheets && !r.adoptedStyleSheets.includes(css)) r.adoptedStyleSheets = [...r.adoptedStyleSheets, css];
     const all = items(), by = new Map(all.map(s => [s.name, s])), mine = orderFor(cell.getValue(), quickContext(all));
     names = (mine ?? quickSlots(all).map(s => s.name)).filter(n => by.has(n));
@@ -107,3 +107,6 @@ export function slots(ui, box, {cell, set, items, sources, T}) {
   for (const t of sources) t.addEventListener('registry', paint);
   return () => { off(); offMenu(); offs.splice(0).forEach(f => f()); for (const t of sources) t.removeEventListener('registry', paint); };
 }
+
+// the sheets (one copy per document)
+const OWN_SHEET = /* @__PURE__ */ sheet(CSS);

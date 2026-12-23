@@ -1,9 +1,12 @@
 import {expect} from 'chai';
 import {install, KEY as REGISTRY_KEY} from '../../src/core/install.js';
 import * as core from '../../src/core/index.js';
-import {registerSheet as rs, registerElements as re, registerService as rv} from '../../src/core/registry.js';
+import {registerElements as re, registerService as rv} from '../../src/core/registry.js';
 import {ssr} from '../../src/ssr/index.js';
 import {LAYERS} from '../../src/core/tokens.js';
+import * as x3css from '../../src/core/sheets.js';
+import {anim} from '../../src/core/motion.js';
+import {sheet} from '../../src/core/sheet.js';
 
 // Every test installs into a fresh iframe document (its own realm, window and registry).
 const frames = [];
@@ -26,10 +29,10 @@ const tick = (ms = 30) => new Promise(r => setTimeout(r, ms));
 describe('install: one instance', () => {
   it('is idempotent per document and the first options win', async () => {
     const {doc, win} = await frame();
-    const a = install(doc, {norm: false});
-    const b = install(doc, {norm: true});
+    const a = install(doc, {sheets: [x3css.buttons]});
+    const b = install(doc);
     expect(b).to.equal(a);
-    expect(a.options.norm).to.equal(false);
+    expect(a.options.sheets).to.deep.equal([x3css.buttons]);
     expect(win[REGISTRY_KEY].packages.get(doc)).to.equal(a);
     expect(win[Symbol.for('@3sln/x3')]).to.equal(win[REGISTRY_KEY]);
     expect(doc.querySelectorAll('style[data-x3-order]').length).to.equal(1);
@@ -45,7 +48,7 @@ describe('install: one instance', () => {
     const {doc: doc2} = await frame();
     const c = copy2.install(doc2); // the other copy first, then this one
     expect(install(doc2)).to.equal(c);
-    expect(doc.adoptedStyleSheets.length).to.equal(4);
+    expect(doc.adoptedStyleSheets.length, 'tokens, SHEETS, anim: once').to.equal(core.SHEETS.length + 2);
   });
 
   it('throws for a document without a window', () => {
@@ -58,10 +61,10 @@ describe('install: one instance', () => {
     const a = install(one.doc);
     const b = install(two.doc);
     expect(a).to.not.equal(b);
-    expect(a.css.base).to.be.instanceOf(one.win.CSSStyleSheet);
-    expect(a.css.base).to.not.be.instanceOf(window.CSSStyleSheet);
-    expect(() => { two.doc.adoptedStyleSheets = [a.css.base]; }).to.throw();
-    two.doc.adoptedStyleSheets = [b.css.base]; // its own is fine
+    expect(x3css.buttons(one.doc)).to.be.instanceOf(one.win.CSSStyleSheet);
+    expect(x3css.buttons(one.doc)).to.not.be.instanceOf(window.CSSStyleSheet);
+    expect(() => { two.doc.adoptedStyleSheets = [x3css.buttons(one.doc)]; }).to.throw();
+    two.doc.adoptedStyleSheets = [x3css.buttons(two.doc)]; // its own is fine
   });
 
   it('dispose removes the adopted sheets and the package', async () => {
@@ -90,29 +93,56 @@ describe('install: layer order and sheets', () => {
     expect(doc.querySelectorAll('style[data-x3-order]').length).to.equal(1);
   });
 
-  it('exposes norm, base, anim (not tokens), each opening with the full layer statement', async () => {
+  it('core exports its sheets in cascade order; ui has none; the document gets tokens, SHEETS and anim, first', async () => {
     const {doc} = await frame();
     const ui = install(doc);
-    expect(Object.keys(ui.css)).to.include.members(['norm', 'base', 'anim']);
-    expect(ui.css).to.not.have.property('tokens');
-    for (const name of ['norm', 'base', 'anim']) {
-      const rules = [...ui.css[name].cssRules];
-      expect(rules[0].cssText, name).to.match(/^@layer x3\.norm, x3\.tokens, x3\.base;/);
-    }
-    // x3 sheets come first in the document, in order, and the tokens sheet is among them
-    expect(doc.adoptedStyleSheets.length).to.equal(4);
-    expect(doc.adoptedStyleSheets[0]).to.equal(ui.css.norm);
-    expect(doc.adoptedStyleSheets[2]).to.equal(ui.css.base);
-    expect(doc.adoptedStyleSheets[3]).to.equal(ui.css.anim);
-    expect(cs(doc.documentElement, '--x3-accent')).to.not.equal('');
+    expect(core.SHEETS).to.deep.equal([core.norm, core.density, core.page, core.states, core.focus, core.kbd, core.prose, core.buttons, core.switches,
+      core.fileDrop, core.fields, core.details, core.surfaces, core.grip, core.icons, core.hidden, core.menu]);
+    expect(Object.isFrozen(core.SHEETS)).to.equal(true);
+    for (const k of ['css', 'sheet', 'componentSheet']) expect(ui, k).to.not.have.property(k);
+    for (const s of [...core.SHEETS, anim]) expect([...s(doc).cssRules][0].cssText).to.match(/^@layer x3\.norm, x3\.tokens, x3\.base;/);
+    expect(doc.adoptedStyleSheets.length).to.equal(core.SHEETS.length + 2);
+    expect(doc.adoptedStyleSheets.slice(1, -1)).to.deep.equal(core.SHEETS.map(s => s(doc)));
+    expect(doc.adoptedStyleSheets.at(-1)).to.equal(anim(doc));
+    expect(cs(doc.documentElement, '--x3-accent'), 'the tokens sheet, first').to.not.equal('');
+    expect(core).to.not.have.property('tokens');
   });
 
-  it('norm:false does not adopt the normalise sheet but still exposes it', async () => {
+  it('`sheets` (sheet functions) chooses the page\'s sheets, in the order given; tokens and anim always', async () => {
     const {doc} = await frame();
-    const ui = install(doc, {norm: false});
-    expect(doc.adoptedStyleSheets).to.not.include(ui.css.norm);
-    expect(doc.adoptedStyleSheets.length).to.equal(3);
-    expect(ui.css.norm).to.be.instanceOf(doc.defaultView.CSSStyleSheet);
+    install(doc, {sheets: [x3css.buttons, x3css.hidden, x3css.menu]});
+    expect(doc.adoptedStyleSheets.length).to.equal(5);
+    expect(doc.adoptedStyleSheets.slice(1, 4)).to.deep.equal([x3css.buttons(doc), x3css.hidden(doc), x3css.menu(doc)]);
+    expect(doc.adoptedStyleSheets.at(-1)).to.equal(anim(doc));
+    expect(doc.adoptedStyleSheets).to.not.include(x3css.norm(doc));
+    expect(doc.adoptedStyleSheets).to.not.include(x3css.fields(doc));
+    expect(cs(doc.documentElement, '--x3-accent'), 'the tokens sheet').to.not.equal('');
+  });
+
+  it('`sheets` without norm skips the reset only; an app sheet can be among them', async () => {
+    const {doc} = await frame();
+    const mine = sheet`.mine{color:red}`;
+    install(doc, {sheets: [...x3css.SHEETS.filter(s => s !== x3css.norm), mine]});
+    expect(doc.adoptedStyleSheets).to.not.include(x3css.norm(doc));
+    expect(doc.adoptedStyleSheets).to.include(mine(doc));
+    expect(doc.adoptedStyleSheets.length).to.equal(core.SHEETS.length + 2);
+  });
+
+  it('`sheets` takes sheet functions only', async () => {
+    const {doc} = await frame();
+    expect(() => install(doc, {sheets: ['buttons']})).to.throw(TypeError, /sheet functions/);
+  });
+
+  it('a shadow root needs no tokens sheet: tokens inherit into it, the typed properties are registered for the document', async () => {
+    const {doc, win} = await frame({body: '<div id=h></div>'});
+    install(doc);
+    const root = doc.getElementById('h').attachShadow({mode: 'open'});
+    root.innerHTML = '<i></i>';
+    const i = root.querySelector('i');
+    expect(cs(i, '--x3-accent')).to.equal(cs(doc.documentElement, '--x3-accent'));
+    expect(cs(i, '--x3-space-4').trim()).to.equal('1rem');
+    expect(cs(i, '--x3-roundness').trim(), 'an @property initial value, with no sheet in the root').to.equal('1');
+    expect(() => win.CSS.registerProperty({name: '--x3-roundness', syntax: '<number>', inherits: true, initialValue: '1'}), 'already registered').to.throw();
   });
 
   it('registers the typed properties (and tolerates a second window install)', async () => {
@@ -135,29 +165,107 @@ describe('install: layer order and sheets', () => {
     const {doc} = await frame({body: '<button class="x3-primary">go</button>'});
     const ui = install(doc);
     const b = doc.querySelector('button');
-    doc.adoptedStyleSheets = [...doc.adoptedStyleSheets, ui.sheet`button{margin-left:13px}`];
+    doc.adoptedStyleSheets = [...doc.adoptedStyleSheets, sheet`button{margin-left:13px}`(ui.doc)];
     expect(cs(b, 'margin-left')).to.equal('13px');
   });
 });
 
-describe('install: ui.sheet', () => {
-  it('builds in the document realm, keeps CSS escapes, interpolates', async () => {
+describe('sheet', () => {
+  it('builds in the document realm, keeps CSS escapes, interpolates; opens with the layer order', async () => {
     const {doc, win} = await frame();
-    const ui = install(doc);
     const color = 'rgb(1, 2, 3)';
-    const s = ui.sheet`.q::before{content:"\201C";color:${color}}`;
+    const s = sheet`.q::before{content:"\201C";color:${color}}`(doc);
     expect(s).to.be.instanceOf(win.CSSStyleSheet);
-    expect(s.cssRules[0].cssText).to.match(/content: "“"/);
-    expect(s.cssRules[0].cssText).to.include(color);
+    expect(s.cssRules[0].cssText).to.match(/^@layer x3\.norm, x3\.tokens, x3\.base;/);
+    expect(s.cssRules[1].cssText).to.match(/content: "“"/);
+    expect(s.cssRules[1].cssText).to.include(color);
     doc.adoptedStyleSheets = [...doc.adoptedStyleSheets, s];
-    expect(ui.sheet('a{color:red}').cssRules.length).to.equal(1);
+    expect(sheet('a{color:red}')(doc).cssRules.length).to.equal(2);
+  });
+
+  it('the same document gets the identical sheet, from itself, a shadow root or an element in it', async () => {
+    const {doc} = await frame({body: '<div id=h></div>'});
+    const card = sheet`.a{}`, host = doc.getElementById('h'), root = host.attachShadow({mode: 'open'});
+    expect(card(doc)).to.equal(card(doc));
+    expect(card(root)).to.equal(card(doc));
+    expect(card(host)).to.equal(card(doc));
+    root.adoptedStyleSheets = [card(root)];
+  });
+
+  it('a second document gets a different sheet that it can adopt (an iframe, a shadow root inside it, a second document in this window)', async () => {
+    const one = await frame({body: '<div id=h></div>'}), two = await frame();
+    const card = sheet`.a{color:red}`;
+    expect(card(one.doc)).to.not.equal(card(two.doc));
+    two.doc.adoptedStyleSheets = [card(two.doc)];
+    const root = one.doc.getElementById('h').attachShadow({mode: 'open'});
+    root.adoptedStyleSheets = [card(root)];
+    const other = document.implementation.createHTMLDocument(''); // no window of its own: nothing to build with
+    expect(() => card(other)).to.throw(TypeError);
+    const own = new Document(); // a second document in this window
+    expect(() => card(own)).to.throw(TypeError);
+    expect(card(document)).to.not.equal(card(one.doc));
+    document.adoptedStyleSheets = [...document.adoptedStyleSheets, card(document)];
+    document.adoptedStyleSheets = document.adoptedStyleSheets.filter(s => s !== card(document));
+  });
+
+  it('replace() reaches every live copy; card.css is the adopted text', async () => {
+    const one = await frame(), two = await frame();
+    const card = sheet`.a{color:rgb(1, 2, 3)}`;
+    const a = card(one.doc), b = card(two.doc);
+    const rules = s => [...s.cssRules].map(r => r.cssText).join('');
+    expect(card.css).to.equal(LAYERS + '.a{color:rgb(1, 2, 3)}');
+    card.replace('.a{color:rgb(4, 5, 6)}');
+    for (const s of [a, b]) expect(rules(s)).to.include('rgb(4, 5, 6)');
+    expect(card.css).to.equal(LAYERS + '.a{color:rgb(4, 5, 6)}');
+    const fresh = new CSSStyleSheet();
+    fresh.replaceSync(card.css);
+    expect(rules(card(one.doc))).to.equal(rules(fresh));
+    expect(card(one.doc)).to.equal(a, 'the same object after replace');
+    for (const s of x3css.SHEETS) { const f = new one.win.CSSStyleSheet(); f.replaceSync(s.css); expect(rules(s(one.doc))).to.equal(rules(f)); }
+  });
+
+  it('takes a Document, ShadowRoot or Element only: no argument or anything else throws', () => {
+    const card = sheet`.a{}`;
+    expect(() => card()).to.throw(TypeError);
+    for (const x of [null, {}, window, 'doc', document.createTextNode('t')]) expect(() => card(x), String(x)).to.throw(TypeError);
+  });
+
+  it('writes nothing onto the document', async () => {
+    const {doc} = await frame({body: '<div id=h></div>'});
+    const keys = () => [...Object.getOwnPropertyNames(doc), ...Object.getOwnPropertySymbols(doc).map(String)];
+    const before = keys();
+    const card = sheet`.a{}`;
+    card(doc); card(doc.getElementById('h')); x3css.buttons(doc);
+    expect(keys()).to.deep.equal(before);
+  });
+
+  it('the arrow callout\'s sheet is per document: two documents in one window each adopt their own', async () => {
+    const {drawArrow} = await import('../../src/core/callout.js');
+    // an iframe's initial about:blank document, then the document it loads: the window is reused (same origin), the document is new
+    const f = document.createElement('iframe');
+    frames.push(f);
+    document.body.append(f);
+    const w = f.contentWindow, first = f.contentDocument;
+    first.body.innerHTML = '<div id=a style="position:fixed;left:10px;top:10px;width:80px;height:40px"></div>';
+    drawArrow(first.getElementById('a'), null);
+    const s1 = first.adoptedStyleSheets.at(-1);
+    const loaded = new Promise(r => f.addEventListener('load', r, {once: true}));
+    f.srcdoc = '<!doctype html><body><div id=b style="position:fixed;left:10px;top:10px;width:80px;height:40px"></div></body>';
+    await loaded;
+    const second = f.contentDocument;
+    expect(f.contentWindow, 'the same window').to.equal(w);
+    expect(second).to.not.equal(first);
+    drawArrow(second.getElementById('b'), null); // a per-window sheet was built for the first document: adopting it here threw
+    const s2 = second.adoptedStyleSheets.at(-1);
+    expect(s2).to.not.equal(s1);
+    expect([...s2.cssRules].some(r => /x3-arrow/.test(r.cssText))).to.equal(true);
   });
 
   it('works in a shadow root next to the x3 sheets', async () => {
     const {doc} = await frame({body: '<div id=h></div>'});
     const ui = install(doc);
     const root = doc.getElementById('h').attachShadow({mode: 'open'});
-    root.adoptedStyleSheets = [ui.css.norm, ui.css.base, ui.sheet`.card{padding-left:7px}`];
+    root.adoptedStyleSheets = [x3css.norm(root), x3css.buttons(root), sheet`.card{padding-left:7px}`(root)];
     root.innerHTML = '<div class="card">x</div><button class="x3-primary">b</button>';
     expect(cs(root.querySelector('.card'), 'padding-left')).to.equal('7px');
     expect(parseFloat(cs(root.querySelector('button'), 'min-block-size'))).to.be.greaterThan(20);
@@ -169,9 +277,9 @@ describe('install: wiring of the merged modules', () => {
     const {doc} = await frame();
     const ui = install(doc);
     expect(ui.motion.names).to.include('enter');
-    expect(text(ui.css.anim)).to.include('x3-enter');
+    expect(text(anim(ui.doc))).to.include('x3-enter');
     ui.motion.define('p14-wiggle', [{translate: '0'}, {translate: '4px'}]);
-    expect(text(ui.css.anim)).to.include('x3-p14-wiggle');
+    expect(text(anim(ui.doc))).to.include('x3-p14-wiggle');
     expect(doc.defaultView[REGISTRY_KEY].defineMotion).to.be.a('function');
   });
 
@@ -219,19 +327,11 @@ describe('install: wiring of the merged modules', () => {
 
 describe('install: core registration seams (internal)', () => {
   it('core exports no registration seams: compositions install themselves', () => {
-    for (const n of ['registerSheet', 'registerElements', 'registerService']) expect(core[n], n).to.equal(undefined);
+    for (const n of ['registerSheet', 'registerElements', 'registerService', 'componentCss', 'animSheet', 'normCss', 'baseCss']) expect(core[n], n).to.equal(undefined);
   });
 
   it('core exports no flags, keys or commands (opt-in drivers)', () => {
     for (const n of ['context', 'createFlags', 'keys', 'createKeys', 'commands', 'createCommands', 'defineCommand']) expect(core[n], n).to.equal(undefined);
-  });
-
-  it('registered sheets become ui.css.<name>, opening with the layer order', async () => {
-    rs('p14-early', '.p14-a{color:red}');
-    const {doc} = await frame();
-    const ui = install(doc);
-    expect(ui.css['p14-early'], 'p14-early').to.exist;
-    expect([...ui.css['p14-early'].cssRules][0].cssText).to.match(/^@layer x3\.norm, x3\.tokens, x3\.base;/);
   });
 
   it('element definers run per install with the window, and not when elements:false', async () => {
@@ -278,11 +378,10 @@ describe('install: base styling hooks', () => {
     expect(cs(doc.getElementById('pa'), 'text-decoration-line')).to.equal('none');
   });
 
-  it('role-classed buttons in a shadow root that adopts only ui.css.base have no UA border, block padding or font', async () => {
+  it('role-classed buttons in a shadow root that adopts only x3css.buttons(ui.doc) have no UA border, block padding or font', async () => {
     const {doc, ui} = await mk('<div id=h style="font:16px Georgia,serif"></div>');
     const root = doc.getElementById('h').attachShadow({mode: 'open'});
-    expect(ui.css.shadow, 'what every library shadow root adopts first').to.deep.equal([ui.css.norm, ui.css.base]);
-    root.adoptedStyleSheets = [ui.css.base];
+    root.adoptedStyleSheets = [x3css.buttons(ui.doc)];
     root.innerHTML = ['primary', 'secondary', 'quiet', 'danger', 'plain'].map(r => `<button class="x3-${r}">${r}</button>`).join('');
     for (const b of root.querySelectorAll('button')) {
       for (const side of ['top', 'right', 'bottom', 'left']) expect(cs(b, `border-${side}-width`), `${b.className} border-${side}`).to.equal('0px');
@@ -342,7 +441,7 @@ describe('ssr hydration', () => {
     expect(before[1]).to.not.equal('0px');
     expect(doc.adoptedStyleSheets.length).to.equal(0);
     const ui = install(doc);
-    expect(doc.adoptedStyleSheets).to.deep.equal([ui.css.anim]);
+    expect(doc.adoptedStyleSheets).to.deep.equal([anim(ui.doc)]);
     expect(doc.querySelectorAll('style[data-x3]').length).to.equal(1);
     expect([...read(doc), root(doc)]).to.deep.equal(before);
   });
@@ -363,7 +462,7 @@ describe('ssr hydration', () => {
     expect(root(doc)).to.equal('rgb(4, 5, 6)');
   });
 
-  it('runtime defineMotion still reaches a served document through ui.css.anim', async () => {
+  it('runtime defineMotion still reaches a served document through anim(ui.doc)', async () => {
     const {doc} = await frame({head: ssr.head()});
     const ui = install(doc);
     ui.motion.define('p14-served', [{opacity: 0}, {opacity: 1}]);

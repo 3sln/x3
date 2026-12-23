@@ -3,7 +3,7 @@ import {explain} from './explain.js';
 
 // A notification list. New rows play `enter` and dismissed rows play `exit` through the Web
 // Animations API (ui.motion.play); the unread badge uses the same motion library from CSS
-// (`animation: x3-pop …`, from ui.css.anim).
+// (`animation: x3-pop …`, from the `anim` sheet).
 const NEWS = ['Ana commented on "Quarterly notes"', 'Your export is ready', 'Ben shared "Trip plan"', 'Weekly summary is ready'];
 
 export default driver => {

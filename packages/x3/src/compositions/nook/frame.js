@@ -20,6 +20,8 @@ import {quickSlots, menuGroups, capFor, quickContext, pinned, prefItems} from '.
 import {SPOTS, ALL, orientationOf, resolveSpot, allowedSpot, edgeOf, placementOf} from './position.js';
 import {cell, derive} from '../../internal/cells.js';
 import {turn} from '../../internal/driver.js';
+import {sheet} from '../../core/sheet.js';
+import {norm as x3Norm, states as x3States, focus as x3Focus, kbd as x3Kbd, buttons as x3Buttons, switches as x3Switches, fields as x3Fields, hidden as x3Hidden, menu as x3Menu} from '../../core/sheets.js';
 
 // Three handles (`nook.handle`, the person's choice). Large: a full circle (`--x3-nook-size` across, 64px by default) centred on the safe area's
 // corner point or on the line of a safe edge, so the viewport clips it to the quarter or half that shows; the element is a
@@ -73,6 +75,7 @@ export const NOOK_CSS = `
 @media (forced-colors:active){.sp::before{border:1px solid CanvasText}
 :host([data-handle=small]) .handle::before{forced-color-adjust:none;--r:CanvasText;--c:Canvas}}
 `;
+const NOOK_SHEET = /* @__PURE__ */ sheet(NOOK_CSS);
 const RESERVE = 40; // a bottom large handle's visible half (32 px) and 8 px of air, for what sits above it (the dot reserves nothing)
 
 /* ---- per-package state shared by frames, docks and scopes (no DOM scanning) ---- */
@@ -139,7 +142,8 @@ export function defineNook(ui, driver) {
 function build(win, ui, D) {
   let doc = ui.doc, S = shared(ui);
   const frames = new Set();
-  const adopt = root => { root.adoptedStyleSheets = [...ui.css.shadow, D.css.frame]; };
+  // the nook's surfaces: its menu and lists (menu rows, kbd hints, pressed and checked marks), the quick controls (buttons, the adaptive fields)
+  const adopt = r => { r.adoptedStyleSheets = [x3Norm(r), x3States(r), x3Focus(r), x3Kbd(r), x3Buttons(r), x3Switches(r), x3Fields(r), x3Hidden(r), x3Menu(r), NOOK_SHEET(r)]; };
 
   win.customElements.define('x3-nook-frame', class X3NookFrame extends win.HTMLElement {
     static observedAttributes = ['app', 'default', 'optional', 'hand', 'blocked-portrait', 'blocked-landscape', 'swipe-zone', 'hint'];

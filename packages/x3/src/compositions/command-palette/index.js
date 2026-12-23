@@ -6,7 +6,8 @@
 // A command with params asks them in the same field, one step per field; a plain command
 // runs after the palette has closed (focus and flags are back where the user was). A leading `>` is
 // ignored, so the same text works in a search that offers commands too.
-import {single, uiOf, driverOf, sheet, turn} from '../../internal/driver.js';
+import {single, uiOf, driverOf, turn} from '../../internal/driver.js';
+import {sheet} from '../../core/sheet.js';
 import {fold, install as picker} from '../pick/index.js';
 import {commandRow, runCommand} from '../pick/commands.js'; // shared with search
 import {prepare, score} from '../app-search/lexical.js'; // the same matcher search uses: abbreviations, a transposition
@@ -82,7 +83,7 @@ export function createPalette(ui, {keymap = null, shortcuts = KEYS, showUnavaila
     });
     if (keymap) {
       const root = pick.host.shadowRoot;
-      root.adoptedStyleSheets = [...root.adoptedStyleSheets, sheet(ui, ADD_CSS)];
+      root.adoptedStyleSheets = [...root.adoptedStyleSheets, ADD_SHEET(ui.doc)];
       pick.hint(t => t('{keys} adds a shortcut to the highlighted command', {keys: bindings.format('Alt+Enter')}), 'x3.command-palette');
       // capture at the root, so the field's own Enter never sees it
       root.addEventListener('keydown', e => {
@@ -119,7 +120,6 @@ export function createPalette(ui, {keymap = null, shortcuts = KEYS, showUnavaila
     },
     close() { pick?.close(); },
     get pick() { return pick ?? build(); },
-    css: {},
     dispose() { offs.splice(0).forEach(f => f()); off(); pick?.dispose(); },
   };
   offs.push(commands.configure({ask: name => api.ask(name)}));
@@ -153,3 +153,6 @@ function define(win) {
     disconnectedCallback() { this.#p?.dispose(); this.#p = null; }
   });
 }
+
+// the sheets (one copy per document)
+const ADD_SHEET = /* @__PURE__ */ sheet(ADD_CSS);

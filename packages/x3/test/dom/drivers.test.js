@@ -24,24 +24,21 @@ afterEach(() => { for (const f of frames.splice(0)) f.remove(); });
 const frame = () => { const f = document.body.appendChild(document.createElement('iframe')); frames.push(f); return f; };
 
 describe('composition drivers', () => {
-  it('importing a composition defines none of its elements and adds no sheet', () => {
+  it('importing a composition defines none of its elements; ui has no sheets at all', () => {
     const ui = install(document);
     for (const t of TAGS) expect(customElements.get(t), t).to.equal(undefined);
-    const keys = Object.keys(ui.css).sort();
-    expect(keys).to.deep.equal(['anim', 'base', 'icon', 'norm', 'popover', 'shadow', 'tooltip']); // shadow: [norm, base], what every library shadow root adopts
+    for (const k of ['css', 'sheet', 'componentSheet']) expect(ui, k).to.not.have.property(k);
   });
 
-  it('install(ui) returns one driver per package with css and dispose; ui gains nothing', () => {
-    const ui = install(document), before = Object.keys(ui).sort(), css = Object.keys(ui.css).sort();
+  it('install(ui) returns one driver per package with dispose and no css field; ui gains nothing', () => {
+    const ui = install(document), before = Object.keys(ui).sort();
     for (const [name, mod] of Object.entries(ALL)) {
       const d = mod.install(ui);
       expect(mod.install(ui) === d, `${name}: the same driver`).to.equal(true);
       expect(typeof d.dispose, `${name}: dispose`).to.equal('function');
-      expect(typeof d.css, `${name}: css`).to.equal('object');
-      for (const s of Object.values(d.css)) expect(s instanceof CSSStyleSheet && /^@layer x3\.norm/.test(s.cssRules[0].cssText), `${name}: a layered sheet`).to.equal(true);
+      expect(d, `${name}: css`).to.not.have.property('css');
     }
     expect(Object.keys(ui).sort()).to.deep.equal(before);
-    expect(Object.keys(ui.css).sort()).to.deep.equal(css);
     for (const t of TAGS) expect(typeof customElements.get(t), t).to.equal('function');
   });
 
@@ -67,8 +64,9 @@ describe('composition drivers', () => {
     doc.body.innerHTML = '<x3-toolbar aria-label="T"><button>a</button></x3-toolbar>';
     const bar = doc.querySelector('x3-toolbar');
     expect(bar instanceof f.contentWindow.customElements.get('x3-toolbar')).to.equal(true);
-    expect(bar.shadowRoot.adoptedStyleSheets.includes(inner.css.toolbar)).to.equal(true);
-    expect(bar.shadowRoot.adoptedStyleSheets.includes(top.css.toolbar)).to.equal(false);
+    // every sheet it adopts was built for the iframe's document (a sheet from another document cannot be adopted)
+    for (const s of bar.shadowRoot.adoptedStyleSheets) expect(s instanceof f.contentWindow.CSSStyleSheet).to.equal(true);
+    expect(bar.shadowRoot.adoptedStyleSheets.length).to.be.greaterThan(1);
   });
 
   it('elements already in the page upgrade with the driver on install', () => {

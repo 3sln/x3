@@ -1,4 +1,4 @@
-export {motion, defineMotion, createMotion, animCss, animSheet} from './motion.js';
+export {motion, defineMotion, createMotion, animCss, anim} from './motion.js';
 export {gesture} from './gesture.js';
 export {place} from './place.js';
 export {createLayers} from './layers.js';
@@ -6,7 +6,8 @@ export {trackViewport, setOverlayInset} from './viewport.js';
 export {i18n, createI18n, localeOf, scopeWalk, localeWalk} from './i18n.js';
 export {tokensCss, densityCss, registerProperties, PROPERTIES} from './tokens.js';
 export {install, KEY as REGISTRY_KEY, BREAKPOINTS} from './install.js';
-export {normCss, baseCss, styleText} from './sheets.js';
+export {sheet} from './sheet.js';
+export {norm, density, page, states, focus, kbd, prose, buttons, switches, fileDrop, fields, details, surfaces, grip, icons, hidden, menu, SHEETS, styleText} from './sheets.js';
 export {registerSet as registerIconSet, define as defineIcon} from './icons-registry.js';
 export {fillMenu} from './menu.js';
 export {all, any, not, holds, chips, compare, toData} from './flags.js';

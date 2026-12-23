@@ -19,6 +19,8 @@ import {isCell, ready} from '../internal/cells.js';
 import {holds, chips, fromAttribute} from './flags.js';
 import {createSchema} from './fields.js';
 import {delegate} from './delegate.js';
+import {sheet} from './sheet.js';
+import {norm as x3Norm, kbd as x3Kbd} from './sheets.js';
 
 /** The fields that may be cells (`when` is one too, read on its own). */
 const STATE = ['label', 'description', 'icon', 'group', 'disabled', 'unavailable', 'current', 'href', 'whenLabel'];
@@ -396,7 +398,7 @@ export function createCommands({flags = null, bindings = null, fields = createSc
   });
 }
 
-const KB_SHEET = ':host{display:inline}';
+const KB_SHEET = /* @__PURE__ */ sheet(':host{display:inline}');
 /**
  * `<x3-command-keybinding command="note.bold" show="first|all|live" separator=" or ">`: the shortcut(s) that run a
  * command as it is, as text for the platform and the element's language (⌘B / Ctrl+B, "G then H"), one `<kbd part="key">`
@@ -413,7 +415,7 @@ export function defineKeybinding(win) {
       this.#bindings = u?.bindings ?? null;
       if (!this.shadowRoot) {
         const root = this.attachShadow({mode: 'open'});
-        try { const s = new win.CSSStyleSheet(); s.replaceSync(KB_SHEET); root.adoptedStyleSheets = [...(u?.css.shadow ?? []), s]; } catch { /* older engines: unstyled */ }
+        try { root.adoptedStyleSheets = [x3Norm(root), x3Kbd(root), KB_SHEET(root)]; } catch { /* older engines: unstyled */ } // one <kbd> per chord
       }
       if (this.#bindings) this.#offs.push(this.#bindings.bindings.onDirty(() => this.#paint()));
       this.#offs.push(defaultI18n.watch(this, () => this.#paint()));
@@ -446,7 +448,7 @@ export function defineKeybinding(win) {
   });
 }
 
-const SHEET = ':host{display:none !important}';
+const SHEET = ':host{display:none !important}', HIDE = /* @__PURE__ */ sheet(SHEET);
 const attrList = s => (s || '').split(',').map(x => x.trim()).filter(Boolean);
 
 /**
@@ -480,7 +482,7 @@ export function defineCommand({commands: fixed = null, window: win = globalThis,
     connectedCallback() {
       if (!this.shadowRoot) {
         const root = this.attachShadow({mode: 'open'}); // renders nothing; the app's `hidden` keeps its own meaning
-        try { const s = new win.CSSStyleSheet(); s.replaceSync(SHEET); root.adoptedStyleSheets = [s]; }
+        try { root.adoptedStyleSheets = [HIDE(root)]; }
         catch { root.innerHTML = `<style>${SHEET}</style>`; }
       }
       this.#register();

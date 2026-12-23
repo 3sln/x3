@@ -6,7 +6,8 @@
 // element gets those as properties): it reads the value from `cell`, writes with `set(value)` and lets go on
 // `signal`. A `step` control returns a quick-pick step ({title, placeholder, sources, onPick} or, for a typed value,
 // {value, enter(text)}) instead of an element; `title` in its context names the step (a command's label).
-import {single, sheet} from '../../internal/driver.js';
+import {single} from '../../internal/driver.js';
+import {sheet} from '../../core/sheet.js';
 import {isCell} from '../../internal/cells.js';
 import {ownInput} from '../../core/owned-input.js';
 import {choiceStep, rangeStep} from '../pick/index.js';
@@ -249,8 +250,10 @@ function createFields(ui) {
       if (el?.addEventListener) api.reveal(el, ctx.signal);
       return el;
     },
-    css: {fields: sheet(ui, FIELDS_CSS)},
     dispose() { rules.length = 0; overrides.clear(); },
   };
   return api;
 }
+
+/** The adaptive controls' sheet (ranges, colour swatches, reasons): a root that shows them adopts `adaptiveFields(root)`, with core's `fields` and `switches`. */
+export const adaptiveFields = /* @__PURE__ */ sheet(FIELDS_CSS);

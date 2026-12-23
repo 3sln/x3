@@ -9,7 +9,7 @@
 // The tour offer (`tutorial="offer"`, through nook/tutorial.js) is the same bubble with a question, "Take the tour" and an ✕
 // (Not now). It is non-modal and takes no focus; its line is a polite status, said once; it sits right after the handle in tab
 // order, and Escape inside it is "Not now".
-import {sheet} from '../../internal/driver.js';
+import {sheet} from '../../core/sheet.js';
 import '../../core/callout.js'; // the bubble is a callout: its part is here before the first placement
 
 // A bubble is a callout (`ui.place` with `arrow`): one SVG shape behind it draws the card and its arrow, which aims at the handle's
@@ -44,7 +44,7 @@ const make = (doc, tag, cls) => { const e = doc.createElement(tag); if (cls) e.c
  */
 export function bubble(nook, ui, {label, go, paused = () => false, placement = () => nook.placement, onClose}) {
   const doc = ui.doc, root = nook.root, offs = [];
-  { const s = sheet(ui, HINT_CSS); if (!root.adoptedStyleSheets.includes(s)) root.adoptedStyleSheets = [...root.adoptedStyleSheets, s]; }
+  { const s = HINT_SHEET(ui.doc); if (!root.adoptedStyleSheets.includes(s)) root.adoptedStyleSheets = [...root.adoptedStyleSheets, s]; }
   const pop = make(doc, 'div', go ? 'hint offer' : 'hint'), line = make(doc, 'p'), x = make(doc, 'button', 'x');
   pop.setAttribute('popover', 'manual');
   pop.dataset.x3Layer = 'none';
@@ -93,7 +93,7 @@ export function bubble(nook, ui, {label, go, paused = () => false, placement = (
 
 /** The first-run banner (the frame calls this when the nook is up, not yet found, and the hint is on); `own` is the app's text. */
 export function hint(nook, ui, own) {
-  if (!nook.handle || nook.prefs.hinted) return;
+  if (!nook.handle || nook.prefs.hinted || !ui.doc.defaultView) return; // loaded late: the document may have lost its window
   const T = (s, p) => nook.t(s, p), touch = ui.env().touch, root = nook.root;
   // a surface the person opened: found (the frame stores it); the tour: it waits, hidden, until the tour marks it found
   let tour = false;
@@ -150,3 +150,6 @@ export function offer(nook, ui, {text, go, no, answer, onGone}) {
   }));
   return b;
 }
+
+// the sheets (one copy per document)
+const HINT_SHEET = /* @__PURE__ */ sheet(HINT_CSS);

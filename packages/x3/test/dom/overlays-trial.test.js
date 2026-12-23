@@ -4,6 +4,7 @@ import {executeServerCommand, sendKeys} from '@web/test-runner-commands';
 import {install} from '../../src/core/install.js';
 import {fillMenu} from '../../src/core/menu.js';
 import {showAria} from '../../src/core/keys-display.js';
+import * as x3css from '../../src/core/sheets.js';
 
 const FIREFOX = navigator.userAgent.includes('Firefox');
 const MAC = /Mac|iPhone|iPad/.test(navigator.platform || navigator.userAgent);
@@ -125,10 +126,10 @@ describe('trial: menu items are styled in any host (D2, design-menu-slotted-styl
     await check(host.lastElementChild, 'light');
   });
 
-  it('inside a shadow root that adopts norm + base', async () => {
+  it('inside a shadow root that adopts the menu\'s sheets', async () => {
     const sh = mk('<div></div>');
     const root = sh.attachShadow({mode: 'open'});
-    root.adoptedStyleSheets = [ui.css.norm, ui.css.base];
+    root.adoptedStyleSheets = [x3css.norm(ui.doc), x3css.states(ui.doc), x3css.focus(ui.doc), x3css.kbd(ui.doc), x3css.menu(ui.doc)];
     root.innerHTML = '<x3-menu></x3-menu>';
     await check(root, 'shadow');
   });
@@ -270,7 +271,7 @@ describe('trial: phone sheets (direction 3 and 4)', () => {
   });
 
   it('checkbox rows in overlays get the touch hit size on coarse pointers', () => {
-    const text = [...ui.css.base.cssRules].map(r => r.cssText).join('\n');
+    const text = [...x3css.fields(ui.doc).cssRules].map(r => r.cssText).join('\n');
     expect(text).to.match(/pointer: ?coarse[\s\S]*label:has[\s\S]*min-block-size: ?var\(--x3-hit\)/);
   });
 

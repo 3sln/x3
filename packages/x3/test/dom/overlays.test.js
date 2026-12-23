@@ -3,6 +3,7 @@ import {executeServerCommand, sendKeys} from '@web/test-runner-commands';
 import {install} from '../../src/core/install.js';
 import {i18n} from '../../src/core/i18n.js';
 import {fillMenu} from '../../src/core/menu.js';
+import * as x3css from '../../src/core/sheets.js';
 
 // Real input: Chromium gets CDP touch, Firefox a real mouse (see web-test-runner.config.mjs).
 const FIREFOX = navigator.userAgent.includes('Firefox');
@@ -49,8 +50,7 @@ afterEach(async () => {
 });
 
 describe('install wiring', () => {
-  it('registers the sheets, the elements and the services', () => {
-    for (const n of ['popover', 'tooltip']) expect(ui.css[n], n).to.be.instanceOf(CSSStyleSheet);
+  it('registers the elements and the services', () => {
     for (const n of ['x3-popover', 'x3-menu', 'x3-dialog', 'x3-tooltip']) expect(customElements.get(n), n).to.be.a('function');
     expect(ui.dialog).to.be.a('function');
     expect(ui.confirm).to.be.a('function');
@@ -73,7 +73,10 @@ describe('install wiring', () => {
     install(f2.contentDocument);
     expect(f2.contentWindow.customElements.get('x3-menu')).to.be.a('function');
     expect(() => copy.install(f2.contentDocument)).to.not.throw();
-    expect(u2.css.popover).to.be.instanceOf(f2.contentWindow.CSSStyleSheet);
+    const m2 = f2.contentDocument.createElement('x3-popover');
+    f2.contentDocument.body.append(m2);
+    for (const s of m2.shadowRoot.adoptedStyleSheets) expect(s).to.be.instanceOf(f2.contentWindow.CSSStyleSheet);
+    expect(m2.shadowRoot.adoptedStyleSheets.length).to.equal(4);
     f.remove(); f2.remove();
   });
 
@@ -248,7 +251,7 @@ describe('x3-popover', () => {
     p.show(a);
     await frames();
     const surf = p.shadowRoot.querySelector('.surface');
-    const rules = [...ui.css.popover.cssRules].map(r => r.cssText).join('');
+    const rules = [...p.shadowRoot.adoptedStyleSheets.at(-1).cssRules].map(r => r.cssText).join(''); // the popover's own
     expect(rules).to.include('forced-colors');
     forced = true;
     const emulated = await executeServerCommand('media', {forcedColors: 'active'}).then(() => true, () => false);
@@ -625,8 +628,9 @@ describe('ui.dialog and x3-dialog', () => {
   });
 
   it('forced colours: the dialog and its grip keep a boundary', () => {
-    const base = [...ui.css.base.cssRules].map(r => r.cssText).join('');
-    expect(base).to.match(/forced-colors[\s\S]*dialog/);
+    const text = sheet => [...sheet.cssRules].map(r => r.cssText).join('');
+    expect(text(x3css.surfaces(ui.doc))).to.match(/forced-colors[\s\S]*dialog/);
+    expect(text(x3css.grip(ui.doc))).to.match(/forced-colors[\s\S]*x3-grip/);
   });
 });
 

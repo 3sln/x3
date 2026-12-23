@@ -12,6 +12,7 @@ import {dodoFor, defaultLoads} from '../../src/internal/dodo.js';
 import {dodo as makeDodo} from '@3sln/dodo';
 import preferencesDemo from '../../../../deck/demos/preferences.js';
 import fieldsDemo from '../../../../deck/demos/adaptive-fields.js';
+import {adaptiveFields} from '../../src/compositions/adaptive-fields/index.js';
 
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 // real input: a touch tap in Chromium (CDP), a real mouse click in Firefox (Playwright has no touch injection there)
@@ -75,8 +76,8 @@ describe('fields: built-in controls', () => {
     input.dispatchEvent(new Event('change'));
     expect(out).to.deep.equal([2]);
     // the readout reserves its widest value, so neither it nor the slider moves while the value changes
-    document.adoptedStyleSheets = [...document.adoptedStyleSheets, fl.css.fields];
-    offs.push(() => { document.adoptedStyleSheets = document.adoptedStyleSheets.filter(x => x !== fl.css.fields); });
+    document.adoptedStyleSheets = [...document.adoptedStyleSheets, adaptiveFields(document)];
+    offs.push(() => { document.adoptedStyleSheets = document.adoptedStyleSheets.filter(x => x !== adaptiveFields(document)); });
     const box = () => { const a = input.getBoundingClientRect(), o = r.querySelector('output').getBoundingClientRect(); return [a.left, a.width, o.width]; };
     const at = v => { input.value = v; input.dispatchEvent(new Event('input')); return box(); };
     const first = at('0.5');

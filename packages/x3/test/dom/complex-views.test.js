@@ -5,6 +5,8 @@ import {expect} from 'chai';
 import {sendKeys, sendMouse, setViewport} from '@web/test-runner-commands';
 import {install} from '../../src/core/install.js';
 import complexViews from '../../../../deck/demos/complex-views.js';
+import * as x3css from '../../src/core/sheets.js';
+import {anim} from '../../src/core/motion.js';
 
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const frames = (n = 3) => new Promise(r => { const f = () => (n-- > 0 ? requestAnimationFrame(f) : r()); f(); });
@@ -22,7 +24,7 @@ async function mount({phone = false, shadow = false, width = 760} = {}) {
   host.style.cssText = `position:absolute;top:0;left:0;inline-size:${width}px;background:Canvas;color:CanvasText`;
   document.body.append(host);
   const root = shadow ? host.attachShadow({mode: 'open'}) : host;
-  if (shadow) { const ui = install(document); root.adoptedStyleSheets = [ui.css.norm, ui.css.base, ui.css.anim]; }
+  if (shadow) { const ui = install(document); root.adoptedStyleSheets = [...x3css.SHEETS.map(s => s(ui.doc)), anim(ui.doc)]; } // a demo panel: every core sheet
   const panels = [];
   complexViews({
     property: (name, o = {}) => ({subscribe: fn => { fn(name === 'Phone width' ? phone : o.defaultValue); return {unsubscribe() {}}; }}),

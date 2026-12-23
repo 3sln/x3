@@ -7,6 +7,7 @@ import {install} from '../../src/core/install.js';
 import {backStep} from '../../src/internal/back.js';
 import {install as installKeymap} from '../../src/compositions/keymap/index.js';
 import {install as installFeedback} from '../../src/compositions/feedback/index.js';
+import * as x3css from '../../src/core/sheets.js';
 
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const frames = (n = 3) => new Promise(r => { const f = () => (n-- > 0 ? requestAnimationFrame(f) : r()); f(); });
@@ -388,7 +389,7 @@ describe('the base sheet', () => {
     const f = document.createElement('iframe');
     document.body.append(f);
     made.push(f);
-    install(f.contentDocument, {norm: false});
+    install(f.contentDocument, {sheets: x3css.SHEETS.filter(s => s !== x3css.norm)});
     f.contentDocument.body.innerHTML = '<button class="x3-quiet" id="b">x</button><x3-menu id="m"></x3-menu>';
     await frames(2);
     const css = n => getComputedStyle(f.contentDocument.getElementById(n)).getPropertyValue('-webkit-tap-highlight-color');

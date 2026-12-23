@@ -3,8 +3,7 @@ import lab from '../demos/nook-lab.js';
 
 // Dev-only page: mounts the lab demo with a minimal stand-in for the deck-demo driver
 // (panel and property). Not part of the deck: no card, no search entry, not in the build.
-const ui = install(document, {dev: true});
-document.adoptedStyleSheets = [ui.css.norm, ui.css.base, ui.css.anim].filter(Boolean);
+install(document, {dev: true}); // the page's sheets
 
 const driver = {
   panel(_name, render) {

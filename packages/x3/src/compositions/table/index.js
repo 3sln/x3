@@ -6,8 +6,10 @@
 //
 // It renders and dispatches only: `rows`, `sort` and `selection` are Cells (or plain values) the app owns, and every
 // change is an event the app answers: x3-sort {column, direction}, x3-selection {ids}, x3-action {action, ids},
-// x3-open {id}. `install(ui)` defines the element and returns {css: {table}, dispose()}.
-import {single, sheet, uiOf, driverOf} from '../../internal/driver.js';
+// x3-open {id}. `install(ui)` defines the element and returns {dispose()}.
+import {single, uiOf, driverOf} from '../../internal/driver.js';
+import {sheet} from '../../core/sheet.js';
+import {norm as x3Norm, density as x3Density, states as x3States, focus as x3Focus, buttons as x3Buttons, fields as x3Fields, hidden as x3Hidden, menu as x3Menu} from '../../core/sheets.js';
 import {isCell, ready} from '../../internal/cells.js';
 import {i18n, localeOf} from '../../core/i18n.js';
 import {hover} from '../../core/tokens.js';
@@ -77,7 +79,7 @@ ${hover('.sort:hover::after{opacity:.4}')}
 `;
 
 export function install(ui, options = {}) {
-  return single('table', ui, options, () => ({css: {table: sheet(ui, TABLE_CSS)}, dispose() {}}), define);
+  return single('table', ui, options, () => ({dispose() {}}), define);
 }
 
 const val = v => (isCell(v) ? (ready(v) ? v.getValue() : undefined) : v);
@@ -133,7 +135,8 @@ function define(win) {
 
     connectedCallback() {
       const ui = uiOf(this);
-      this.#root.adoptedStyleSheets = [...(ui?.css.shadow ?? []), driverOf('table', this)?.css.table].filter(Boolean);
+      const r = this.#root; // the compact bar (density), selection, the role buttons and checkboxes, a row's press and long-press (menu)
+      r.adoptedStyleSheets = [x3Norm(r), x3Density(r), x3States(r), x3Focus(r), x3Buttons(r), x3Fields(r), x3Hidden(r), x3Menu(r), TABLE_SHEET(r)];
       this.#rm = ui && rowMenu(ui, this.#body, tr => this.#items(tr), {rows: 'tr[data-key]', label: tr => this.#labelOf(tr)}); // "⋯", right-click, long-press, Shift+F10
       this.#unwatch = i18n.watch(this, () => this.#queue());
       this.#watch();
@@ -340,3 +343,6 @@ function define(win) {
     }
   });
 }
+
+// the sheets (one copy per document)
+const TABLE_SHEET = /* @__PURE__ */ sheet(TABLE_CSS);

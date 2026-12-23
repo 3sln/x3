@@ -6,7 +6,7 @@
 // picks the nearest spot to the finger, `commit()` on release, `cancel()` when the gesture is interrupted).
 // `open(nook, 'move', {ui})` is the keyboard and mouse way (Move nook in the nook's options): arrows move to the
 // spot lying that way, Tab cycles, Enter places it, Escape cancels; a click on an outline places it there.
-import {sheet} from '../../internal/driver.js';
+import {sheet} from '../../core/sheet.js';
 import {NAMES, nearest, step, cycle} from './position.js';
 
 export const MOVE_CSS = `
@@ -33,7 +33,7 @@ export const MOVE_CSS = `
 export function begin(nook, {ui, caption, click = false, onTarget}) {
   if (!nook.movable) return null;
   const doc = ui.doc, win = ui.win, root = nook.root, from = nook.position, spots = nook.spots, handle = nook.handle;
-  const css = sheet(ui, MOVE_CSS);
+  const css = MOVE_SHEET(ui.doc);
   if (!root.adoptedStyleSheets.includes(css)) root.adoptedStyleSheets = [...root.adoptedStyleSheets, css];
   const el = (cls, parent, pos) => {
     const e = doc.createElement('div');
@@ -137,3 +137,6 @@ export function open(nook, view, {ui}) {
   on('blur', e => { if (e.target === win) finish(false); }); // the window lost focus (not just a field)
   return {get isOpen() { return !done; }, close: () => finish(false)};
 }
+
+// the sheets (one copy per document)
+const MOVE_SHEET = /* @__PURE__ */ sheet(MOVE_CSS);

@@ -7,7 +7,7 @@
 //
 // Geometry (`tail`, `solveCallout`) is pure: numbers in, numbers out, unit-tested under Node and Bun.
 import {solve, parsePlacement, visibleRect, useCallout} from './place.js';
-import {componentCss} from './tokens.js';
+import {sheet} from './sheet.js';
 
 const OPPOSITE = {top: 'bottom', bottom: 'top', left: 'right', right: 'left'};
 const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
@@ -70,13 +70,14 @@ export function solveCallout({placement = 'bottom', arrow = {}, rtl = false, fli
   return best;
 }
 
-const SVG = 'http://www.w3.org/2000/svg', shapes = new WeakMap(), sheets = new WeakMap();
+const SVG = 'http://www.w3.org/2000/svg', shapes = new WeakMap();
 // The surface's look comes from tokens; a component sets --x3-arrow-bg (and may set --x3-arrow-line, --x3-arrow-shadow). It keeps
 // inside the safe area: its scroll-margin (no layout effect) is what the placement keeps clear of, and a component may grow it.
 const CSS = `:where(.x3-arrow){position:absolute;inset:0;inline-size:100%;block-size:100%;overflow:visible;z-index:-1;pointer-events:none;
 fill:var(--x3-arrow-bg,var(--x3-surface-float));stroke:var(--x3-arrow-line,none);filter:var(--x3-arrow-shadow,drop-shadow(0 1px 2px rgb(0 0 0/.12)) drop-shadow(0 6px 12px rgb(0 0 0/.16)));
 scroll-margin:var(--x3-inset-top) var(--x3-inset-right) var(--x3-inset-bottom) var(--x3-inset-left)}
 @media (forced-colors:active){.x3-arrow{fill:Canvas;stroke:CanvasText;filter:none}}`;
+const ARROW = /* @__PURE__ */ sheet(CSS); // one copy per document (a second document in the window gets its own)
 
 /**
  * Draw `el`'s surface: the box (its measured size and `border-radius`) with the arrow `t` (a `tail` result, or null for the box
@@ -84,8 +85,8 @@ scroll-margin:var(--x3-inset-top) var(--x3-inset-right) var(--x3-inset-bottom) v
  */
 export function drawArrow(el, t, x = 0, y = 0) {
   const doc = el.ownerDocument, win = doc.defaultView, host = el.shadowRoot || el, root = host.getRootNode();
-  let svg = shapes.get(el), s = sheets.get(win);
-  if (!s) { s = new win.CSSStyleSheet(); s.replaceSync(componentCss(CSS)); sheets.set(win, s); }
+  let svg = shapes.get(el);
+  const s = ARROW(root);
   if (!root.adoptedStyleSheets.includes(s)) root.adoptedStyleSheets = [...root.adoptedStyleSheets, s];
   if (!svg) {
     svg = doc.createElementNS(SVG, 'svg');

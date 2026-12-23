@@ -46,6 +46,8 @@ import tableDemo from '../../../../deck/demos/table.js';
 import statusDemo from '../../../../deck/demos/status.js';
 import rowMenuDemo from '../../../../deck/demos/row-menu.js';
 import connectionDemo from '../../../../deck/demos/connection.js';
+import * as x3css from '../../src/core/sheets.js';
+import {anim} from '../../src/core/motion.js';
 
 const DEMOS = {commands, 'app-context-flags': appContextFlags, 'complex-views': complexViews, dialog, gesture, i18n: i18nDemo, icons, install: installDemo, keymap: keymapDemo, menu, 'menu-grid': menuGrid, motion, nook, 'nook-desktop': nookDesktop, 'nook-touch': nookTouch, 'nook-lab': nookLab, 'place-basic': placeBasic,
   'command-palette': commandPalette, pick, popover, 'theme-playground': themePlayground, toast, tour: tourDemo, tokens, tooltip, toolbar, 'app-search': appSearch, 'adaptive-fields': adaptiveFields, select: selectDemo, preferences: preferencesDemo, feedback: feedbackDemo, 'owned-input': ownedInput, 'server-page': serverPage, table: tableDemo, 'row-menu': rowMenuDemo, status: statusDemo, connection: connectionDemo};
@@ -94,7 +96,7 @@ async function mount(demo, mode, props) {
   let root = host;
   if (mode.shadow) {
     root = host.attachShadow({mode: 'open'});
-    root.adoptedStyleSheets = [ui.css.norm, ui.css.base, ui.css.anim];
+    root.adoptedStyleSheets = [...x3css.SHEETS.map(s => s(ui.doc)), anim(ui.doc)]; // a demo panel: every core sheet
   }
   const d = driverFor(props);
   demo(d);

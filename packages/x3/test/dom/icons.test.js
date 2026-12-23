@@ -50,7 +50,7 @@ describe('icons: wiring', () => {
     const {ui, win} = await frame();
     expect(ui.icons).to.be.an('object');
     for (const m of ['registerSet', 'define', 'preload', 'refresh', 'status', 'registerShard']) expect(ui.icons[m], m).to.be.a('function');
-    expect(ui.css.icon).to.be.instanceOf(win.CSSStyleSheet);
+    expect(ui).to.not.have.property('css');
     expect(win.customElements.get('x3-icon')).to.be.a('function');
     expect(ui.icons.names.length).to.be.at.least(94);
   });

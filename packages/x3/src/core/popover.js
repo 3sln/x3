@@ -14,6 +14,8 @@
 import {place} from './place.js';
 import {focusTo} from './focus.js';
 import {i18n} from './i18n.js';
+import {sheet} from './sheet.js';
+import {norm as x3Norm, focus as x3Focus, grip as x3Grip} from './sheets.js';
 
 export const KEY = Symbol.for('@3sln/x3');
 /** The `ui` installed for the node's document (an element anywhere, in a shadow root too, or the document itself), or null. */
@@ -64,6 +66,7 @@ export const POPOVER_CSS = `
   .surface{border:1px solid CanvasText;background:Canvas;color:CanvasText;box-shadow:none}
 }
 `;
+const POPOVER = /* @__PURE__ */ sheet(POPOVER_CSS); // the element's own
 
 export function makePopover(win) {
   return class X3Popover extends win.HTMLElement {
@@ -84,7 +87,6 @@ export function makePopover(win) {
     }
 
     /** Sheet names this element adopts after `base`. */
-    get sheetNames() { return ['popover']; }
     /** Re-render locale-dependent chrome text (called on connect and on i18n refresh). */
     refreshText() {
       const label = this.getAttribute('label');
@@ -102,7 +104,8 @@ export function makePopover(win) {
       const ui = uiOf(this);
       if (ui && !this.#ready) {
         this.#ready = true;
-        this.shadowRoot.adoptedStyleSheets = [...ui.css.shadow, ...this.sheetNames.map(n => ui.css[n])].filter(Boolean);
+        const r = this.shadowRoot;
+        r.adoptedStyleSheets = [x3Norm(r), x3Focus(r), x3Grip(r), POPOVER(r)]; // the surface and its grip button
         this.#unwatch = ui.i18n.watch(this, () => this.refreshText());
       }
       this.refreshText();

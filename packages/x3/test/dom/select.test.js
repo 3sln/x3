@@ -8,6 +8,9 @@ import {cell} from '../../src/internal/cells.js';
 import selectDemo from '../../../../deck/demos/select.js';
 import preferencesDemo from '../../../../deck/demos/preferences.js';
 import toolbarDemo from '../../../../deck/demos/toolbar.js';
+import * as x3css from '../../src/core/sheets.js';
+import {anim} from '../../src/core/motion.js';
+import {adaptiveFields} from '../../src/compositions/adaptive-fields/index.js';
 
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const frames = (n = 3) => new Promise(r => { const f = () => (n-- > 0 ? requestAnimationFrame(f) : r()); f(); });
@@ -57,8 +60,8 @@ describe('select: the element and its trigger', () => {
   it('install(ui) defines <x3-select> and returns one driver with its sheet', () => {
     expect(customElements.get('x3-select')).to.be.a('function');
     expect(installSelect(ui)).to.equal(drv);
-    expect(drv.css.select).to.be.instanceOf(CSSStyleSheet);
-    expect(mk(FRUIT).shadowRoot.adoptedStyleSheets.includes(drv.css.select)).to.equal(true);
+    expect(drv).to.not.have.property('css');
+    expect([...mk(FRUIT).shadowRoot.adoptedStyleSheets.at(-1).cssRules].some(r => /\.trigger/.test(r.cssText)), 'its own sheet last').to.equal(true);
   });
 
   it('the trigger is a combobox with aria-haspopup, aria-expanded and aria-controls into the listbox', async () => {
@@ -699,7 +702,7 @@ describe('select: forced colours and theming', () => {
   });
 
   it('hard-coded colours are absent: the sheet uses tokens and system colours only', () => {
-    const css = [...drv.css.select.cssRules].map(r => r.cssText).join('\n');
+    const css = [...mk(FRUIT).shadowRoot.adoptedStyleSheets.at(-1).cssRules].map(r => r.cssText).join('\n');
     expect(css).to.not.match(/#[0-9a-f]{3,8}\b|rgb\(|hsl\(|color-mix/i);
   });
 });
@@ -796,7 +799,7 @@ describe('select: in a toolbar and in fields', () => {
     document.body.append(wrap);
     made.push(wrap);
     const fl = fields;
-    if (!document.adoptedStyleSheets.includes(fl.css.fields)) document.adoptedStyleSheets = [...document.adoptedStyleSheets, fl.css.fields];
+    if (!document.adoptedStyleSheets.includes(adaptiveFields(document))) document.adoptedStyleSheets = [...document.adoptedStyleSheets, adaptiveFields(document)];
     const mkc = (f, v) => fl.control(f, {cell: cell(v), set() {}, surface: 'panel'});
     const els = [mkc({id: 't', label: 'T', type: 'text'}, 'x'), mkc({id: 'n', label: 'N', type: 'number'}, 1), mkc({id: 'c', label: 'C', type: 'choice', options: FRUIT}, 'apple'),
       mkc({id: 'r', label: 'R', type: 'range', min: 0, max: 10}, 3), mkc({id: 'k', label: 'K', type: 'color'}, '#336699')];
@@ -1082,7 +1085,7 @@ describe('select: the deck demo', () => {
       document.body.append(host);
       made.push(host);
       const sr = host.attachShadow({mode: 'open'});
-      sr.adoptedStyleSheets = [ui.css.norm, ui.css.base, ui.css.anim];
+      sr.adoptedStyleSheets = [...x3css.SHEETS.map(s => s(ui.doc)), anim(ui.doc)]; // a demo panel: every core sheet
       const panels = [];
       selectDemo({panel: (n, fn) => panels.push(fn)});
       const ac = new AbortController();

@@ -9,7 +9,8 @@
 // Fully keyboard operable: Tab to a row's buttons, Enter or Space to start, press the shortcut, Escape cancels.
 // Recording needs a keyboard: without a fine pointer, and until the session has seen a key (km.keyboard), the recorders are
 // aria-disabled (still focusable) and say why when pressed.
-import {sheet} from '../../internal/driver.js';
+import {sheet} from '../../core/sheet.js';
+import {norm as x3Norm, states as x3States, focus as x3Focus, kbd as x3Kbd, buttons as x3Buttons, fields as x3Fields, details as x3Details, hidden as x3Hidden} from '../../core/sheets.js';
 import {chips, toData} from '../../core/flags.js';
 import {backStep} from '../../internal/back.js';
 import {hover} from '../../core/tokens.js';
@@ -86,7 +87,8 @@ const unpick = ({mode, terms}) => ({[mode]: Object.entries(terms).filter(([, v])
 export function mount(el, ui, km, {dodo: {h, reconcile}}) {
   const doc = el.ownerDocument, win = doc.defaultView, kb = ui.bindings;
   const root = el.shadowRoot ?? el.attachShadow({mode: 'open'});
-  root.adoptedStyleSheets = [...ui.css.shadow, sheet(ui, EDITOR_CSS)];
+  const r = root;
+  r.adoptedStyleSheets = [x3Norm(r), x3States(r), x3Focus(r), x3Kbd(r), x3Buttons(r), x3Fields(r), x3Details(r), x3Hidden(r), EDITOR_SHEET(r)];
   const main = doc.createElement('div'), status = doc.createElement('p');
   status.className = 'x3-sr-only';
   status.setAttribute('role', 'status');
@@ -484,3 +486,6 @@ export function mount(el, ui, km, {dodo: {h, reconcile}}) {
     back(target);
   }
 }
+
+// the sheets (one copy per document)
+const EDITOR_SHEET = /* @__PURE__ */ sheet(EDITOR_CSS);

@@ -5,7 +5,8 @@
 // search embedded (the search driver, else a filter over the commands): while a query is active the grid gives way to its detailed results. Unavailable
 // commands stay in the grid, dimmed, with their reason. Back, Backspace (outside a text field with text) and Android Back go
 // back one level (a step, the results, a tile's card). Escape clears a typed query first, and otherwise (in a step too) closes.
-import {sheet, turn} from '../../internal/driver.js';
+import {turn} from '../../internal/driver.js';
+import {sheet} from '../../core/sheet.js';
 import {restoreFocus} from '../../core/popover.js';
 import {focusTo} from '../../core/focus.js';
 import {fillMenu} from '../../core/menu.js';
@@ -94,7 +95,7 @@ export function open(nook, view, {ui, from, anchor, placement, find}) {
 
 function build(nook, ui) {
   const doc = ui.doc, root = nook.root, T = s => nook.t(s), cmds = ui.commands, win = ui.win;
-  const css = sheet(ui, MENU_CSS);
+  const css = MENU_SHEET(ui.doc);
   if (!root.adoptedStyleSheets.includes(css)) root.adoptedStyleSheets = [...root.adoptedStyleSheets, css];
   const pop = doc.createElement('x3-popover');
   pop.className = 'menu';
@@ -155,7 +156,7 @@ function build(nook, ui) {
       });
     if (!search) offs.push(p.track(cmds));
     const pr = p.host.shadowRoot;
-    pr.adoptedStyleSheets = [...pr.adoptedStyleSheets, sheet(ui, FLAT)];
+    pr.adoptedStyleSheets = [...pr.adoptedStyleSheets, FLAT_SHEET(ui.doc)];
     p.input.addEventListener('input', empty);
     // Escape clears a typed query (the grid returns); otherwise, in a step too, it closes the menu
     pk.addEventListener('keydown', e => { if (e.key === 'Escape' && !e.isComposing) { e.preventDefault(); e.stopPropagation(); finding && !pick.step ? up() : close(); } }, true);
@@ -434,3 +435,7 @@ function build(nook, ui) {
     dispose() { offs.splice(0).forEach(f => f()); close(); off(); pick.dispose(); pop.remove(); menus.delete(nook); }, // listeners first: nothing paints into a window that is going away
   };
 }
+
+// the sheets (one copy per document)
+const MENU_SHEET = /* @__PURE__ */ sheet(MENU_CSS);
+const FLAT_SHEET = /* @__PURE__ */ sheet(FLAT);

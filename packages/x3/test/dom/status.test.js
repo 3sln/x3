@@ -1,6 +1,6 @@
 // P5.107: status pieces. Badges, callouts, progress bars and spinners, meters (with a segmented usage bar) and the
 // content state, styled by the status sheet: on a server-rendered page with no script, in a document that installed
-// @3sln/x3/status, and in a shadow root there that adopts ui.css.shadow; then the page kit's dismiss, the
+// @3sln/x3/status, and in a shadow root there that adopts the status sheet itself (P5.111); then the page kit's dismiss, the
 // accessible values, and a connection state's action through a command and a toast.
 // P5.109: the status sheet is opt-in (core has none of it) and its colours are theme tokens; a meter near its limit is
 // amber and red only at it.
@@ -10,12 +10,13 @@ import {ssr} from '../../src/ssr/index.js';
 import {page} from '../../src/page/index.js';
 import {install} from '../../src/core/install.js';
 import {install as installToast} from '../../src/compositions/toast/index.js';
-import {install as installStatus} from '../../src/compositions/status/index.js';
+import {install as installStatus, status as statusSheet} from '../../src/compositions/status/index.js';
 import statusDemo from '../../../../deck/demos/status.js';
+import * as x3css from '../../src/core/sheets.js';
 
 const frames = [], kits = [];
 // where the pieces render: 'server' (ssr.head({status: true}), no script), 'installed' (install(document) and the status
-// entry's install(ui)), 'shadow' (the same, the pieces in a shadow root that adopts ui.css.shadow); `head` overrides the head
+// entry's install(ui)), 'shadow' (the same, the pieces in a shadow root that adopts the sheets it uses and statusSheet(root)); `head` overrides the head
 let MODE = 'server';
 const MODES = ['server', 'installed', 'shadow'];
 /** A page in an iframe with `body`, rendered as MODE says. `root` is where the pieces are. */
@@ -36,7 +37,7 @@ async function frame(body = '', {width = 900, dir = 'ltr', mode = MODE, head, st
     kits.push({dispose: () => { st?.dispose(); ui.dispose(); }});
     if (mode === 'shadow') {
       root = doc.getElementById('host').attachShadow({mode: 'open'});
-      root.adoptedStyleSheets = ui.css.shadow;
+      root.adoptedStyleSheets = [x3css.norm(root), x3css.buttons(root), x3css.icons(root), ...(st ? [statusSheet(root)] : [])]; // the pieces' actions and server icons
       root.innerHTML = body;
     }
   }
@@ -294,10 +295,10 @@ describe('status pieces with script', () => {
     expect(win.document).to.equal(doc);
   });
 
-  it('a badge and a meter in a shadow root that adopts ui.css.shadow', async () => {
+  it('a badge and a meter in a shadow root that adopts statusSheet(root)', async () => {
     const ui = install(document), st = installStatus(ui), host = document.createElement('div'), root = host.attachShadow({mode: 'open'});
     kits.push(st);
-    root.adoptedStyleSheets = ui.css.shadow;
+    root.adoptedStyleSheets = [statusSheet(root)];
     root.innerHTML = ssr.badge('Active', {tone: 'success'}) + ssr.meter({label: 'Seats', value: 3, max: 10, id: 'm'});
     document.body.append(host);
     try {
@@ -371,7 +372,7 @@ describe('P5.109: the status sheet is opt-in; its colours are the theme\'s', () 
   it('with no status entry installed, core has no .x3-badge rule, but the tokens resolve', async () => {
     const {doc, ui, $, cs} = await frame(PIECES, {mode: 'installed', status: false});
     expect(selectors(doc.adoptedStyleSheets).filter(s => /x3-(badge|callout|meter|spinner|tone-warning)|meter|progress/.test(s)), 'no status rule in the document').to.deep.equal([]);
-    expect(selectors(ui.css.shadow).filter(s => /x3-badge/.test(s)), 'nor in ui.css.shadow').to.deep.equal([]);
+    expect(selectors(x3css.SHEETS.map(s => s(doc))).filter(s => /x3-badge/.test(s)), 'nor in any of core\'s sheets').to.deep.equal([]);
     expect(cs('.x3-badge', 'display'), 'an unstyled span').to.equal('inline');
     expect(cs('.x3-meter', 'display')).to.equal('block');
     tokensResolve(doc);
@@ -380,29 +381,30 @@ describe('P5.109: the status sheet is opt-in; its colours are the theme\'s', () 
     tokensResolve(server.doc);
   });
 
-  it('install(ui) adopts the sheet into the document and ui.css.shadow; dispose takes it out of both', async () => {
+  it('install(ui) adopts the sheet into the document only (no shared list grows); dispose takes it out', async () => {
     const {doc, ui, cs, $} = await frame(PIECES, {mode: 'installed', status: false});
     const st = installStatus(ui);
     expect(installStatus(ui), 'one per ui').to.equal(st);
-    expect(doc.adoptedStyleSheets).to.include(st.css.status);
-    expect(ui.css.shadow).to.include(st.css.status);
+    expect(doc.adoptedStyleSheets).to.include(statusSheet(doc));
+    expect(st, 'no css field').to.not.have.property('css');
     expect(cs('.x3-badge', 'display')).to.equal('inline-flex');
     expect(cs('.x3-badge', 'background-color')).to.equal(token(doc, '--x3-warning-soft'));
     expect(cs('meter', 'appearance')).to.equal('none');
-    // a shadow root made after install adopts it through ui.css.shadow
+    // a shadow root has none of it until it adopts the sheet itself
     const host = doc.createElement('div'), root = host.attachShadow({mode: 'open'});
-    root.adoptedStyleSheets = ui.css.shadow;
+    root.adoptedStyleSheets = [x3css.norm(root)];
     root.innerHTML = PIECES;
     doc.body.append(host);
+    expect(doc.defaultView.getComputedStyle(root.querySelector('.x3-badge')).display, 'not adopted').to.equal('inline');
+    root.adoptedStyleSheets = [x3css.norm(root), statusSheet(root)];
     expect(doc.defaultView.getComputedStyle(root.querySelector('.x3-badge')).display).to.equal('inline-flex');
     st.dispose();
-    expect(doc.adoptedStyleSheets).to.not.include(st.css.status);
-    expect(ui.css.shadow).to.not.include(st.css.status);
+    expect(doc.adoptedStyleSheets).to.not.include(statusSheet(doc));
     expect(cs($('.x3-badge'), 'display')).to.equal('inline');
     expect(installStatus(ui), 'a new one after dispose').to.not.equal(st);
   });
 
-  it('a server-rendered page with the status sheet works with no script; the page kit reads it from the served style', async () => {
+  it('a server-rendered page with the status sheet works with no script; a shadow root on it adopts statusSheet(root)', async () => {
     const {doc, win, cs} = await frame(PIECES + ssr.callout({tone: 'info', text: 'New', id: 'n', dismiss: {}}));
     expect(doc.querySelectorAll('script').length).to.equal(0);
     expect(doc.querySelectorAll('style[data-x3]').length, 'one x3 style').to.equal(1);
@@ -410,16 +412,13 @@ describe('P5.109: the status sheet is opt-in; its colours are the theme\'s', () 
     expect(cs('.x3-spinner', 'animation-name')).to.equal('x3-spin');
     const k = page(doc);
     kits.push(k);
+    // a shadow root there adopts the status sheet itself
     const host = doc.createElement('div'), root = host.attachShadow({mode: 'open'});
-    root.adoptedStyleSheets = k.ui.css.shadow;
+    root.adoptedStyleSheets = [x3css.norm(root), statusSheet(root)];
     root.innerHTML = PIECES;
     doc.body.append(host);
-    expect(win.getComputedStyle(root.querySelector('.x3-badge')).backgroundColor, 'in the page kit\'s shadow sheets').to.equal(token(doc, '--x3-warning-soft'));
+    expect(win.getComputedStyle(root.querySelector('.x3-badge')).backgroundColor, 'in the shadow root').to.equal(token(doc, '--x3-warning-soft'));
     expect(win.getComputedStyle(root.querySelector('.x3-spinner')).animationName, 'its keyframes too').to.equal('x3-spin');
-    // without the status sheet in the served style, the page kit's shadow sheets have none of it
-    const bare = await frame(PIECES, {status: false}), kb = page(bare.doc);
-    kits.push(kb);
-    expect(selectors(kb.ui.css.shadow).filter(s => /x3-badge/.test(s))).to.deep.equal([]);
   });
 
   // a quota: optimum 0, low where it is worth a look, high just under the limit (the card's recipe)

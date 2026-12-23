@@ -1,3 +1,4 @@
+import {norm, buttons, fields, sheet} from '@3sln/x3';
 import {adopt} from './adopt.js';
 import {explain} from './explain.js';
 
@@ -21,17 +22,17 @@ export default driver => {
   const scheme$ = driver.property('Scheme (light, dark or blank for system)', {type: 'text', defaultValue: ''});
   const contrast$ = driver.property('More contrast', {type: 'checkbox', defaultValue: false});
   driver.panel('Density and contrast', (container, signal) => {
-    const ui = adopt(container);
+    adopt(container);
     container.innerHTML = `<style>
         .scopes{display:grid;grid-template-columns:repeat(auto-fit,minmax(14rem,1fr));gap:var(--x3-space-4);align-items:start;
           padding:var(--x3-space-3);border-radius:var(--x3-radius-2);background:var(--x3-bg);color:var(--x3-fg)}
         .scopes figure{margin:0;display:grid;gap:var(--x3-space-2)}.scopes figcaption{font-size:var(--x3-text-sm);color:var(--x3-fg-muted)}
       </style>
       <div class="scopes">${SCOPES.map(([d, label]) => `<figure style="--x3-density:${d}"><figcaption>${label}</figcaption><div class="host"></div></figure>`).join('')}</div>`;
-    const sheet = ui.sheet`${CSS}`;
+    const card = sheet(CSS);
     for (const host of container.querySelectorAll('.host')) {
       const root = host.attachShadow({mode: 'open'});
-      root.adoptedStyleSheets = [ui.css.norm, ui.css.base, sheet]; // no token sheet: tokens inherit
+      root.adoptedStyleSheets = [norm(root), buttons(root), fields(root), card(root)]; // the sheets it renders; no token sheet: tokens and the density sizes inherit
       root.innerHTML = CARD;
     }
     const {hint} = explain(container);

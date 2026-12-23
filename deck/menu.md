@@ -70,7 +70,7 @@ For list rows with a quiet "⋯" button as well, use [List rows](./?c=%2Frow-men
 
 ## Gotchas
 
-- A menu inside a shadow root needs `ui.css.base` adopted there for its item styles.
+- A menu inside a shadow root needs the `menu` sheet adopted there for its item styles (`kbd` for shortcut hints, `states` for checked marks in forced colours).
 - `keys` only shows the hint and sets `aria-keyshortcuts`; make the shortcut itself work where the item is offered.
 - Several buttons can share one menu through `popovertarget`; fill it for the right row in the button's click handler, before it opens.
 - A press outside an open menu only closes it; the thing under the press is not activated.

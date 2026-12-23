@@ -1,5 +1,5 @@
 import {adopt} from './adopt.js';
-import {install as status} from '@3sln/x3/status';
+import {install as installStatus, status} from '@3sln/x3/status';
 
 // A workspace's plan and usage page: badges on the plan, a storage warning that can be dismissed, storage by kind
 // as a segmented bar, seats and monthly sends as meters (sends near the limit: amber), and an export that shows a
@@ -7,7 +7,8 @@ import {install as status} from '@3sln/x3/status';
 let dismissed = false; // the app remembers the dismiss (here, until reload)
 export default driver => {
   driver.panel('Plan and usage', (container, signal) => {
-    adopt(container, status(adopt(container)).css.status); // the status sheet beside norm and base (the panel is a shadow root)
+    installStatus(adopt(container));
+    adopt(container, status); // the panel is a shadow root: it adopts the status sheet itself
     const app = document.createElement('div');
     app.innerHTML = `
       <style>

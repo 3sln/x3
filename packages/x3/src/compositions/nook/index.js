@@ -2,9 +2,9 @@
 // <x3-nook-frame>. The menu, nook options, and the touch and keyboard layers load
 // on demand (see frame.js).
 import {define, getOverride} from '../../core/icons-registry.js';
-import {single, sheet} from '../../internal/driver.js';
+import {single} from '../../internal/driver.js';
 import {install as adaptiveFields} from '../adaptive-fields/index.js';
-import {NOOK_CSS, defineNook, scope} from './frame.js';
+import {defineNook, scope} from './frame.js';
 import {nookPreferences} from './preferences.js';
 
 export {DEFAULTS} from './preferences.js';
@@ -12,7 +12,7 @@ export {quickSlots, menuGroups, capFor, isQuick} from './model.js';
 export {SPOTS, orientationOf, resolveSpot} from './position.js';
 
 /**
- * The nook driver for `ui`: `{frame, scope(name, defs, options), css: {frame}, dispose()}`. The nook shows and runs
+ * The nook driver for `ui`: `{frame, scope(name, defs, options), dispose()}`. The nook shows and runs
  * `ui.commands` and the preferences of `ui.prefs` with `quick`, and keeps its own options there (`nook.*`). Options, all
  * optional, are the compositions it builds on: `tutorial` (the tour from `@3sln/x3/nook/tutorial`), `toast` (messages
  * beside the nook), `keymap` (hold strip, key hints, the shortcuts editor), `palette` and `search` (what "find" opens).
@@ -38,7 +38,6 @@ export function install(ui, options = {}) {
       /** A cell: `nook.enabled`'s default (false while the connected frame has `default="off"`). */
       onByDefault: own.onByDefault,
       blocked: own.blocked,
-      css: {frame: sheet(ui, NOOK_CSS)},
       scope: (name, defs, o) => scope(ui, name, defs, o),
       /** Open the nook's menu at an element of the app (`{anchor, placement}`): see `<x3-nook-frame>.openMenu`. */
       openMenu: o => driver.frame?.openMenu(o) ?? Promise.resolve(null),

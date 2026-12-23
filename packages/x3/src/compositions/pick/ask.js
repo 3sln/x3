@@ -5,7 +5,8 @@ import {plan} from './plan.js';
 import {read} from '../../core/fields.js';
 import {focusTo} from '../../core/focus.js';
 import {cell} from '../../internal/cells.js';
-import {sheet} from '../../internal/driver.js';
+import {sheet} from '../../core/sheet.js';
+import {adaptiveFields} from '../adaptive-fields/index.js';
 
 // the pick's own chrome in a form step: the title in the bar instead of the field, the form instead of the list
 export const FORM_CSS = `
@@ -57,7 +58,7 @@ function steps(ui, fl, s, fs, values, i, done) {
 function form(ui, fl, s, {fields, more}, values, done) {
   const doc = ui.doc;
   return {
-    title: s.label, sources: [], css: [sheet(ui, FORM_CSS), fl.css.fields],
+    title: s.label, sources: [], css: [FORM_SHEET, adaptiveFields],
     form(signal, answer) {
       const h = (tag, cls, ...kids) => { const e = doc.createElement(tag); if (cls) e.className = cls; e.append(...kids); return e; };
       const el = h('form', 'x3pf'), cells = {}, typed = [];
@@ -89,3 +90,6 @@ function form(ui, fl, s, {fields, more}, values, done) {
     },
   };
 }
+
+// the sheets (one copy per document)
+const FORM_SHEET = /* @__PURE__ */ sheet(FORM_CSS);

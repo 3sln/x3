@@ -3,6 +3,8 @@ import {sendKeys, executeServerCommand} from '@web/test-runner-commands';
 import {install} from '../../src/core/install.js';
 import {install as installToolbar} from '../../src/compositions/toolbar/index.js';
 import {cell, derive} from '../../src/internal/cells.js';
+import * as x3css from '../../src/core/sheets.js';
+const own = root => root.adoptedStyleSheets.at(-1); // an element's own sheet comes last
 
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const frames = (n = 3) => new Promise(r => { const f = () => (n-- > 0 ? requestAnimationFrame(f) : r()); f(); });
@@ -27,7 +29,7 @@ function mount(inner, {width = 600, dir, shadow = false} = {}) {
   document.body.append(wrap);
   made.push(wrap);
   let root = wrap;
-  if (shadow) { root = wrap.attachShadow({mode: 'open'}); root.adoptedStyleSheets = [ui.css.norm, ui.css.base]; }
+  if (shadow) { root = wrap.attachShadow({mode: 'open'}); root.adoptedStyleSheets = x3css.SHEETS.map(s => s(ui.doc)); }
   const bar = document.createElement('x3-toolbar');
   bar.setAttribute('aria-label', 'Test');
   bar.innerHTML = inner;
@@ -42,20 +44,20 @@ const FIVE = BTN('A', 'data-priority="1"') + BTN('B', 'data-priority="5"') + BTN
 const active = root => (root.activeElement ?? document.activeElement);
 
 describe('@3sln/x3/toolbar: registration', () => {
-  it('install(ui) defines the element and returns its sheet; the bar adopts it and is a labelled toolbar', async () => {
+  it('install(ui) defines the element; the bar adopts its own sheet last and is a labelled toolbar', async () => {
     expect(customElements.get('x3-toolbar')).to.be.a('function');
-    expect(toolbar.css.toolbar).to.be.instanceOf(CSSStyleSheet);
     expect(installToolbar(ui)).to.equal(toolbar);
-    expect('toolbar' in ui.css).to.equal(false);
+    expect(toolbar).to.not.have.property('css');
     const {bar} = mount(FIVE);
     await frames(2);
-    expect(bar.shadowRoot.adoptedStyleSheets.includes(toolbar.css.toolbar)).to.equal(true);
+    expect([...own(bar.shadowRoot).cssRules].some(r => /\.more/.test(r.cssText))).to.equal(true);
     expect(bar.getAttribute('role')).to.equal('toolbar');
     expect(bar.getAttribute('aria-label')).to.equal('Test');
   });
 
   it('has a coarse-pointer rule giving controls the --x3-hit minimum', () => {
-    const rule = [...toolbar.css.toolbar.cssRules].find(r => r.conditionText?.includes('pointer: coarse') || r.conditionText?.includes('pointer:coarse'));
+    const {bar} = mount(FIVE);
+    const rule = [...own(bar.shadowRoot).cssRules].find(r => r.conditionText?.includes('pointer: coarse') || r.conditionText?.includes('pointer:coarse'));
     expect(rule, 'a (pointer:coarse) media rule').to.be.ok;
     expect(rule.cssText).to.include('--x3-hit');
     expect(rule.cssText).to.include('min-inline-size').and.to.include('min-block-size');

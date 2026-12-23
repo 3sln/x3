@@ -23,7 +23,7 @@
 // a thumb's rising arc along the row is not a turn. Slots depend only on distance, so a blind flick picks what a slow
 // drag does. Everything renders into `nook.root`, in a manual popover (top layer). With `nook.trace = true`, each step
 // fires `x3-nook-trace` on the frame (what the recogniser decided).
-import {sheet} from '../../internal/driver.js';
+import {sheet} from '../../core/sheet.js';
 import {paramsOf, read} from '../adaptive-fields/schema.js';
 import {provideFast} from '../adaptive-fields/fast.js';
 import {inwardOf, NAMES} from './position.js';
@@ -110,7 +110,6 @@ const CSS = `
 .ml .x3f-g{forced-color-adjust:none;background:Canvas;border:2px solid CanvasText;box-shadow:none}
 .ml .x3f-g::after{content:"";position:absolute;inset:auto 0 0;block-size:var(--v);background:Highlight}}
 `;
-const sheets = new WeakMap();
 // The package that owns this document (core/popover.js `uiOf`, inlined so this module stays DOM-free to import).
 const uiOf = el => el.ownerDocument?.defaultView?.[Symbol.for('@3sln/x3')]?.packages.get(el.ownerDocument) ?? null;
 const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
@@ -124,8 +123,8 @@ export default function attach(nook) {
   const S = ui.prefs, add = ['sensitivity', 'haptics'].filter(k => !S.field(`nook.${k}`)).map(k => nook.preferenceDefs[k]);
   if (add.length) offs.push(S.define(add));
 
-  const own = sheets.get(doc) ?? (() => { const s = new win.CSSStyleSheet(); s.replaceSync(CSS); sheets.set(doc, s); return s; })();
-  const css = [own, sheet(ui, provideFast(fl, ui))]; // the drag controls draw into the same layer
+  const own = OWN_SHEET(doc);
+  const css = [own, provideFast(fl, ui)(doc)]; // the drag controls draw into the same layer
   const el = (tag, cls, parent) => { const e = doc.createElement(tag); if (cls) e.className = cls; parent?.append(e); return e; };
   const icon = (key, parent) => { const i = el('x3-icon', '', parent); i.setAttribute('key', key); return i; };
   const at = (e, x, y) => { e.style.left = `${x}px`; e.style.top = `${y}px`; return e; };
@@ -509,3 +508,6 @@ export default function attach(nook) {
     },
   };
 }
+
+// the sheets (one copy per document)
+const OWN_SHEET = /* @__PURE__ */ sheet(CSS);

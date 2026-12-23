@@ -3,6 +3,7 @@ import {expect} from 'chai';
 import {executeServerCommand, sendKeys} from '@web/test-runner-commands';
 import {install} from '../../src/core/install.js';
 import {fillMenu} from '../../src/core/menu.js';
+import * as x3css from '../../src/core/sheets.js';
 
 const FIREFOX = navigator.userAgent.includes('Firefox');
 const mouse = (type, x, y) => executeServerCommand('mouse', {type, x, y});
@@ -80,7 +81,7 @@ describe('trial r2: Tab leaves a menu stack from the invoker (desktop-r2-menu-ta
   // rows like the deck's file list: focusable rows holding the invoker, and one menu shared after the list
   const setup = async () => {
     const root = mk('<div></div>').attachShadow({mode: 'open'}); // the deck's demos live in shadow roots
-    root.adoptedStyleSheets = [ui.css.norm, ui.css.base];
+    root.adoptedStyleSheets = [x3css.norm(ui.doc), x3css.focus(ui.doc), x3css.menu(ui.doc)]; // focusable rows, the menu's items
     root.innerHTML = '<ul style="list-style:none"><li tabindex="0" id="r1"><button id="b1" popovertarget="tm">more</button></li><li tabindex="0" id="r2"><button id="b2" popovertarget="tm">more</button></li></ul><x3-menu id="tm"></x3-menu><pre tabindex="0" id="code">code</pre>';
     const [b1, b2] = root.querySelectorAll('button'), [r1, r2] = root.querySelectorAll('li'), m = root.querySelector('x3-menu'), code = root.querySelector('#code');
     root.addEventListener('click', e => { if (e.target.closest('[popovertarget]')) fillMenu(m, ITEMS()); });

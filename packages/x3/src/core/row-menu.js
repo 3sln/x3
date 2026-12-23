@@ -10,6 +10,7 @@
 import {i18n} from './i18n.js';
 import {hover} from './tokens.js';
 import {focusTo} from './focus.js';
+import {sheet} from './sheet.js';
 
 // a <tr> keeps its table layout (the table styles its own rows); every row gets the "⋯" rules and the held look
 export const ROW_CSS = `:where(.x3-row:not(tr)){display:flex;align-items:center;gap:var(--x3-space-1);min-block-size:var(--x3-hit)}
@@ -18,6 +19,9 @@ export const ROW_CSS = `:where(.x3-row:not(tr)){display:flex;align-items:center;
 :where(.x3-row.x3-pressing){-webkit-user-select:none;user-select:none}
 :where(.x3-row-more){flex:none;--x3-icon-size:1rem}
 ${hover(':where(.x3-row:not(tr):hover){background:var(--x3-state-hover)}@media (pointer:fine){:where(.x3-row-more:not([aria-expanded=true])){opacity:0}:where(.x3-row:hover,.x3-row:focus-within) .x3-row-more{opacity:1}}')}`;
+/** The rows' sheet (`.x3-row`, `.x3-row-more`): `rowMenu` adopts it into the list's root; a server page or a root that shows rows without it adopts `row(root)`. */
+const ROW = /* @__PURE__ */ sheet(ROW_CSS);
+export {ROW as row};
 
 const FOCUSABLE = 'a[href],button,input,select,textarea,[tabindex]';
 const named = new WeakSet(); // the "⋯" buttons a rowMenu named (renamed on a refresh or a locale change)
@@ -29,8 +33,8 @@ const named = new WeakSet(); // the "⋯" buttons a rowMenu named (renamed on a 
  * {name}" unless it has its own `aria-label`. Returns {refresh(), dispose()}.
  */
 export function rowMenu(ui, list, menu, {rows = '.x3-row', more = '.x3-row-more', label, placement} = {}) {
-  const root = list.getRootNode(), css = ui.componentSheet(ROW_CSS);
-  if (root.adoptedStyleSheets && !root.adoptedStyleSheets.includes(css)) root.adoptedStyleSheets = [...root.adoptedStyleSheets, css];
+  const root = list.getRootNode(), css = root.adoptedStyleSheets && ROW(root);
+  if (css && !root.adoptedStyleSheets.includes(css)) root.adoptedStyleSheets = [...root.adoptedStyleSheets, css];
   const items = row => (typeof menu === 'function' ? menu(row) : menu);
   // the row's primary action (the row itself when it is a stop, as in a roving grid): focus comes back here after a long-press
   const primary = row => (row.matches('[tabindex]') ? row : [...row.querySelectorAll(FOCUSABLE)].find(n => !n.matches(more)) ?? row);

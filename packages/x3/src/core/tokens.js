@@ -4,8 +4,6 @@
 import {DEFAULT_DECLS, FORCED_DECLS} from './tokens.generated.js';
 
 export const LAYERS = '@layer x3.norm, x3.tokens, x3.base;';
-/** Prefix a component sheet (unlayered, so it wins inside its own shadow root) with the layer order. */
-export const componentCss = css => LAYERS + css;
 
 const FONT = {
   sans: 'ui-sans-serif, system-ui, sans-serif, "Apple Color Emoji", "Segoe UI Emoji", "Segoe UI Symbol", "Noto Color Emoji"',
@@ -78,7 +76,7 @@ export const DENSITY_DERIVED = `--x3-control-h:calc(2.5rem + .5rem * var(--x3-de
 --x3-pad-panel:calc(1.5rem + .5rem * min(var(--x3-density), 0) - .5rem * max(var(--x3-density), 0));`;
 
 /** The density rule, for the base layer or any shadow root. */
-export const densityCss = () => `:where(*,:host){${DENSITY_DERIVED}}`;
+/* @__NO_SIDE_EFFECTS__ */ export const densityCss = () => `:where(*,:host){${DENSITY_DERIVED}}`;
 
 // Whether the browser parses custom-property style queries; one that does not keeps its hover styles (and loses only the touch-mode guard).
 // Not a browser (SSR): unknown (null), since the text may reach any engine.
@@ -91,10 +89,10 @@ const SQ = typeof CSSStyleSheet == 'undefined' ? null : (() => { try { new CSSSt
 /** A hover style: only where something hovers (`@media (hover:hover)`, so a tap leaves no sticky hover) and not in touch mode (`install(doc, {input: 'touch'})` sets `--x3-input`, which reaches shadow roots). */
 // Server text (sq null) guards with the root attribute touch mode sets, through nesting, so it holds in an engine without style queries;
 // a shadow root that adopts it (the page kit's) hovers through `:host`.
-export const hover = (css, sq = SQ) => `@media (hover:hover){${sq === null ? `:where(:root:not([data-x3-input=touch]),:host){${css}}` : sq ? `@container not style(--x3-input:touch){${css}}` : css}}`;
+/* @__NO_SIDE_EFFECTS__ */ export const hover = (css, sq = SQ) => `@media (hover:hover){${sq === null ? `:where(:root:not([data-x3-input=touch]),:host){${css}}` : sq ? `@container not style(--x3-input:touch){${css}}` : css}}`;
 
 /** A touch style: where the media query holds (default a coarse pointer) or in touch mode, which a media query cannot see. */
-export const touch = (css, media = '(pointer:coarse)', sq = SQ) => `@media ${media}{${css}}${sq === null ? `:where(:root[data-x3-input=touch]){${css}}` : sq ? `@container style(--x3-input:touch){${css}}` : ''}`;
+/* @__NO_SIDE_EFFECTS__ */ export const touch = (css, media = '(pointer:coarse)', sq = SQ) => `@media ${media}{${css}}${sq === null ? `:where(:root[data-x3-input=touch]){${css}}` : sq ? `@container style(--x3-input:touch){${css}}` : ''}`;
 
 export const tokensCss = () => `${LAYERS}@layer x3.tokens{:root{${STATIC_TOKENS()}${DEFAULT_DECLS}${INHERITED_DEFAULTS()}}
 @media (pointer:coarse){:root{--x3-density:1;--x3-hit:2.75rem}}

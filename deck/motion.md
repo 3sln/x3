@@ -24,7 +24,7 @@ row.remove();
 .badge.bump { animation: x3-pop var(--x3-duration-3) var(--x3-ease-enter) backwards; }
 ```
 
-`ui.motion.shorthand(name)` gives that CSS value. In a shadow root, adopt `ui.css.anim` for the keyframes ([Install and styling](./?c=%2Finstall.md)).
+`ui.motion.shorthand(name)` gives that CSS value. In a shadow root, adopt `anim(root)` (`import {anim} from '@3sln/x3'`) for the keyframes ([Install and styling](./?c=%2Finstall.md)).
 
 ## The calls you use
 

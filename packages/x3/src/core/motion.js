@@ -4,6 +4,7 @@
 // `define()` rewrites live. Reduced motion swaps both. Importing is side-effect
 // free and DOM-free; the DOM is touched only inside calls.
 import {compileAnim, reduceFrames} from './motion-css.js';
+import {sheet} from './sheet.js';
 
 // Fallbacks for before the token sheet is present (the values the tokens bake).
 const TOKENS = {
@@ -15,9 +16,7 @@ const TOKENS = {
 
 const timing = (duration, easing, fill) => ({duration: `--x3-duration-${duration}`, easing: `--x3-ease-${easing}`, ...(fill && {fill})});
 const registry = new Map();
-const liveSheets = new Set(); // WeakRef<CSSStyleSheet>
 const liveApis = new Set(); // WeakRef<api>, so define() on one exposes the name on all
-const sheets = new WeakMap(); // Document -> CSSStyleSheet
 
 function register(name, frames, tim, reduced) {
   if (!Array.isArray(frames) || !frames.length) throw new TypeError(`motion: "${name}" needs an array of keyframes`);
@@ -49,34 +48,14 @@ export function animCss(options) {
   return compileAnim([...registry], options);
 }
 
-function refresh() {
-  const css = animCss();
-  for (const ref of liveSheets) {
-    const sheet = ref.deref();
-    if (sheet) sheet.replaceSync(css);
-    else liveSheets.delete(ref);
-  }
-}
+function refresh() { anim.replace(animCss()); }
 
 /**
- * The shared `anim` constructable sheet for a document, created in that
- * document's realm and kept current by `define()`. This is the seam for
- * `install()`: adopt it into the document (`adoptedStyleSheets`) and expose it
- * as `ui.css.anim` for shadow roots whose CSS names an `x3-*` animation. If the
- * server already sent the `animCss()` text, adopt only this sheet so runtime
- * `define()` reaches the page. `options.prelude` (first call per document) is
- * prepended, e.g. the `@layer x3.norm, x3.tokens, x3.base;` statement.
+ * The `anim` sheet (a `sheet`, sheet.js): every registered motion's keyframes, rewritten in every live copy by `define()`.
+ * install() adopts it into the document (alone when the server already sent its text, so runtime `define()` reaches the
+ * page); a shadow root whose CSS names an `x3-*` animation adopts `anim(root)`.
  */
-export function animSheet(doc = globalThis.document, options) {
-  let sheet = sheets.get(doc);
-  if (sheet) return sheet;
-  const Sheet = doc.defaultView?.CSSStyleSheet ?? globalThis.CSSStyleSheet;
-  sheet = new Sheet();
-  sheet.replaceSync(animCss(options));
-  sheets.set(doc, sheet);
-  liveSheets.add(new WeakRef(sheet));
-  return sheet;
-}
+export const anim = /* @__PURE__ */ sheet(() => animCss());
 
 /**
  * A motion API bound to a window (default: resolved at call time). Element
@@ -148,8 +127,6 @@ export function createMotion({window: win} = {}) {
       refresh();
       return api;
     },
-    /** `animSheet` for this window's document. */
-    sheet: (doc, options) => animSheet(doc ?? win?.document, options),
   };
   Object.defineProperty(api, '_expose', {
     value(name) {

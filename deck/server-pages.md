@@ -96,7 +96,7 @@ Without script the menu is a native popover beside its button, and the dialog a 
 - **Stepper** buttons appear and step the number, firing `input` and `change`.
 - **Dismiss**: a callout's ✕ from `ssr.callout({dismiss: {}})` appears, removes the callout and fires `x3-dismiss` (bubbling, `detail: {id}`) on it. Listen for it to remember the dismiss; with `dismiss: {action}` the ✕ posts to your server instead and works without script.
 
-The kit needs `ssr.head()` in the page: its elements' styles come from that stylesheet, and its shadow roots read their sheets from it, the status sheet included when the head has it. Call `enhance(root)` after you add server-rendered markup to the page. The kit sets up no commands, key bindings, flags or preferences, no `<x3-icon>` (draw icons with `ssr.iconSvg`), no `data-tip` tooltips, and no `ui.openMenu` or `ui.contextMenu`; calling `install(document)` later adds them all to the same `ui`.
+The kit needs `ssr.head()` in the page: the page's styles come from that stylesheet. Its elements' shadow roots adopt the sheets they render themselves, and a shadow root of yours adopts the ones it uses ([Sheets](./?c=%2Finstall.md)), `status` too for status pieces. Call `enhance(root)` after you add server-rendered markup to the page. The kit sets up no commands, key bindings, flags or preferences, no `<x3-icon>` (draw icons with `ssr.iconSvg`), no `data-tip` tooltips, and no `ui.openMenu` or `ui.contextMenu`; calling `install(document)` later adds them all to the same `ui`.
 
 ## Icons in script on the page
 

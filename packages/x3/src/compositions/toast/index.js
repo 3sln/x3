@@ -5,7 +5,9 @@
 // placed through the internal anchors seam by purpose `status`: bottom-centre of the visible viewport by
 // default, or wherever a provider such as nook answers. While an action shows, F6 moves focus to it and Mod+Z runs an Undo;
 // focus that went into a toast goes back where it was when the toast goes.
-import {single, sheet, driverOf, uiOf} from '../../internal/driver.js';
+import {single, driverOf, uiOf} from '../../internal/driver.js';
+import {sheet} from '../../core/sheet.js';
+import {norm as x3Norm} from '../../core/sheets.js';
 import {i18n} from '../../core/i18n.js';
 import {hover, touch} from '../../core/tokens.js';
 import {anchors} from '../../internal/anchors.js';
@@ -40,7 +42,7 @@ const define = win => {
     }
     connectedCallback() {
       const root = this.shadowRoot;
-      root.adoptedStyleSheets = [...(uiOf(this)?.css.shadow ?? []), driverOf('toast', this)?.css.toast].filter(Boolean);
+      root.adoptedStyleSheets = [x3Norm(root), TOAST_SHEET(root)]; // its buttons style themselves
       this.setAttribute('popover', 'manual');
       this.dataset.x3Layer = 'none'; // never a layer: it must not block keys or count as a modal
       const label = () => root.querySelector('.list').setAttribute('aria-label', i18n.text(this, tr => tr('Notifications'), 'x3'));
@@ -201,7 +203,6 @@ function createToasts(ui, {anchor} = {}) {
     clear() { for (const d of [...items]) d(); },
     /** The `<x3-toasts>` element, once the first toast has been shown. */
     get region() { return region; },
-    css: {toast: sheet(ui, TOAST_CSS)},
     dispose() {
       ui.layers.removeEventListener('change', onLayers);
       disposed = true;
@@ -215,3 +216,6 @@ function createToasts(ui, {anchor} = {}) {
     },
   };
 }
+
+// the sheets (one copy per document)
+const TOAST_SHEET = /* @__PURE__ */ sheet(TOAST_CSS);

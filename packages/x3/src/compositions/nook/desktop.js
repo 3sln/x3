@@ -22,12 +22,13 @@
 // The hold controller, hints, editor and the user's remaps (`keymap.load(app)` unless the app loaded its
 // own) come from the `keymap` driver nook was installed with; without one, only the keys above work.
 import {install} from '../../core/install.js';
-import {sheet as built, turn} from '../../internal/driver.js';
+import {turn} from '../../internal/driver.js';
+import {sheet} from '../../core/sheet.js';
 import {aria} from '../../core/keys-identity.js';
 import {anchors} from '../../internal/anchors.js';
 import {derive} from '../../internal/cells.js';
 import {paramsOf, read} from '../adaptive-fields/schema.js';
-import {provideFast, FAST_CSS} from '../adaptive-fields/fast.js';
+import {provideFast, FAST_SHEET} from '../adaptive-fields/fast.js';
 import {dockPoint, sideOf, NAMES} from './position.js';
 
 export const DESKTOP_CSS = `
@@ -65,9 +66,9 @@ export default function attach(nook) {
   const doc = nook.ownerDocument, ui = install(doc), root = nook.root;
   const tr = (s, p) => String(ui.i18n.for(nook, 'x3.nook')(s, p));
   const el = (tag, cls, ...kids) => { const n = doc.createElement(tag); if (cls) n.className = cls; n.append(...kids); return n; };
-  const sheet = built(ui, DESKTOP_CSS), km = nook.drivers.keymap, cmds = ui.commands, bindings = ui.bindings;
+  const sheet = DESKTOP_SHEET(ui.doc), km = nook.drivers.keymap, cmds = ui.commands, bindings = ui.bindings;
   if (!root.adoptedStyleSheets.includes(sheet)) root.adoptedStyleSheets = [...root.adoptedStyleSheets, sheet];
-  const fast = [built(ui, FAST_CSS)];
+  const fast = [FAST_SHEET(ui.doc)];
 
   const offs = [], wired = new Set();
   let inT = 0, outT = 0; // the hover strip's intent and grace timers
@@ -360,3 +361,6 @@ export default function attach(nook) {
     },
   };
 }
+
+// the sheets (one copy per document)
+const DESKTOP_SHEET = /* @__PURE__ */ sheet(DESKTOP_CSS);

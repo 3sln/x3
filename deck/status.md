@@ -7,7 +7,7 @@ slug: status
 
 # Status
 
-Status pieces show the state of something: a badge on an account ("Past due"), a callout above a page ("Storage almost full"), a progress bar for an upload, a meter for a quota. Each is native HTML plus an x3 class, styled by the status sheet, so it looks the same on a server-rendered page with no script, in an app, and inside a shadow root that adopts `ui.css.shadow`.
+Status pieces show the state of something: a badge on an account ("Past due"), a callout above a page ("Storage almost full"), a progress bar for an upload, a meter for a quota. Each is native HTML plus an x3 class, styled by the status sheet, so it looks the same on a server-rendered page with no script, in an app, and inside a shadow root that adopts the `status` sheet.
 
 <deck-demo id="x3-status" src="/demos/status.js"></deck-demo>
 
@@ -15,17 +15,18 @@ Status pieces show the state of something: a badge on an account ("Past due"), a
 
 The pieces' styles are not in core: add the status sheet where you use them.
 
-- **In an app**, install it once, before you build shadow roots that use the pieces. It adopts the sheet into the document and adds it to `ui.css.shadow`.
+- **In an app**, install it once: it adopts the sheet into the document. A shadow root that shows the pieces adopts the `status` sheet itself.
 
   ```js
-  import {install} from '@3sln/x3';
-  import {install as status} from '@3sln/x3/status';
+  import {install, norm, buttons} from '@3sln/x3';
+  import {install as installStatus, status} from '@3sln/x3/status';
 
   const ui = install(document);
-  status(ui); // {css: {status}, dispose()}
+  installStatus(ui); // {dispose()}
+  root.adoptedStyleSheets = [norm(root), buttons(root), status(root)]; // a shadow root with a callout and its action
   ```
 
-- **On a server-rendered page**, ask for it in the head: `ssr.head({status: true})` (or `ssr.styleText({status: true})` for a static stylesheet). It goes in the same `<style data-x3>`, so it works with no script, and the [page kit](./?c=%2Fserver-pages.md) reads it from there for its shadow roots.
+- **On a server-rendered page**, ask for it in the head: `ssr.head({status: true})` (or `ssr.styleText({status: true})` for a static stylesheet). It goes in the same `<style data-x3>`, so it works with no script. A shadow root on that page adopts `status(root)`, as in an app.
 
 Without the sheet, the classes do nothing. The colours are theme tokens, which every page has with or without the sheet (see [Tokens for your own status UI](#tokens-for-your-own-status-ui)).
 

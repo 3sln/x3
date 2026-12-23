@@ -6,11 +6,13 @@
 // removing or reordering preferences, and value changes, keep the rows, their controls, focus and scroll.
 // Core loads this module, with dodo and the adaptive fields, when the first <x3-preferences> connects; it shows
 // `ui.prefs`. It links to the shortcuts editor when the keymap is installed, and offers Undo in a toast when toasts are.
-import {sheet, driverOf} from '../internal/driver.js';
+import {driverOf} from '../internal/driver.js';
+import {sheet} from './sheet.js';
+import {norm as x3Norm, states as x3States, focus as x3Focus, buttons as x3Buttons, switches as x3Switches, fields as x3Fields, hidden as x3Hidden} from './sheets.js';
 import {isCell, ready} from '../internal/cells.js';
 import {backStep} from '../internal/back.js';
 import {dodoFor} from '../internal/dodo.js';
-import {install as adaptiveFields} from '../compositions/adaptive-fields/index.js';
+import {install as installFields, adaptiveFields} from '../compositions/adaptive-fields/index.js';
 import {hover} from './tokens.js';
 import {focusTo} from './focus.js';
 
@@ -89,12 +91,13 @@ const defined = o => Object.fromEntries(Object.entries(o).filter(([, v]) => v !=
 export const connect = (el, ui, live) => dodoFor(ui.options.dodo).then(kit => (live() ? mount(el, ui, kit) : null));
 
 function mount(el, ui, {dodo: {h, reconcile, special}, watch}) {
-  const offs = [], win = ui.win, p = ui.prefs, fl = adaptiveFields(ui), km = driverOf('keymap', el), toast = driverOf('toast', el);
+  const offs = [], win = ui.win, p = ui.prefs, fl = installFields(ui), km = driverOf('keymap', el), toast = driverOf('toast', el);
   let group = null, view = 'list', q = '', gen = 0, narrow = false, undo = null, countT = 0, resetting = null, showing; // showing: the group on screen (null: the list), as `x3-preferences-group` last said
   const ac = new win.AbortController();
   const last = new Map(), saved = new Set(), savedIds = new Set(), nums = new Map();
   const root = el.shadowRoot ?? el.attachShadow({mode: 'open'});
-  root.adoptedStyleSheets = [...ui.css.shadow, fl.css.fields, sheet(ui, VIEW_CSS)];
+  const r = root; // the group list, the filter, the adaptive controls (switches, fields), Reset, the live lines
+  r.adoptedStyleSheets = [x3Norm(r), x3States(r), x3Focus(r), x3Buttons(r), x3Switches(r), x3Fields(r), x3Hidden(r), adaptiveFields(r), VIEW_SHEET(r)];
   const T = f => String(ui.i18n.text(el, f, 'x3.preferences'));
   // where a value lives, in its store's words (`store.where`, text or a cell), shown when it differs from the default scope's
   const where = d => { const st = p.storeOf(d.id); return st && st !== p.stores[p.scope] && st.where != null ? text(st.where) : ''; };
@@ -308,3 +311,6 @@ function mount(el, ui, {dodo: {h, reconcile, special}, watch}) {
     ).classes('row').data({id: d.id}).attrs(defined({'data-i': d.type === 'toggle' || d.type === 'color' ? '' : null})).key(d.id).on({click});
   }
 }
+
+// the sheets (one copy per document)
+const VIEW_SHEET = /* @__PURE__ */ sheet(VIEW_CSS);
