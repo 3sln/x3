@@ -15,7 +15,7 @@ const item = (a, i, id) => {
 };
 
 /**
- * `<x3-shell>` with its navigation, the page's header and `content` in `main`. `destinations`: `{href, label, icon, current}`
+ * `<x3-shell>` with its navigation, the page's header, and `content` as `main`. `destinations`: `{href, label, icon, current}`
  * (icons are keys; `await loadIcons` first for keys outside the core set; `sets` as for `iconSvg`). `title`, `back` (an href),
  * `actions` (the page's "⋯": `{label, href}` links or `{label, form, name, value}` buttons that submit a form of the page,
  * with `description` and `danger`, and `'-'`), `label` (the nav's name), `id` (main's, the skip link's target). The words
@@ -28,5 +28,5 @@ export function shell({destinations = [], title = '', back, actions = [], label,
   const header = head({title, back, backLabel, icon, more: moreActions, menu: list ? menu : null, actions: !!list}).replace('</header>', `${list}</header>`);
   return `<x3-shell><a class="x3-shell-skip" href="#${esc(id)}">${esc(skip)}</a>`
     + `<nav class="x3-shell-nav"${label ? ` aria-label="${esc(label)}"` : ''}>${navList(destinations, {icon, more})}</nav>`
-    + `<main id="${esc(id)}" tabindex="-1">${header}${content}</main></x3-shell>`;
+    + `${header}<main id="${esc(id)}" tabindex="-1">${content}</main></x3-shell>`;
 }

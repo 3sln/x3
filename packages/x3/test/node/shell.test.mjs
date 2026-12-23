@@ -11,7 +11,8 @@ test('ssr.shell: links, the current one marked, the skip link, the header and a 
   assert.ok(html.startsWith('<x3-shell><a class="x3-shell-skip" href="#main">Skip to content</a><nav class="x3-shell-nav" aria-label="Sections">'));
   assert.ok(html.includes('<a href="/inbox" aria-current="page"><svg'), 'the current link, with its icon');
   assert.ok(html.includes('<a href="/a&#38;b"><span>A &#60;b&#62;</span></a>'), 'escaped');
-  assert.ok(html.includes('<main id="main" tabindex="-1"><header class="x3-shell-head"><a class="x3-shell-back" href="/home" aria-label="Back">'));
+  assert.ok(html.includes('</nav><header class="x3-shell-head"><a class="x3-shell-back" href="/home" aria-label="Back">'), 'the header after the nav');
+  assert.ok(html.includes('</header><main id="main" tabindex="-1"><p>x</p></main>'), 'main holds the content only');
   assert.ok(html.includes('<h1 tabindex="-1">Inbox</h1>'));
   assert.ok(html.includes('aria-label="More actions" aria-haspopup="menu" popovertarget="x3-page-actions">'));
   assert.ok(html.includes('<x3-menu id="x3-page-actions" popover label="More actions"><button type="submit" role="menuitem" form="read" name="op" value="read"><span>Read all</span></button><hr>'));

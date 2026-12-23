@@ -2,24 +2,26 @@
 // and in-page tabs. In the base layer. The layout follows the shell's own width (a container query), never the device:
 // below 40rem a bottom bar, from 40rem a rail, from 64rem a sidebar with labels beside the icons. `[data-nook=on]` (the nook
 // frame around it is on) hides the navigation: the nook holds it. Everything sits inside the safe area (`--x3-inset-*`).
+// The header and `main` share one page column: `--x3-shell-page-max-inline-size` (a length; unset, no cap) caps it and
+// centres it, as their inline padding (at least the shell's own padding and the safe area), so the two always line up.
 //   x3-shell > .x3-shell-skip, nav.x3-shell-nav > ul > li > a (destinations; the last li is the nook's More or the bar's
-//   overflow disclosure), main > header.x3-shell-head (Back, h1, "⋯" .x3-shell-actions) and the page.
+//   overflow disclosure), header.x3-shell-head (Back, h1, "⋯" .x3-shell-actions), then main (the app's page, all of it).
 import {LAYERS, hover} from '../../core/tokens.js';
 
-const S = ':where(x3-shell)', N = `${S}>:where(nav)`, M = `${S}>:where(main)`, H = ':where(.x3-shell-head)';
+const S = ':where(x3-shell)', N = `${S}>:where(nav)`, M = `${S}>:where(main)`, H = ':where(.x3-shell-head)', P = `${S}>:where(.x3-shell-head,main)`;
 const L = `${N} :where(a,button,summary)`; // a destination, More, the overflow's summary
 const PILL = ':where(x3-icon,svg.x3-icon)';
 const BTN = `${H}>:where(a,button)`; // Back and "⋯"
 
 /** The shell sheet's text: the layer order, then its rules in `x3.base`. `sq`: whether style queries parse (null: the server form). */
 export const shellCss = sq => `${LAYERS}@layer x3.base{
-${S}{display:grid;grid-template:1fr auto/auto minmax(0,1fr);min-block-size:100dvh;container:x3-shell/inline-size;position:relative;
+${S}{display:grid;grid-template:auto 1fr auto/auto minmax(0,1fr);min-block-size:100dvh;container:x3-shell/inline-size;position:relative;
   --x3sh-s:var(--x3-inset-left);--x3sh-e:var(--x3-inset-right);--x3sh-pad:var(--x3-space-4)}
 ${S}:dir(rtl){--x3sh-s:var(--x3-inset-right);--x3sh-e:var(--x3-inset-left)}
 :where(.x3-shell-skip){position:absolute;z-index:calc(var(--x3-z-sticky) + 1);inset-block-start:calc(var(--x3-inset-top) + var(--x3-space-2));inset-inline-start:calc(var(--x3sh-s) + var(--x3-space-2));
   padding:var(--x3-space-2) var(--x3-space-3);border-radius:var(--x3-radius-control);background:var(--x3-surface-float);color:var(--x3-fg);box-shadow:var(--x3-elevation-float)}
 :where(.x3-shell-skip:not(:focus)){inline-size:1px;block-size:1px;padding:0;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
-${N}{grid-area:2/1/3/3;position:sticky;inset-block-end:0;z-index:var(--x3-z-sticky);background:var(--x3-surface-1);border-block-start:var(--x3-border) solid var(--x3-line);
+${N}{grid-area:3/1/4/3;position:sticky;inset-block-end:0;z-index:var(--x3-z-sticky);background:var(--x3-surface-1);border-block-start:var(--x3-border) solid var(--x3-line);
   padding:0 var(--x3-inset-right) var(--x3-inset-bottom) var(--x3-inset-left)}
 ${N} :where(ul){margin:0;padding:0;list-style:none}
 ${N}>:where(ul){display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr)}
@@ -39,17 +41,20 @@ ${N}>:where(ul:has(>li:nth-child(7)))>:where(.x3-shell-overflow){display:block}
   margin-block-end:var(--x3-space-2);padding:var(--x3-space-1);border-radius:var(--x3-radius-float);background:var(--x3-surface-float);box-shadow:var(--x3-elevation-float)}
 :where(.x3-shell-overflow) ul :where(a){flex-direction:row;justify-content:flex-start;gap:var(--x3-space-3);min-block-size:2.75rem;padding-inline:var(--x3-space-3);font-size:var(--x3-text-md)}
 :where(.x3-shell-overflow) ul :where(a)>${PILL}{padding:0;--x3-icon-size:1.25rem;background:none}
-${M}{grid-area:1/1/2/3;min-inline-size:0;padding-block:var(--x3-inset-top) var(--x3-space-6);padding-inline:calc(var(--x3sh-pad) + var(--x3sh-s)) calc(var(--x3sh-pad) + var(--x3sh-e))}
+${P}{min-inline-size:0;--x3sh-c:calc((100% - var(--x3-shell-page-max-inline-size,100%)) / 2);
+  --x3sh-ps:max(calc(var(--x3sh-pad) + var(--x3sh-s)),var(--x3sh-c));--x3sh-pe:max(calc(var(--x3sh-pad) + var(--x3sh-e)),var(--x3sh-c))}
+${M}{grid-area:2/1/3/3;padding-block:0 var(--x3-space-6);padding-inline:var(--x3sh-ps) var(--x3sh-pe)}
 ${M}:focus{outline:none}
 ${S}:where([data-nook=on])>:where(nav){display:none}
-${S}:where([data-nook=on])>:where(main){grid-area:1/1/3/3;padding-block-end:calc(var(--x3-space-6) + var(--x3-inset-bottom))}
+${S}:where([data-nook=on])>:where(main){grid-area:2/1/4/3;padding-block-end:calc(var(--x3-space-6) + var(--x3-inset-bottom))}
 @container x3-shell (width>=40rem){
-  ${N}{grid-area:1/1/3/2;inline-size:5.5rem;box-sizing:border-box;border-block-start:0;border-inline-end:var(--x3-border) solid var(--x3-line);
+  ${N}{grid-area:1/1/4/2;inline-size:5.5rem;box-sizing:border-box;border-block-start:0;border-inline-end:var(--x3-border) solid var(--x3-line);
     padding-block:calc(var(--x3-inset-top) + var(--x3-space-3)) calc(var(--x3-inset-bottom) + var(--x3-space-3));padding-inline:calc(var(--x3sh-s) + var(--x3-space-2)) var(--x3-space-2)}
   ${N}>:where(ul){display:flex;flex-direction:column;gap:var(--x3-space-1);position:sticky;inset-block-start:calc(var(--x3-inset-top) + var(--x3-space-3))}
   ${N}>:where(ul)>:where(li){display:block}
   ${N}>:where(ul)>:where(.x3-shell-overflow){display:none}
-  ${S}:not([data-nook=on])>:where(main){grid-area:1/2/3/3;--x3sh-s:0px;--x3sh-pad:var(--x3-space-6);padding-block-end:calc(var(--x3-space-6) + var(--x3-inset-bottom))}
+  ${S}:not([data-nook=on])>:where(.x3-shell-head,main){grid-column:2/3;--x3sh-s:0px;--x3sh-pad:var(--x3-space-6)}
+  ${S}:not([data-nook=on])>:where(main){grid-row:2/4;padding-block-end:calc(var(--x3-space-6) + var(--x3-inset-bottom))}
 }
 @container x3-shell (width>=64rem){
   ${N}{inline-size:15rem}
@@ -58,7 +63,8 @@ ${S}:where([data-nook=on])>:where(main){grid-area:1/1/3/3;padding-block-end:calc
   ${N} :where([aria-current=page]){background:var(--x3-accent-soft);color:var(--x3-accent-soft-ink)}
   ${hover(`${L}:where(:hover){background:var(--x3-state-hover)}${N} :where([aria-current=page]):where(:hover){background:var(--x3-accent-soft)}`, sq)}
 }
-${H}{display:flex;align-items:center;gap:var(--x3-space-2);min-block-size:3.5rem;margin-inline:calc(-1 * var(--x3-space-2))}
+${H}{grid-area:1/1/2/3;display:flex;align-items:center;gap:var(--x3-space-2);box-sizing:border-box;min-block-size:calc(3.5rem + var(--x3-inset-top));
+  padding-block:var(--x3-inset-top) 0;padding-inline:calc(var(--x3sh-ps) - var(--x3-space-2)) calc(var(--x3sh-pe) - var(--x3-space-2))}
 ${H}>:where(h1){flex:1;min-inline-size:0;margin:0;padding-inline:var(--x3-space-2);font-size:var(--x3-text-xl);line-height:var(--x3-leading-tight);overflow-wrap:anywhere}
 ${H}>:where(h1):focus{outline:none}
 ${H}>:where([hidden]){display:none}

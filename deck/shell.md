@@ -43,6 +43,8 @@ page.dispose();
 </x3-nook-frame>
 ```
 
+The shell draws the page header itself, just before `main`, so `main` holds only your page: render into it or replace its content freely.
+
 ## Destinations
 
 The destinations are the commands with an `href`, the same ones the nook lists in its menu, so one list drives both. Each is a link: `current` (a cell) marks the page you are on with `aria-current="page"`, and a click runs the command's `run` (your router), or follows the `href` when it has none. A click with a modifier key, or a middle click, is the browser's (a new tab). Pass `nav` to choose other commands: `shell.install(ui, {nav: s => s.group === 'Go to'})`.
@@ -58,6 +60,16 @@ The shell lays itself out by its own width (a container query), never by the dev
 | 64rem and wider | A sidebar at the start edge, label beside icon |
 
 Inside a nook frame, the last item is "More", which opens the nook's menu (everything the app can do), as the nook card asks of an app with the nook off. The shell fills the window's height by default (`min-block-size: 100dvh`); give it another size in your CSS to put it in a panel.
+
+### Page width
+
+The header and `main` share one page column. To cap it, set `--x3-shell-page-max-inline-size` to a length on the shell or any element above it: the column is at most that wide and centred in the space beside the navigation, and the header's Back, title and "⋯" line up with the page under them. The navigation stays at the window's edge. Unset, the column fills that space less the shell's padding. Each side always keeps at least the shell's padding and the safe-area inset.
+
+```css
+x3-shell { --x3-shell-page-max-inline-size: 48rem; }
+```
+
+### Safe area
 
 Everything sits inside the safe area: the bar pads with `--x3-inset-bottom` and the side insets, the rail with the start side's, the header with `--x3-inset-top`. While the bottom bar is at the window's bottom it sets `--x3-app-inset-bottom` to its height, so [toasts](./?c=%2Ftoast.md) sit above it.
 

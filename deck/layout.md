@@ -27,7 +27,7 @@ Start with the feature (the study card, the player stage, the editor page), not 
 
 ## Width
 
-- **Don't fill the screen.** Cap content with `max-inline-size`: prose at `--x3-measure`, forms and settings about 40rem, dialogs 32rem.
+- **Don't fill the screen.** Cap content with `max-inline-size`: prose at `--x3-measure`, forms and settings about 40rem, dialogs 32rem. In the [app shell](./?c=%2Fshell.md), cap the whole page with `--x3-shell-page-max-inline-size` instead, so the header lines up with it.
 - **Too wide? Add a column.** On a wide screen a settings page puts each section's title on the left and its fields on the right; don't stretch inputs.
 - **Fixed where things have a natural size.** Rails, covers, avatars and icons are fixed; the main pane flexes. Use container queries inside components.
 - **Big things shrink faster.** Body text stays `text-md` at every width; titles step down on a phone.

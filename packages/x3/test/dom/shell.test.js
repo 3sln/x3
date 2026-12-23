@@ -88,8 +88,102 @@ describe('shell: layout by its own width', () => {
     await until(() => p.$$('x3-shell nav a').length === 5);
     const cs = p.win.getComputedStyle(p.$('x3-shell > nav'));
     expect([cs.paddingBottom, cs.paddingLeft, cs.paddingRight]).to.deep.equal(['34px', '10px', '12px']);
-    expect(p.r('.x3-shell-head').top).to.be.at.least(47);
+    expect(p.r('.x3-shell-head h1').top, 'the title below the top inset').to.be.at.least(47);
     expect(p.r('.x3-shell-head h1').left).to.be.at.least(10);
+  });
+});
+
+// P5.117: `--x3-shell-page-max-inline-size` caps the page column (the header and main share it) and centres it; the
+// navigation stays at the edge.
+describe('shell: the page column and its cap', () => {
+  /** The content box's inline edges of `el` (its rect less its padding). */
+  const box = (p, el) => { const r = p.r(el), cs = p.win.getComputedStyle(el); return {s: r.left + parseFloat(cs.paddingLeft), e: r.right - parseFloat(cs.paddingRight)}; };
+  /** Where the header's row lines up: the title's text start (Back hidden) and "⋯"'s end less the title's own inset. */
+  const headEdges = p => {
+    const h1 = p.$('.x3-shell-head h1'), pad = parseFloat(p.win.getComputedStyle(h1).paddingLeft);
+    return {s: p.r(h1).left + pad, e: p.r('.x3-shell-actions').right - pad};
+  };
+  const shown = async ({width, cap, dir, css = ''}) => {
+    const style = cap ? ` style="--x3-shell-page-max-inline-size:${cap}"` : '';
+    const p = await page({width, dir, html: `<x3-shell${style}><main><div id="pg">The page</div></main></x3-shell>`});
+    if (css) p.doc.documentElement.style.cssText = css;
+    const sh = installShell(p.ui);
+    made.push(DESTS(p.ui));
+    const pg = sh.page({title: 'Inbox', actions: [{label: 'Mark all read', run() {}}]});
+    made.push(() => pg.dispose());
+    await until(() => p.$$('x3-shell nav > ul > li > a').length === 5 && !p.$('.x3-shell-actions').hidden);
+    return p;
+  };
+  const near = (a, b, what) => expect(Math.abs(a - b), `${what}: ${a} vs ${b}`).to.be.below(0.6);
+
+  for (const width of [1440, 1920]) {
+    it(`capped at ${width} wide: the header and the page line up in one centred 48rem column; the sidebar stays at the edge`, async () => {
+      const p = await shown({width, cap: '48rem'});
+      const nav = p.r('x3-shell > nav'), main = p.r('x3-shell > main'), c = box(p, p.$('x3-shell > main')), h = headEdges(p), pg = p.r('#pg');
+      near(nav.left, 0, 'the sidebar at the start edge');
+      near(nav.width, 240, 'the sidebar keeps its width');
+      near(c.e - c.s, 768, 'the column is the cap');
+      near((c.s + c.e) / 2, (main.left + main.right) / 2, 'centred in the page area');
+      near(h.s, c.s, 'the header starts with the page');
+      near(h.e, c.e, 'and ends with it');
+      near(pg.left, c.s, 'the app\'s content starts there');
+      near(pg.right, c.e, 'and ends there');
+      near(p.r('.x3-shell-head').left, main.left, 'the header spans the page area, not the sidebar');
+    });
+  }
+
+  it('capped, right to left: the sidebar stays at the right edge and the column is centred and shared', async () => {
+    const p = await shown({width: 1440, cap: '48rem', dir: 'rtl'});
+    const nav = p.r('x3-shell > nav'), main = p.r('x3-shell > main'), c = box(p, p.$('x3-shell > main'));
+    near(nav.right, 1440, 'the sidebar at the right edge');
+    near(c.e - c.s, 768, 'the column is the cap');
+    near((c.s + c.e) / 2, (main.left + main.right) / 2, 'centred');
+    const h1 = p.$('.x3-shell-head h1'), pad = parseFloat(p.win.getComputedStyle(h1).paddingRight);
+    near(p.r(h1).right - pad, c.e, 'the title starts (right) with the page');
+    near(p.r('.x3-shell-actions').left + pad, c.s, '"⋯" ends (left) with it');
+  });
+
+  it('with no cap nothing changes: the page and the header fill the area less the shell\'s padding', async () => {
+    const p = await shown({width: 1440});
+    const nav = p.r('x3-shell > nav'), c = box(p, p.$('x3-shell > main')), h = headEdges(p);
+    near(c.s, nav.right + 32, 'space-6 after the sidebar');
+    near(c.e, 1440 - 32, 'space-6 before the end');
+    near(h.s, c.s, 'the header starts with the page');
+    near(h.e, c.e, 'and ends with it');
+  });
+
+  it('a cap keeps the safe area and the padding: each side is at least its inset and padding, else centred', async () => {
+    const css = '--x3-inset-left:60px;--x3-inset-right:0px';
+    const p = await shown({width: 600, cap: '30rem', css}); // a bottom bar: no rail takes the start inset
+    const c = box(p, p.$('x3-shell > main')), h = headEdges(p);
+    near(c.s, 76, 'the start: its inset and padding (more than the centring 60)');
+    near(c.e, 600 - 60, 'the end: centred');
+    near(h.s, c.s, 'the header starts with the page');
+    near(h.e, c.e, 'and ends with it');
+    const q = await shown({width: 600, css}); // no cap: the padding and the insets as before
+    const d = box(q, q.$('x3-shell > main'));
+    near(d.s, 76, 'start'); near(d.e, 600 - 16, 'end');
+  });
+
+  it('below 40rem the bottom bar is as wide as the shell, with or without a cap', async () => {
+    for (const cap of ['20rem', null]) {
+      const p = await shown({width: 390, cap});
+      near(p.r('x3-shell > nav').width, 390, `the bar (cap ${cap})`);
+      near(p.r('x3-shell > nav').left, 0, 'from the edge');
+      const c = box(p, p.$('x3-shell > main'));
+      near(c.e - c.s, cap ? 320 : 390 - 32, 'the page column');
+    }
+  });
+
+  it('the header is the shell\'s, before main: an app that renders its page into main keeps the header', async () => {
+    const p = await shown({width: 1000});
+    const main = p.$('x3-shell > main');
+    main.textContent = '';
+    main.append(Object.assign(p.doc.createElement('p'), {textContent: 'New screen'}));
+    expect(p.$$('x3-shell > .x3-shell-head').length).to.equal(1);
+    expect(p.$('.x3-shell-head h1').textContent).to.equal('Inbox');
+    expect(p.$('x3-shell > .x3-shell-head').nextElementSibling.localName).to.equal('main');
+    expect(p.r('.x3-shell-head').bottom, 'above the page').to.be.at.most(p.r(main).top + 1);
   });
 });
 
@@ -427,7 +521,8 @@ describe('shell: from the server, with no script', () => {
     installShell(p.ui);
     made.push(DESTS(p.ui, 'today'));
     expect(await until(() => p.$('x3-shell nav a[aria-current]')?.textContent === 'Today')).to.equal(true);
-    expect(p.$$('x3-shell > main > .x3-shell-head').length).to.equal(1);
+    expect(p.$$('x3-shell > .x3-shell-head').length).to.equal(1);
+    expect(p.$('x3-shell > .x3-shell-head + main').querySelector('.x3-shell-head'), 'main is the page only').to.equal(null);
     expect(p.$$('x3-shell > nav').length).to.equal(1);
   });
 });

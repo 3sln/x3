@@ -1,7 +1,7 @@
 // @3sln/x3/shell: the classic app shell, for apps with the nook off (`<x3-nook-frame optional>`) or with no nook at all.
 // `install(ui, {nook, nav})` returns the shell driver and defines `<x3-shell>`: a skip link, the app's destinations as a
-// bottom bar, a rail or a sidebar (by the shell's own width), and a `main` that opens with the page's header (Back, the
-// title, "⋯" for the page's actions). The destinations are `ui.commands` with an `href`, the same ones the nook lists, so
+// bottom bar, a rail or a sidebar (by the shell's own width), the page's header (Back, the title, "⋯" for the page's
+// actions), and `main`, which is the app's alone. The destinations are `ui.commands` with an `href`, the same ones the nook lists, so
 // one declaration drives both modes. Inside an on nook frame the navigation hides and the page's actions become the
 // nook's contextual items; off, they are the header's "⋯". The markup is the server's too (`ssr.shell`): links work
 // without script, and the element takes them over when it upgrades. `tabs(list)` is the in-page tab pattern.
@@ -167,13 +167,13 @@ function define(win) {
     disconnectedCallback() { this.#offs.splice(0).forEach(f => f?.()); this.#frame = null; }
 
     #T = s => s;
-    /** Find the server's parts, or make them: the skip link, the nav, `main` and its header. */
+    /** Find the server's parts, or make them: the skip link, the nav, the header and `main` (in that order). */
     #parts() {
       const $ = s => this.querySelector(`:scope > ${s}`);
       let main = $('main');
       if (!main) {
         main = doc.createElement('main');
-        main.append(...[...this.childNodes].filter(n => !(n.nodeType === 1 && n.matches('.x3-shell-skip,nav'))));
+        main.append(...[...this.childNodes].filter(n => !(n.nodeType === 1 && n.matches('.x3-shell-skip,nav,.x3-shell-head'))));
         this.append(main);
       }
       if (!main.id) main.id = `x3-main-${++seq}`;
@@ -183,8 +183,8 @@ function define(win) {
       nav.classList.add('x3-shell-nav');
       if (this.hasAttribute('label')) nav.setAttribute('aria-label', this.getAttribute('label'));
       if (!$('.x3-shell-skip')) this.insertAdjacentHTML('afterbegin', `<a class="x3-shell-skip" href="#${esc(main.id)}">Skip to content</a>`);
-      if (!main.querySelector(':scope > .x3-shell-head')) main.insertAdjacentHTML('afterbegin', head({icon}));
-      this.#nav = nav; this.#main = main; this.#head = main.querySelector(':scope > .x3-shell-head');
+      if (!$('.x3-shell-head')) main.insertAdjacentHTML('beforebegin', head({icon}));
+      this.#nav = nav; this.#main = main; this.#head = $('.x3-shell-head');
     }
 
     #labels() {

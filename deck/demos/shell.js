@@ -8,7 +8,8 @@ import * as shell from '@3sln/x3/shell';
 
 // A small work app with five destinations. Each page declares its actions once: with the nook on they are its first group,
 // with it off they are the header's "⋯". The navigation is the same commands either way. "Use the nook" in Settings (or
-// the nook's own options) switches; nothing in the page changes. Each panel is its own page (an iframe) with its own app id.
+// the nook's own options) switches; nothing in the page changes. The page is capped at 40rem: on a wide window the header
+// and the page share one centred column while the navigation stays at the edge. Each panel is its own page (an iframe) with its own app id.
 const PAGES = [
   ['inbox', 'Inbox', 'home', ['Mark all read', 'Sort by sender'], ['Ada: Launch notes', 'Ben: Invoice for May', 'Cleo: Lunch on Friday?']],
   ['today', 'Today', 'calendar', ['New event', 'Jump to a date'], ['9:30 Stand-up', '13:00 Design review', '16:00 One-to-one']],
@@ -17,7 +18,8 @@ const PAGES = [
   ['settings', 'Settings', 'settings', [], []],
 ];
 const CSS = `html,body{margin:0;background:var(--x3-bg);color:var(--x3-fg);font-family:var(--x3-font-ui)}
-x3-nook-frame{display:block}.rows{list-style:none;margin:0;padding:0;display:grid;gap:1px;background:var(--x3-line);border-radius:var(--x3-radius-2);overflow:hidden;max-inline-size:40rem}
+x3-nook-frame{display:block}x3-shell{--x3-shell-page-max-inline-size:40rem}
+.rows{list-style:none;margin:0;padding:0;display:grid;gap:1px;background:var(--x3-line);border-radius:var(--x3-radius-2);overflow:hidden}
 .rows li{padding:var(--x3-space-3);background:var(--x3-bg)}.set{display:flex;align-items:center;gap:var(--x3-space-3);min-block-size:var(--x3-hit)}`;
 
 function app(doc, ui, signal, id) {
