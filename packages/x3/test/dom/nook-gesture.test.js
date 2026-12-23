@@ -161,47 +161,60 @@ describe('nook gesture: levels at the finger', () => {
     expect(p.ran).to.deep.equal([]);
   });
 
-  for (const view of ['list', 'grid']) {
-    it(`More… and letting go on a group open the menu at that group's item, in the ${view} view`, async () => {
-      const p = await rig({w: 320, big: true, fillers: 4, view});
-      const names = p.f.groups().map(g => g.label);
-      expect(names.slice(0, 5)).to.deep.equal(['Filler group 1', 'Filler group 2', 'Filler group 3', 'Filler group 4', 'Big']);
-      const seen = name => { // the tile is on screen inside the menu, not under its header
-        const t = [...p.f.root.querySelectorAll('x3-popover.menu .tile')].findLast(e => e.dataset.name === name);
-        if (!t) return false;
-        const r = t.getBoundingClientRect(), hit = p.f.root.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
-        return r.top >= 0 && r.bottom <= p.win.innerHeight && !!hit && t.contains(hit);
-      };
-      expect(seen('b.0'), 'Big is far down the menu when it opens plainly').to.equal(false);
-      // in, turn, slide to Big (the fifth group), in again: More…
-      const s = zoneStart(p, 40);
+  // the menu opened at a group: the rig, a gesture to Big (the fifth group) and the tile in view inside the menu, not under its header
+  const atBig = async view => {
+    const p = await rig({w: 320, big: true, fillers: 4, view});
+    expect(p.f.groups().map(g => g.label).slice(0, 5)).to.deep.equal(['Filler group 1', 'Filler group 2', 'Filler group 3', 'Filler group 4', 'Big']);
+    const tile = name => [...p.f.root.querySelectorAll('x3-popover.menu .tile')].findLast(e => e.dataset.name === name);
+    const seen = name => {
+      const t = tile(name);
+      if (!t) return false;
+      const r = t.getBoundingClientRect(), hit = p.f.root.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
+      return r.top >= 0 && r.bottom <= p.win.innerHeight && !!hit && t.contains(hit);
+    };
+    // what a miss looked like: the tile's place, the menu body's scroll, what is under the tile's middle, where focus is
+    const why = name => {
+      const t = tile(name), r = t?.getBoundingClientRect(), body = p.f.root.querySelector('x3-popover.menu')?.shadowRoot?.querySelector('.body') ?? p.f.root.querySelector('x3-popover.menu .body');
+      const hit = r && p.f.root.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
+      return JSON.stringify({tile: !!t, top: r && Math.round(r.top), bottom: r && Math.round(r.bottom), vh: p.win.innerHeight, scroll: body?.scrollTop, hit: hit && (hit.dataset?.name ?? hit.className ?? hit.localName), focus: p.f.root.activeElement?.dataset?.name ?? p.f.root.activeElement?.localName});
+    };
+    const s = zoneStart(p, 40);
+    const toBig = async () => { // in, turn, slide to Big
       await input('down', s.x, s.y);
       let f = await slide(s, {x: -12, y: 0}, 3);
       f = await slide(f, {x: 0, y: -15}, 3);
       const big = [...lv(p, 'groups').children][4].getBoundingClientRect();
       f = {x: f.x, y: big.top + big.height / 2};
       await input('move', f.x, f.y);
-      f = await slide(f, {x: -15, y: 0}, 4);
+      return f;
+    };
+    return {p, seen, why, toBig};
+  };
+  // budgets: the rig and a gesture (about 1.2 s idle, more under load) plus each wait's own limit
+  for (const view of ['list', 'grid']) {
+    it(`More… opens the menu at the first item the row did not show, in the ${view} view`, async () => {
+      const {p, seen, why, toBig} = await atBig(view);
+      expect(seen('b.0'), 'Big is far down the menu when it opens plainly').to.equal(false);
+      let f = await toBig();
+      f = await slide(f, {x: -15, y: 0}, 4); // in again: the items, ending in More…
       const chips = [...lv(p, 'items').children], more = chips.at(-1).getBoundingClientRect();
       expect(chips.at(-1).textContent).to.equal('More…');
       await input('move', more.left + more.width / 2, f.y);
       await input('up', more.left + more.width / 2, f.y);
-      expect(await until(() => menuOpen(p))).to.equal(true);
-      const first = `b.${chips.length - 1}`; // the first item the row did not show
-      expect(await until(() => seen(first), 3000), `${first} is in view`).to.equal(true);
-      p.f.close();
-      await until(() => !menuOpen(p));
-      await sleep(300);
-      // let go on Big itself: its first item
-      await input('down', s.x, s.y);
-      f = await slide(s, {x: -12, y: 0}, 3);
-      f = await slide(f, {x: 0, y: -15}, 3);
-      const b2 = [...lv(p, 'groups').children][4].getBoundingClientRect();
-      await input('move', f.x, b2.top + b2.height / 2);
-      await input('up', f.x, b2.top + b2.height / 2);
-      expect(await until(() => menuOpen(p))).to.equal(true);
-      expect(await until(() => seen('b.0'), 3000), 'b.0 is in view').to.equal(true);
-    });
+      expect(await until(() => menuOpen(p)), 'the menu opens').to.equal(true);
+      const first = `b.${chips.length - 1}`;
+      const ok = await until(() => seen(first), 3000);
+      expect(ok, `${first} is in view: ${ok ? '' : why(first)}`).to.equal(true);
+    }).timeout(2000 + 3000 + 4000);
+
+    it(`letting go on a group opens the menu at its first item, in the ${view} view`, async () => {
+      const {p, seen, why, toBig} = await atBig(view);
+      const f = await toBig();
+      await input('up', f.x, f.y);
+      expect(await until(() => menuOpen(p)), 'the menu opens').to.equal(true);
+      const ok = await until(() => seen('b.0'), 3000);
+      expect(ok, `b.0 is in view: ${ok ? '' : why('b.0')}`).to.equal(true);
+    }).timeout(2000 + 3000 + 4000);
   }
 
   it('a turn on a group\'s item with a control opens the control at the finger, and letting go commits', async () => {

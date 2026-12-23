@@ -509,7 +509,8 @@ describe('preferences: two scroll areas when wide (P5.116)', () => {
   };
   const deep = root => { let a = root.activeElement; while (a?.shadowRoot?.activeElement) a = a.shadowRoot.activeElement; return a; };
   const wheel = async (v, n, dy) => { const fb = v.f.getBoundingClientRect(), b = n.getBoundingClientRect(); await executeServerCommand('mouse', {type: 'wheel', x: Math.round(fb.x + b.x + b.width / 2), y: Math.round(fb.y + Math.max(b.y, 0) + 100), dy}); };
-  const settle = async n => { let a; do { a = n.scrollTop; await sleep(80); } while (a !== n.scrollTop); }; // a keyboard scroll may animate
+  // a key's scroll may start late (a busy machine) and then animate: wait for it to start, then for it to stop
+  const settle = async (n, from) => { await until(() => n.scrollTop !== from); let a; do { a = n.scrollTop; await sleep(80); } while (a !== n.scrollTop); };
 
   for (const host of ['bounded', 'dialog']) {
     it(`${host}: the pane scrolls inside the element; the list and the filter stay where they are, and the page does not move`, async () => {
@@ -568,12 +569,12 @@ describe('preferences: two scroll areas when wide (P5.116)', () => {
     sw[0].focus();
     pane.scrollTop = 0;
     await sendKeys({press: 'PageDown'});
-    await settle(pane);
+    await settle(pane, 0);
     expect(pane.scrollTop, 'Page Down in the pane').to.be.greaterThan(100);
     expect(nav.scrollTop).to.equal(0);
     v.$('.grp').focus();
     await sendKeys({press: 'PageDown'});
-    await settle(nav);
+    await settle(nav, 0);
     expect(nav.scrollTop, 'Page Down in the list').to.be.greaterThan(100);
     expect(v.scroller.scrollTop).to.equal(0);
     // a group picked from the list (the filter cleared) shows from its top
@@ -627,7 +628,7 @@ describe('preferences: two scroll areas when wide (P5.116)', () => {
     v.scroller.scrollTop = 0;
     far0.focus({preventScroll: true});
     await sendKeys({press: 'PageDown'});
-    await settle(v.scroller);
+    await settle(v.scroller, 0);
     expect(v.scroller.scrollTop, 'Page Down').to.be.greaterThan(200);
     // a far row of the shortcuts takes focus: the page scrolls to it, the list stays
     v.scroller.scrollTop = 0;
