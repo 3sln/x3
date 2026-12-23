@@ -37,7 +37,7 @@ Any sheet you add wins over the default theme; to switch themes, replace that on
 - `ramps: true`: also emit the 11-step colour ramps as `--x3-ramp-<name>-<1..11>`.
 - `icons`: an icon set name or list for the scope ([Icons](./?c=%2Ficons.md)).
 
-The output also maps the status tokens it declares to system colours under `forced-colors: active` ([Status](./?c=%2Fstatus.md)), so a themed scope keeps them readable there. A meter's fills (`--x3-meter-ok`, `-high`, `-over`) are written as references to the accent's progress colour and the warning and attention text colours, so they follow a scope's own values and your overrides of those tokens.
+The output also maps the status tokens it declares to system colours under `forced-colors: active` ([Status](./?c=%2Fstatus.md)), so a themed scope keeps them readable there. A meter's fills (`--x3-meter-ok`, `-high`, `-over`) are written as references to the accent's progress colour and the warning and attention text colours, so they follow a scope's own values and your overrides of those tokens. A chart's tokens work the same way: `--x3-chart-1`, `-3`, `-grid` and `-axis` name the accent's graphic colour, the muted ink, the hairline and the field boundary, and `--x3-chart-2` is a second hue (teal, or magenta when the accent is close to teal) solved for every surface ([Charts](./?c=%2Fchart.md)).
 
 `@3sln/x3/theme/apps/storia`, `tomo`, `donki` and `plume` are ready-made diff sheets; each module's default export is the CSS text. tomo and plume are on the warm ground.
 

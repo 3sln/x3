@@ -18,6 +18,7 @@ export default {
     More: 'بیشتر',
     'More actions': 'کنش‌های بیشتر',
     'More actions for {name}': 'کنش‌های بیشتر برای {name}',
+    'Show data': 'نمایش داده‌ها',
     'No results': 'نتیجه‌ای یافت نشد',
     Notifications: 'اعلان‌ها',
     OK: 'تأیید',

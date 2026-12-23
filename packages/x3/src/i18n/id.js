@@ -18,6 +18,7 @@ export default {
     More: 'Lainnya',
     'More actions': 'Tindakan lainnya',
     'More actions for {name}': 'Tindakan lainnya untuk {name}',
+    'Show data': 'Tampilkan data',
     'No results': 'Tidak ada hasil',
     Notifications: 'Notifikasi',
     OK: 'OK',

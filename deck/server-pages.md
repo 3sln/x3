@@ -34,9 +34,9 @@ page(document);
 
 ## The head
 
-`ssr.head({nonce, app, theme, status})` returns the layer order, x3's stylesheet and, with `app`, a script that applies the stored light or dark choice before first paint. `theme` takes what `themeCss` takes ([Theming](./?c=%2Ftheming.md)); the theme goes in the same `<style>`, after x3's defaults. `status: true` adds the status sheet there, which the badges, callouts, progress bars, meters and content states need ([Status](./?c=%2Fstatus.md)). Put your own styles after it.
+`ssr.head({nonce, app, theme, status, chart})` returns the layer order, x3's stylesheet and, with `app`, a script that applies the stored light or dark choice before first paint. `theme` takes what `themeCss` takes ([Theming](./?c=%2Ftheming.md)); the theme goes in the same `<style>`, after x3's defaults. `status: true` adds the status sheet there, which the badges, callouts, progress bars, meters and content states need ([Status](./?c=%2Fstatus.md)), and `chart: true` the chart sheet ([Charts](./?c=%2Fchart.md)). Put your own styles after it.
 
-`ssr.styleText({theme, status})` is that stylesheet alone. A build that ships a static stylesheet writes it to a file:
+`ssr.styleText({theme, status, chart})` is that stylesheet alone. A build that ships a static stylesheet writes it to a file:
 
 ```js
 writeFileSync('public/x3.css', ssr.styleText({theme: {seeds: schemesFor('#c8581f')}}));
@@ -60,6 +60,7 @@ Each helper returns a native control inside a `.x3-field`: a label, the control,
 | `ssr.spinner({label})` | A spinner: named by `label`, or hidden beside words |
 | `ssr.meter({label, value, max, low, high, optimum, text, parts})` | A labelled `<meter>`, or with `parts` (`{label, value, text}`) a segmented bar and its legend |
 | `ssr.state({icon, busy, title, text, actions, role})` | A content state: empty, an error, or connecting with `busy` ([Media and content states](./?c=%2Fmedia-empty-states.md)) |
+| `ssr.chart(spec, {locale, tableLabel})` | A chart with its data table ([Charts](./?c=%2Fchart.md)); needs `ssr.head({chart: true})` |
 
 Every control takes `name`, `label` (`legend` for choices), `id` (default `name`), `value`, `hint`, `error`, `required`, `disabled` and `attrs` (more attributes for the control). The button labels (`decrease`, `increase`, `copy`, `copied`) default to English; pass your own translations.
 

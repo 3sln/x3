@@ -17,6 +17,7 @@ export default {
     More: 'Еще',
     'More actions': 'Другие действия',
     'More actions for {name}': 'Другие действия: {name}',
+    'Show data': 'Показать данные',
     'No results': 'Нет результатов',
     Notifications: 'Уведомления',
     OK: 'ОК',

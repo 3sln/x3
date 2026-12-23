@@ -19,6 +19,7 @@ export default {
     More: 'Mer',
     'More actions': 'Fler åtgärder',
     'More actions for {name}': 'Fler åtgärder för {name}',
+    'Show data': 'Visa data',
     'No results': 'Inga resultat',
     Notifications: 'Aviseringar',
     OK: 'OK',

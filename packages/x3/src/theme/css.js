@@ -3,12 +3,13 @@ import {parseColor, fmt} from './color.js';
 import {DEFAULT_SEEDS, BRAND_GRADIENT, STATUS, deriveTheme, normalize} from './derive.js';
 
 /**
- * Forced colours: the status tones and a meter's regions as system colours, so a piece drawn with
+ * Forced colours: the status tones, a meter's regions and a chart's series and lines as system colours, so a piece drawn with
  * `forced-color-adjust: none` (a meter's fill) stays visible, and an app's own status UI gets them too.
  */
 export const FORCED = {
   ...Object.fromEntries(Object.keys(STATUS).flatMap(n => [[`--x3-${n}-soft`, 'Canvas'], [`--x3-${n}-text`, 'CanvasText']])),
   '--x3-meter-ok': 'CanvasText', '--x3-meter-high': 'CanvasText', '--x3-meter-over': 'CanvasText',
+  '--x3-chart-1': 'CanvasText', '--x3-chart-2': 'CanvasText', '--x3-chart-3': 'CanvasText', '--x3-chart-grid': 'GrayText', '--x3-chart-axis': 'CanvasText',
 };
 /** The forced-colours declarations for `keys` (default: every mapped token). */
 export const forcedDecls = (keys = Object.keys(FORCED)) => keys.filter(k => k in FORCED).map(k => `${k}:${FORCED[k]};`).join('');

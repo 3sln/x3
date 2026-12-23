@@ -4,5 +4,5 @@
  * (`@3sln/x3`) never imports it.
  */
 export {parseColor, contrast, toHex, fmt} from './color.js';
-export {deriveTheme, ramp, DEFAULT_SEEDS, GROUNDS, GROUND_CHROMA_MAX, FLOORS, CHECKS, BRAND_GRADIENT} from './derive.js';
+export {deriveTheme, ramp, chartHue, DEFAULT_SEEDS, GROUNDS, GROUND_CHROMA_MAX, FLOORS, CHECKS, BRAND_GRADIENT} from './derive.js';
 export {themeCss, schemesFor, defaultDecls, forcedDecls, FORCED} from './css.js';

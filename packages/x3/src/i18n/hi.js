@@ -18,6 +18,7 @@ export default {
     More: 'ज़्यादा',
     'More actions': 'ज़्यादा कार्रवाइयां',
     'More actions for {name}': '{name} के लिए ज़्यादा कार्रवाइयां',
+    'Show data': 'डेटा दिखाएं',
     'No results': 'कोई नतीजा नहीं मिला',
     Notifications: 'सूचनाएं',
     OK: 'ठीक है',

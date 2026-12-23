@@ -18,6 +18,7 @@ export default {
     More: '더 보기',
     'More actions': '기타 작업',
     'More actions for {name}': '{name} 기타 작업',
+    'Show data': '데이터 보기',
     'No results': '결과 없음',
     Notifications: '알림',
     OK: '확인',

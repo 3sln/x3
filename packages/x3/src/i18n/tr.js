@@ -19,6 +19,7 @@ export default {
     More: 'Daha fazla',
     'More actions': 'Diğer işlemler',
     'More actions for {name}': '{name} için diğer işlemler',
+    'Show data': 'Verileri göster',
     'No results': 'Sonuç yok',
     Notifications: 'Bildirimler',
     OK: 'Tamam',

@@ -69,7 +69,11 @@ export const CHECKS = [
   ...Object.keys(STATUS).map(n => [`${n}-text`, `--x3-${n}-text`, [...SURF, `--x3-${n}-soft`], 'status', '']),
   ['danger-ink', '--x3-danger-ink', ['--x3-danger'], 'ink', 'destructive button label'],
   ...['ok', 'high', 'over'].map(n => [`meter-${n}`, `--x3-meter-${n}`, ['--x3-surface-3'], 'graphic', 'meter fill']),
+  ...[1, 2, 3].map(n => [`chart-${n}`, `--x3-chart-${n}`, SURF, 'graphic', 'chart series: lines, bars, markers']),
+  ['chart-axis', '--x3-chart-axis', SURF, 'lineStrong', 'a chart\'s baseline and crosshair'],
 ];
+/** A chart's second series hue: teal, or magenta when the accent is within 60° of teal (D627). */
+export const chartHue = h => (Math.abs((((h - 195) % 360) + 540) % 360 - 180) < 60 ? 320 : 195);
 
 /** Accepts the full form {seeds, overrides, contrast, fixOverrides} or bare seeds {bg, accent} (+ {contrast} as 2nd arg). */
 export function normalize(input, opts = {}) {
@@ -198,6 +202,12 @@ export function deriveTheme(input, opts) {
   set('--x3-meter-ok', progress);
   set('--x3-meter-high', statusText.warning);
   set('--x3-meter-over', statusText.danger);
+  // chart series and lines (D627): 1 the accent graphic, 2 a second hue at the graphic floor on every surface, 3 the muted
+  // ink; the gridlines are the hairline and the baseline the field boundary. References (W) but the second hue.
+  Object.assign(W, {'--x3-chart-1': '--x3-accent-graphic', '--x3-chart-3': '--x3-fg-muted', '--x3-chart-grid': '--x3-line', '--x3-chart-axis': '--x3-line-strong'});
+  T['--x3-chart-1'] = T['--x3-accent-graphic'];
+  set('--x3-chart-2', solveAll(S.map(s => ({grounds: s.surf, c: 0.12, h: chartHue(acc.h)})), F.graphic + MARGIN, dir).col);
+  for (const k of ['--x3-chart-3', '--x3-chart-grid', '--x3-chart-axis']) T[k] = T[W[k]];
   set('--x3-shadow-color', tok('shadow', 0.18), dark ? 1 : 0.55, K.shadow);
   set('--x3-scrim', tok('ink', 0.12), dark ? 0.62 : 0.36, K.ink);
   set('--x3-edge-light', {l: 1, c: 0, h: 0}, dark ? 0.07 : 0.6);

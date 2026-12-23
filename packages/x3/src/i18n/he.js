@@ -19,6 +19,7 @@ export default {
     "More": "עוד",
     "More actions": "פעולות נוספות",
     "More actions for {name}": "פעולות נוספות עבור {name}",
+    "Show data": "הצגת הנתונים",
     "No results": "אין תוצאות",
     "Notifications": "התראות",
     "OK": "אישור",

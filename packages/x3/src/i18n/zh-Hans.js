@@ -17,6 +17,7 @@ export default {
     More: '更多',
     'More actions': '更多操作',
     'More actions for {name}': '{name}的更多操作',
+    'Show data': '显示数据',
     'No results': '无结果',
     Notifications: '通知',
     OK: '好',

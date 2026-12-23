@@ -19,6 +19,7 @@ export default {
     More: 'その他',
     'More actions': 'その他の操作',
     'More actions for {name}': '{name}のその他の操作',
+    'Show data': 'データを表示',
     'No results': '結果なし',
     Notifications: '通知',
     OK: 'OK',

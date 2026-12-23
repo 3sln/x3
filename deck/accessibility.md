@@ -17,7 +17,7 @@ The theme generator ([Theming](./?c=%2Ftheming.md)) solves every colour token ag
 | `line-strong` | 3 | Field boundaries |
 | `line` | – | Decorative separators only |
 | `accent-text`, `{status}-text` | 4.5 | Links, accent and status text; status text on its own soft ground too (a badge) |
-| `accent-graphic`, `focus`, `meter-*` | 3 | Bars, rings, toggles; the focus ring; a meter's fills on their track |
+| `accent-graphic`, `focus`, `meter-*`, `chart-*` | 3 | Bars, rings, toggles; the focus ring; a meter's fills on their track; a chart's series and baseline |
 
 ## Rules
 

@@ -40,6 +40,7 @@
     "./toolbar": "./src/compositions/toolbar/index.js",
     "./table": "./src/compositions/table/index.js",
     "./status": "./src/compositions/status/index.js",
+    "./chart": "./src/compositions/chart/index.js",
     "./package.json": "./package.json"
   },
   "files": ["src", "LICENSES"],

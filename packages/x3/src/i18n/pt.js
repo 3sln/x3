@@ -19,6 +19,7 @@ export default {
     More: 'Mais',
     'More actions': 'Mais ações',
     'More actions for {name}': 'Mais ações para {name}',
+    'Show data': 'Mostrar dados',
     'No results': 'Nenhum resultado',
     Notifications: 'Notificações',
     OK: 'OK',

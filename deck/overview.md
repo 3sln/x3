@@ -34,6 +34,7 @@ Start with [Principles](./?c=%2Fprinciples.md) for how a 3sln screen should feel
 | `@3sln/x3/table`, `/roving-grid` | A data table with selection, row menus and pages, and its grid keys ([Table](./?c=%2Ftable.md)) |
 | `@3sln/x3/row-menu` | A menu for each row of a list: ⋯, right-click, long-press, Shift+F10 ([List rows](./?c=%2Frow-menu.md)) |
 | `@3sln/x3/status` | The status sheet: badges, callouts, progress bars, spinners, meters and content states ([Status](./?c=%2Fstatus.md)) |
+| `@3sln/x3/chart` | Small line, area and bar charts and sparklines ([Charts](./?c=%2Fchart.md)) |
 | `@3sln/x3/owned-input` | A text field bound to a store that answers late ([Owned input](./?c=%2Fowned-input.md)) |
 | `@3sln/x3/adaptive-fields` | One value, edited by where it appears ([Adaptive fields](./?c=%2Fadaptive-fields.md)) |
 | `@3sln/x3/feedback` | The feedback composer ([Feedback](./?c=%2Ffeedback.md)) |
