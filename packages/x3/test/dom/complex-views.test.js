@@ -20,6 +20,9 @@ after(() => removeEventListener('error', onError));
 
 let m;
 async function mount({phone = false, shadow = false, width = 760} = {}) {
+  // the real pointer parks where the last test left it: over the new timeline it would hover a header or clip, whose
+  // tooltip opens 550 ms later and takes the next Escape first (as it should), so a slow run would close the tooltip, not the detail
+  await sendMouse({type: 'move', position: [innerWidth - 1, innerHeight - 1]});
   const host = document.createElement('div');
   host.style.cssText = `position:absolute;top:0;left:0;inline-size:${width}px;background:Canvas;color:CanvasText`;
   document.body.append(host);

@@ -377,6 +377,13 @@ describe('preferences: the Keyboard shortcuts section', () => {
     expect(ed.children.length, 'nothing slotted: no Done').to.equal(0);
     expect([...ed.shadowRoot.querySelectorAll('button')].some(b => b.textContent.trim() === 'Done')).to.equal(false);
     expect(ed.shadowRoot.textContent).to.contain('Next page');
+    // one name for the section: the pane's heading; the editor adds no region of its own, and its field is labelled
+    expect(v.$('.pane').getAttribute('aria-labelledby')).to.equal(v.$('h2').id);
+    expect(ed.getAttribute('region')).to.equal('none');
+    expect(ed.shadowRoot.querySelector('[role=region]'), 'no region inside the section').to.equal(null);
+    const named = [...ed.shadowRoot.querySelectorAll('[aria-label]')].filter(n => n.getAttribute('aria-label') === 'Keyboard shortcuts');
+    expect(named, 'nothing else named "Keyboard shortcuts"').to.deep.equal([]);
+    expect(ed.shadowRoot.querySelector('input.f').getAttribute('aria-label')).to.equal('Search keyboard shortcuts');
     expect(v.$('[data-f=all]'), 'the preferences\' Reset all stays out of the shortcuts section').to.equal(null);
     v.$('.grp[data-g="Layout"]').click();
     expect(v.editor()).to.equal(null);

@@ -1218,6 +1218,19 @@ describe('<x3-keymap-editor>: trial round 1', () => {
     expect(getComputedStyle(ed.shadowRoot.querySelector('.ff')).borderBlockEndWidth, 'no rule under it').to.equal('0px');
   });
 
+  it('region="none": no region of its own (the host names it); the field stays boxed and labelled', async () => {
+    const parent = ed.parentNode;
+    ed.remove();
+    ed.setAttribute('region', 'none');
+    parent.append(ed);
+    await ed.ready;
+    const main = ed.shadowRoot.firstElementChild, f = ed.shadowRoot.querySelector('.f');
+    expect(main.hasAttribute('role')).to.equal(false);
+    expect(main.hasAttribute('aria-label')).to.equal(false);
+    expect(f.getAttribute('aria-label')).to.equal('Search keyboard shortcuts');
+    expect(getComputedStyle(f).borderTopColor, 'not flat').to.not.equal('rgba(0, 0, 0, 0)');
+  });
+
   it('Reset all asks first (naming the count), Cancel changes nothing, and focus returns to it', async () => {
     rec(ed, 'player.mute', {key: 'u', code: 'KeyU', ctrl: true});
     rec(ed, 'go.home', {key: 'b', code: 'KeyB', ctrl: true, alt: true});

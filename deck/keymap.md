@@ -38,6 +38,7 @@ And on the driver:
 - `km.reserve('Mod+J', 'Opens the journal')` makes the editor refuse a chord your app keeps for itself.
 - `km.configure({holdHints: false})` turns off the hold-a-modifier hints.
 - `editor.filter = row => …` hides rows of `<x3-keymap-editor>`.
+- `<x3-keymap-editor region="none">` leaves out the editor's own region, named "Keyboard shortcuts", for a host that already names it (a dialog, a page section under its own heading). Set it before the editor connects. The preferences screen's section does this.
 
 `km.add`, `change`, `remove` and `reset` make the same changes from code; they are saved like the user's own.
 

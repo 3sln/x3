@@ -102,7 +102,8 @@ export function mount(el, ui, km, {dodo: {h, reconcile}}) {
   });
   let open = null; // the panel: {row, rec?, i?, combos?, args?, when?} (no rec: a draft for a new record)
   const tr = (id, params) => String(ui.i18n.for(el, 'x3.keymap')(id, params));
-  if (!el.hasAttribute('flat')) { main.setAttribute('role', 'region'); main.setAttribute('aria-label', tr('Keyboard shortcuts')); } // inline: the page's region (the dialog names itself)
+  // its own region named "Keyboard shortcuts", unless the host names it (region="none": a dialog, a preferences section)
+  if (el.getAttribute('region') !== 'none') { main.setAttribute('role', 'region'); main.setAttribute('aria-label', tr('Keyboard shortcuts')); }
   const fmt = combo => kb.format(combo, {t: w => tr(w)});
   const shown = combos => [].concat(combos).map(fmt).join(', ');
   const btn = (cls, f, kids, click, attrs) => h('button', kids).classes(cls.split(' ')).attrs(defined({type: 'button', 'data-f': f, ...attrs})).on({click});

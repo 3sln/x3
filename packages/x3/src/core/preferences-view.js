@@ -216,7 +216,7 @@ function mount(el, ui, {dodo: {h, reconcile, special}, watch}) {
         h('section',
           h('button', icon('chevron-left'), h('span', title)).classes('back', 'x3-quiet').attrs({type: 'button', 'aria-label': T(t => t('Back to Preferences'))}).on({click: back}),
           h('h2', words.length ? title : named(group) ?? '').attrs({id: 'x3set-h', tabindex: '-1'}),
-          inKeys ? h('x3-keymap-editor').key('keys')
+          inKeys ? h('x3-keymap-editor').attrs({region: 'none'}).key('keys') // the pane's section, named by its heading, is the region
             : h('div', shown.map(d => row(d, words.length > 0)), words.length && !shown.length ? h('p', T(t => t('No preferences match “{q}”', {q}))).classes('empty') : null).classes('rows').key('rows'),
         ).classes('pane').attrs({'aria-labelledby': 'x3set-h'}),
       ).classes('cols').data({view: q ? 'group' : view}),
