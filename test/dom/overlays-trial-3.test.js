@@ -3,7 +3,7 @@ import {expect} from 'chai';
 import {executeServerCommand, sendKeys} from '@web/test-runner-commands';
 import {install} from '../../src/core/install.js';
 import {fillMenu} from '../../src/core/menu.js';
-import dialogDemo from '../../../../deck/demos/dialog.js';
+import dialogDemo from '../../deck/demos/dialog.js';
 
 const FIREFOX = navigator.userAgent.includes('Firefox');
 const mouse = (type, x, y) => executeServerCommand('mouse', {type, x, y});

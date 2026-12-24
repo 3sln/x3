@@ -2,7 +2,7 @@
 // uniformly to its pane, with presets, rotate and a full-size overlay.
 import {expect} from 'chai';
 import {sendKeys} from '@web/test-runner-commands';
-import {deviceFrame} from '../../../../deck/demos/device.js';
+import {deviceFrame} from '../../deck/demos/device.js';
 
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const frames = (n = 3) => new Promise(r => { const f = () => (n-- > 0 ? requestAnimationFrame(f) : r()); f(); });

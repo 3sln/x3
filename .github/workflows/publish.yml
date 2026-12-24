@@ -1,6 +1,6 @@
 name: Publish to npm
 
-# Pushing a new version in packages/x3/package.json to main tests it, publishes
+# Pushing a new version in package.json to main tests it, publishes
 # it to npm, then tags it and creates the GitHub release.
 #
 # npm decides what is new: a version it already has is skipped, so other edits
@@ -15,7 +15,7 @@ on:
     branches:
       - main
     paths:
-      - packages/x3/package.json
+      - package.json
   # To try again by hand, on main.
   workflow_dispatch:
 
@@ -41,7 +41,7 @@ jobs:
         id: check
         run: |
           set -euo pipefail
-          version="$(jq -r .version packages/x3/package.json)"
+          version="$(jq -r .version package.json)"
           echo "version=$version" >> "$GITHUB_OUTPUT"
 
           status="$(curl -sS --retry 3 -o "$RUNNER_TEMP/npm.json" -w '%{http_code}' https://registry.npmjs.org/@3sln%2fx3)"
@@ -92,7 +92,6 @@ jobs:
       # No --provenance: it needs a public repository. Once this one is public,
       # npm adds provenance to trusted publishes by itself.
       - name: Publish
-        working-directory: packages/x3
         env:
           VERSION: ${{ needs.version.outputs.version }}
         run: |

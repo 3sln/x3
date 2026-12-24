@@ -6,7 +6,7 @@ import {i18n} from '../../src/core/i18n.js';
 import {shipped} from '../../src/i18n/index.js';
 import {install as installFields, adaptiveFields} from '../../src/compositions/adaptive-fields/index.js';
 import {fromJSONSchema, toValue} from '../../src/compositions/adaptive-fields/json-schema.js';
-import demo from '../../../../deck/demos/schema-fields.js';
+import demo from '../../deck/demos/schema-fields.js';
 
 const ui = install(document);
 const fl = installFields(ui);

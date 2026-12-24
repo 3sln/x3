@@ -5,7 +5,7 @@ import {install as installTable, sortRows} from '../../src/compositions/table/in
 import {install as installToast} from '../../src/compositions/toast/index.js';
 import {rovingGrid} from '../../src/core/roving-grid.js';
 import {cell, derive} from '../../src/internal/cells.js';
-import tableDemo from '../../../../deck/demos/table.js';
+import tableDemo from '../../deck/demos/table.js';
 
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const until = async (fn, ms = 2000) => { const t = performance.now(); while (!fn() && performance.now() - t < ms) await sleep(15); return !!fn(); };

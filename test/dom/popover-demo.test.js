@@ -1,5 +1,5 @@
 import {expect} from 'chai';
-import popoverDemo from '../../../../deck/demos/popover.js';
+import popoverDemo from '../../deck/demos/popover.js';
 
 describe('the popover demo', () => {
   it('applies the filters live: no apply button, and the trigger counts the matches', async () => {

@@ -95,7 +95,7 @@ const cloneSafe = `<script>(() => {
 // Real browsers for DOM modules (D043). One file in one browser: `X3_BROWSER=firefox bunx web-test-runner --files test/dom/nook.test.js`. WebKit is unavailable locally.
 export default {
   files: ['test/dom/**/*.test.js'],
-  rootDir: '../..', // the shadow-root/RTL pass imports the deck demos (deck/demos/)
+  rootDir: '.', // the shadow-root/RTL pass imports the deck demos (deck/demos/)
   nodeResolve: true,
   browsers: (process.env.X3_BROWSER ? process.env.X3_BROWSER.split(',') : ['chromium', 'firefox']).map(product => playwrightLauncher({product})), // X3_BROWSER=firefox narrows a run
   plugins: [inputPlugin()],

@@ -1,5 +1,5 @@
 // Checks a shipped catalogue against the extracted template. Used by i18n-catalogues.test.mjs, and runnable on its
-// own while translating: `node test/node/i18n-check.mjs de` (from packages/x3) prints every problem in de.js.
+// own while translating: `node test/node/i18n-check.mjs de` prints every problem in de.js.
 import {readFileSync} from 'node:fs';
 
 export const template = JSON.parse(readFileSync(new URL('../../src/i18n/template.json', import.meta.url), 'utf8'));

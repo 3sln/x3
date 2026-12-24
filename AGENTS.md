@@ -67,12 +67,12 @@ Rules for every contributor, human or agent:
 ## Layout
 
 ```
-packages/x3/src/core/**             → "@3sln/x3" (with the registries: flags.js, bindings.js, commands.js, prefs.js, stores.js, fields.js)
-packages/x3/src/compositions/<x>/** → "@3sln/x3/<x>"
-packages/x3/src/theme/**            → "@3sln/x3/theme" (DOM-free)
-packages/x3/src/icons/**            → generated icon sets (lucide: lazy shards; "@3sln/x3/icons/material")
-packages/x3/src/internal/**         → not public (cells.js: the drivers' cells; dodo.js: the dodo seam)
-deck/                               → cards (*.md) and demos (deck/demos/)
+src/core/**             → "@3sln/x3" (with the registries: flags.js, bindings.js, commands.js, prefs.js, stores.js, fields.js)
+src/compositions/<x>/** → "@3sln/x3/<x>"
+src/theme/**            → "@3sln/x3/theme" (DOM-free)
+src/icons/**            → generated icon sets (lucide: lazy shards; "@3sln/x3/icons/material")
+src/internal/**         → not public (cells.js: the drivers' cells; dodo.js: the dodo seam)
+deck/                   → cards (*.md) and demos (deck/demos/)
 ```
 
 `.claude/coord/` (requirements, research, reviews, prototype scratch) is

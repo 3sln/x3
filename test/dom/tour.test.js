@@ -665,7 +665,7 @@ describe('@3sln/x3/tour: layering above ui overlays', () => {
 
 describe('the onboarding demo (mounted in a shadow root)', () => {
   it('runs end to end: Got it, a press on New note, Got it, a press on Filter, ticking a box, Done', async () => {
-    const {default: demo} = await import('../../../../deck/demos/tour.js');
+    const {default: demo} = await import('../../deck/demos/tour.js');
     localStorage.removeItem('x3:v1:app:app:tour:notes-demo');
     const hostEl = mk('<div></div>'), root = hostEl.attachShadow({mode: 'open'}), ac = new AbortController();
     let panel;
@@ -710,7 +710,7 @@ describe('the onboarding demo (mounted in a shadow root)', () => {
   });
 
   it('every note row and filter option takes a real press before the tour', async () => {
-    const {default: demo} = await import('../../../../deck/demos/tour.js');
+    const {default: demo} = await import('../../deck/demos/tour.js');
     const hostEl = mk('<div></div>'), root = hostEl.attachShadow({mode: 'open'}), ac = new AbortController();
     let panel;
     demo({panel: (name, f) => { panel = f; }});

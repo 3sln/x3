@@ -1837,6 +1837,10 @@ Plan: `.claude/coord/briefs/audiobook-plan.md` (local).
     `publish.yml`; `packages/x3` is no longer `private`, is 0.1.0, and has its own README and LICENSE (npm packs neither
     from the repo root). Steps: "Releasing" in CONTRIBUTING.md.
   - **Left:** the maintainer's first publish and the trusted publisher on npmjs.com, then a release through the workflow.
+- [x] **P5.3c — One package at the root.** Maintainer request (2026-12-24): no monorepo for one package (D650).
+  `src`, `test`, `scripts`, `LICENSES` and the configs moved up unchanged; every script runs from the root.
+  - **Siblings to update (not touched):** plume (`packages/plume.studio/build.js`, `check/browser.js`), wme (AGENTS.md,
+    README.md, its `bun link`) and bindle (README.md) name `x3/packages/x3`.
 - [x] **P5.3a — Explicit composition install.** Maintainer decision (2026-12-02): core's `ui` stays core-only.
   Commit: see branch.
   - **Built:** every composition subpath exports `install(ui, options?)` returning a driver `{...api, css, dispose()}`;
@@ -8470,6 +8474,11 @@ tests and Firefox passed 1,927 with 25 skips. Both had zero failures.
 **Decision**: (the maintainer's request, 2026-12-24) a push to main that changes `version` in `packages/x3/package.json` publishes `@3sln/x3` by npm trusted publishing (`.github/workflows/publish.yml`), after `test.yml` passes. Whether a version is new is asked of npm, not of the parent commit: a bump in the middle of a push counts, and a failed run can be repeated. The tag and GitHub release are made after the publish. No provenance while the repository is private. The first version is 0.1.0, published by hand.
 **Alternatives**: dodo's flow (the bump drafts a GitHub release, and publishing the draft publishes the package): a second manual step, where dodo's own 0.2.0 still waits.
 (Recorded in the P5.3b item block.)
+
+### D650 — P5.3c: the package is the repo root
+**Decision**: (the maintainer's request, 2026-12-24) `packages/x3` moves to the repo root, replacing the `x3-workspace` wrapper: the repo holds one package since `@3sln/audiobook` moved to 3sln/wme (P5.97). Supersedes D493's folder. `deck/` stays a private workspace (one install, one lockfile) and finds the package through `node_modules/@3sln/x3`, a link to the root that `prepare` makes (`scripts/link-self.mjs`): bun does not resolve `workspace:*` to a root package, and `file:../` copies it, so demos and tests would load a second, stale x3. Paths in older entries here keep `packages/x3`.
+**Alternatives**: the deck as a separate install with its own lockfile, as in dodo.
+(Recorded in the P5.3c item block.)
 
 ---
 

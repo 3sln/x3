@@ -1,30 +1,98 @@
 {
-  "name": "x3-workspace",
-  "private": true,
-  "version": "0.0.0",
+  "name": "@3sln/x3",
+  "version": "0.1.0",
   "type": "module",
-  "description": "Design system docs, styling runtime and custom elements for 3sln apps.",
-  "author": "Ray Stubbs",
+  "description": "Design system, styling runtime and custom elements for 3sln apps.",
   "license": "MIT",
+  "author": "Ray Stubbs",
   "repository": {
     "type": "git",
-    "url": "https://github.com/3sln/x3.git"
+    "url": "git+https://github.com/3sln/x3.git"
+  },
+  "publishConfig": {
+    "access": "public"
+  },
+  "sideEffects": [
+    "./src/core/overlays.js",
+    "./src/core/overlays-app.js",
+    "./src/icons/material/index.js",
+    "./src/icons/lucide/all.js"
+  ],
+  "exports": {
+    ".": "./src/core/index.js",
+    "./ssr": "./src/ssr/index.js",
+    "./page": "./src/page/index.js",
+    "./theme": "./src/theme/index.js",
+    "./theme/apps/*": "./src/theme/apps/*.js",
+    "./owned-input": "./src/core/owned-input.js",
+    "./roving-grid": "./src/core/roving-grid.js",
+    "./row-menu": "./src/core/row-menu.js",
+    "./overlay": "./src/internal/overlay.js",
+    "./internal/anchors": "./src/internal/anchors.js",
+    "./icons/material": "./src/icons/material/index.js",
+    "./icons/lucide/all": "./src/icons/lucide/all.js",
+    "./adaptive-fields": "./src/compositions/adaptive-fields/index.js",
+    "./adaptive-fields/json-schema": "./src/compositions/adaptive-fields/json-schema.js",
+    "./adaptive-fields/fast": "./src/compositions/adaptive-fields/fast.js",
+    "./pick": "./src/compositions/pick/index.js",
+    "./command-palette": "./src/compositions/command-palette/index.js",
+    "./app-search": "./src/compositions/app-search/index.js",
+    "./app-search/engines": "./src/compositions/app-search/engines.js",
+    "./keymap": "./src/compositions/keymap/index.js",
+    "./nook": "./src/compositions/nook/index.js",
+    "./nook/touch": "./src/compositions/nook/mobile.js",
+    "./nook/tutorial": "./src/compositions/nook/tutorial.js",
+    "./capture": "./src/compositions/capture/index.js",
+    "./feedback": "./src/compositions/feedback/index.js",
+    "./feedback/share": "./src/compositions/feedback/share.js",
+    "./tour": "./src/compositions/tour/index.js",
+    "./toast": "./src/compositions/toast/index.js",
+    "./select": "./src/compositions/select/index.js",
+    "./toolbar": "./src/compositions/toolbar/index.js",
+    "./table": "./src/compositions/table/index.js",
+    "./status": "./src/compositions/status/index.js",
+    "./chart": "./src/compositions/chart/index.js",
+    "./shell": "./src/compositions/shell/index.js",
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "src",
+    "LICENSES"
+  ],
+  "scripts": {
+    "prepare": "node scripts/link-self.mjs",
+    "dev": "bun run --cwd deck dev",
+    "build": "bun run --cwd deck build",
+    "test": "bun run test:node && bun run test:bun && bun run test:dom",
+    "test:node": "node --test test/node/*.test.mjs",
+    "test:bun": "bun test test/node/",
+    "test:dom": "web-test-runner",
+    "size": "size-limit",
+    "lint": "node scripts/lint-imports.mjs && node scripts/bake-tokens.mjs --check && node scripts/bake-icons.mjs --check",
+    "bake": "node scripts/bake-tokens.mjs && node scripts/bake-icons.mjs",
+    "i18n": "node scripts/i18n-extract.mjs"
+  },
+  "devDependencies": {
+    "@3sln/bab-extract": "0.2.0",
+    "@material-symbols/svg-400": "0.49.0",
+    "@size-limit/preset-small-lib": "^11.2.0",
+    "@web/test-runner": "^0.20.0",
+    "@web/test-runner-commands": "^0.9.0",
+    "@web/test-runner-playwright": "^0.11.0",
+    "chai": "^5.2.0",
+    "lucide-static": "1.85.0",
+    "playwright": "1.64.1",
+    "size-limit": "^11.2.0"
+  },
+  "dependencies": {
+    "@3sln/bab": "0.2.0",
+    "@3sln/dodo": "^0.1.0"
   },
   "workspaces": [
-    "packages/*",
     "deck"
   ],
   "overrides": {
     "playwright": "1.64.1",
     "playwright-core": "1.64.1"
-  },
-  "scripts": {
-    "dev": "bun run --cwd deck dev",
-    "build": "bun run --cwd deck build",
-    "test": "bun run --cwd packages/x3 test",
-    "size": "bun run --cwd packages/x3 size",
-    "lint": "bun run --cwd packages/x3 lint",
-    "bake": "bun run --cwd packages/x3 bake",
-    "i18n": "bun run --cwd packages/x3 i18n"
   }
 }

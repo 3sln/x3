@@ -6,7 +6,7 @@ import {readdirSync, readFileSync, existsSync} from 'node:fs';
 import {fileURLToPath} from 'node:url';
 import {join} from 'node:path';
 
-const DECK = fileURLToPath(new URL('../../../../deck/', import.meta.url));
+const DECK = fileURLToPath(new URL('../../deck/', import.meta.url));
 const TAGS = new Set(['guide', 'core', 'composition', 'command-system', 'design', 'theming', 'reference']);
 const cards = readdirSync(DECK).filter(f => f.endsWith('.md')).sort();
 const read = f => readFileSync(join(DECK, f), 'utf8');

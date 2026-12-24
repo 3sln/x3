@@ -2,8 +2,8 @@
 // device frame): the top bar's content sits below the top inset, the tab bar's content above the bottom inset, the
 // content clear of the side insets in landscape, and each bar's background still runs to its edge.
 import {expect} from 'chai';
-import reading from '../../../../deck/demos/nook.js';
-import audiobook from '../../../../deck/demos/nook-touch.js';
+import reading from '../../deck/demos/nook.js';
+import audiobook from '../../deck/demos/nook-touch.js';
 
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const frames = (n = 3) => new Promise(r => { const f = () => (n-- > 0 ? requestAnimationFrame(f) : r()); f(); });

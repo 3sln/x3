@@ -4,8 +4,8 @@
 import {expect} from 'chai';
 import {executeServerCommand, sendKeys} from '@web/test-runner-commands';
 import {install} from '../../src/core/install.js';
-import nookDemo from '../../../../deck/demos/nook.js';
-import nookTouch from '../../../../deck/demos/nook-touch.js';
+import nookDemo from '../../deck/demos/nook.js';
+import nookTouch from '../../deck/demos/nook-touch.js';
 
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const frames = (n = 3) => new Promise(r => { const f = () => (n-- > 0 ? requestAnimationFrame(f) : r()); f(); });

@@ -10,8 +10,8 @@ import {cell} from '../../src/internal/cells.js';
 import {executeServerCommand, sendKeys} from '@web/test-runner-commands';
 import {dodoFor, defaultLoads} from '../../src/internal/dodo.js';
 import {dodo as makeDodo} from '@3sln/dodo';
-import preferencesDemo from '../../../../deck/demos/preferences.js';
-import fieldsDemo from '../../../../deck/demos/adaptive-fields.js';
+import preferencesDemo from '../../deck/demos/preferences.js';
+import fieldsDemo from '../../deck/demos/adaptive-fields.js';
 import {adaptiveFields} from '../../src/compositions/adaptive-fields/index.js';
 
 const sleep = ms => new Promise(r => setTimeout(r, ms));

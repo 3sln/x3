@@ -2,7 +2,7 @@
 import {expect} from 'chai';
 import {setViewport} from '@web/test-runner-commands';
 import {install} from '../../src/core/install.js';
-import fieldsDemo from '../../../../deck/demos/adaptive-fields.js';
+import fieldsDemo from '../../deck/demos/adaptive-fields.js';
 
 import {install as installFields} from '../../src/compositions/adaptive-fields/index.js';
 import {adaptiveFields} from '../../src/compositions/adaptive-fields/index.js';

@@ -1,13 +1,13 @@
 # Contributing
 
-This is a bun workspace.
+The package is the repo root; `deck/` is a private bun workspace beside it.
 
 ```
-packages/x3/src/core/**             @3sln/x3
-packages/x3/src/compositions/<x>/** @3sln/x3/<x>
-packages/x3/src/theme/**            @3sln/x3/theme (no DOM)
-packages/x3/src/internal/**         not public
-deck/                               these cards; demos in deck/demos/
+src/core/**             @3sln/x3
+src/compositions/<x>/** @3sln/x3/<x>
+src/theme/**            @3sln/x3/theme (no DOM)
+src/internal/**         not public
+deck/                   these cards; demos in deck/demos/
 ```
 
 Run the docs as the [README](README.md) describes.
@@ -85,7 +85,7 @@ Anything a person must see or accept once (a privacy notice, terms, a first-use 
 Every word the library shows (text, `aria-label`, `title`, placeholders, live-region and status text, reasons) goes through `i18n.for(el, 'x3…')` or `i18n.text`/`i18n.cell`, never a bare literal. A reason or label that is built in a DOM-free module carries its message id (see `adaptive-fields/schema.js`) and is translated where it is shown.
 
 - Add each new string to `src/i18n/source.js` in its scope, then run `bun run i18n` to regenerate `template.json`.
-- A change that adds or rewords a library string adds it to **every** catalogue in `src/i18n/` in the same change, with each language's plural forms. `node test/node/i18n-check.mjs <tag>` (in `packages/x3`) lists what a catalogue lacks; the node suite fails until every catalogue is complete.
+- A change that adds or rewords a library string adds it to **every** catalogue in `src/i18n/` in the same change, with each language's plural forms. `node test/node/i18n-check.mjs <tag>` lists what a catalogue lacks; the node suite fails until every catalogue is complete.
 - Each catalogue keeps a glossary at the top: reuse its terms, address form and key names.
 - A new language is a catalogue file plus a line in `src/i18n/index.js` (with any region or script aliases); its size entry follows from the index.
 
@@ -102,14 +102,13 @@ Format with prettier using the repo's `.prettierrc`.
 
 ## Releasing
 
-Change `version` in `packages/x3/package.json`, then push to `main`. The **Publish to npm** workflow tests that commit, publishes it, and creates the `v<version>` tag and GitHub release. A version with a suffix (`0.2.0-beta.1`) goes to npm's `next` tag instead of `latest`. If a run fails, run it again: a version npm already has is skipped.
+Change `version` in `package.json`, then push to `main`. The **Publish to npm** workflow tests that commit, publishes it, and creates the `v<version>` tag and GitHub release. A version with a suffix (`0.2.0-beta.1`) goes to npm's `next` tag instead of `latest`. If a run fails, run it again: a version npm already has is skipped.
 
 ### First publish
 
 npm only lets a package that exists trust a workflow, so the first version is published by hand. From an up-to-date `main`:
 
 ```sh
-cd packages/x3
 npm login
 npm publish --dry-run   # check the file list
 npm publish

@@ -38,7 +38,7 @@ pick.open();   // a modal dialog, or a bottom sheet on a narrow screen
 
 A source is `{id, label, order, run(text, {signal})}`. `run` returns rows, a promise of rows, or an async iterable that streams them. Sections sort by `order`, highest first.
 
-A row is `{id, title, subtitle, icon, kbd, disabled, why}` and a few more fields (see `createPick` in `packages/x3/src/compositions/pick/shell.js`). Give a `disabled` row a `why`: it shows in place of the subtitle and the row does nothing when picked.
+A row is `{id, title, subtitle, icon, kbd, disabled, why}` and a few more fields (see `createPick` in `src/compositions/pick/shell.js`). Give a `disabled` row a `why`: it shows in place of the subtitle and the row does nothing when picked.
 
 ```js
 {id: 'drives', label: 'Shared drives', order: 3,

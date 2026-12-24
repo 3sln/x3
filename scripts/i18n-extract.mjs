@@ -1,5 +1,5 @@
 // Regenerate the translation template from the source manifest:
-//   bun run i18n   (from the repo root or packages/x3)
+//   bun run i18n  
 // Writes src/i18n/template.json, a bab catalogue with null for untranslated.
 import {writeFileSync} from 'node:fs';
 import {dirname, join} from 'node:path';

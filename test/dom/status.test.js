@@ -11,7 +11,7 @@ import {page} from '../../src/page/index.js';
 import {install} from '../../src/core/install.js';
 import {install as installToast} from '../../src/compositions/toast/index.js';
 import {install as installStatus, status as statusSheet} from '../../src/compositions/status/index.js';
-import statusDemo from '../../../../deck/demos/status.js';
+import statusDemo from '../../deck/demos/status.js';
 import * as x3css from '../../src/core/sheets.js';
 
 const frames = [], kits = [];

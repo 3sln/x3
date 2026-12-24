@@ -4,7 +4,7 @@
 import {expect} from 'chai';
 import {sendKeys, sendMouse, setViewport} from '@web/test-runner-commands';
 import {install} from '../../src/core/install.js';
-import complexViews from '../../../../deck/demos/complex-views.js';
+import complexViews from '../../deck/demos/complex-views.js';
 import * as x3css from '../../src/core/sheets.js';
 import {anim} from '../../src/core/motion.js';
 
