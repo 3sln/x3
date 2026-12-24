@@ -1,4 +1,4 @@
-// The nook's swipe zone (P5.61, P5.71): a swipe in that starts near the handle, not on it, runs the nook's gesture; a tap beside the
+// The nook's swipe zone (P5.61): a swipe toward the nook that starts near the handle runs the nook's gesture; a tap beside the
 // handle reaches the app; the handle's hit area shrinks to what it shows. Chromium: real touch (CDP), including a real
 // scroll that must go to the page when the swipe is not the nook's; Firefox: a real mouse (the zone accepts it through
 // `nook.zoneMouse`, which only tests and the lab set), so the same scenarios run on both except the scroll.
@@ -7,6 +7,7 @@ import {executeServerCommand} from '@web/test-runner-commands';
 import {install} from '../../src/core/install.js';
 import {install as installNook} from '../../src/compositions/nook/index.js';
 import attach from '../../src/compositions/nook/mobile.js';
+import {enter} from './nook-swipe.js';
 import {inZone, radiusFor, yieldsFor} from '../../src/compositions/nook/zone.js';
 
 const TOUCH = !navigator.userAgent.includes('Firefox');
@@ -68,6 +69,8 @@ async function swipe(x, y, points, {release = true} = {}) {
   for (const [dx, dy] of points) await input('move', x + dx, y + dy);
   if (release) { const [dx, dy] = points.at(-1) ?? [0, 0]; await input('up', x + dx, y + dy); await sleep(40); }
 }
+/** The gesture's start, from (dx, dy) inward of the mark: the quick row is up when it is the nook's. Resolves where the finger is. */
+const begin = (f, from) => enter(input, centre(f), undefined, from);
 const left = (n, step = 12) => Array.from({length: n}, (_, i) => [-(i + 1) * step, 0]);
 const up = (n, step = 12) => Array.from({length: n}, (_, i) => [0, -(i + 1) * step]);
 
@@ -136,51 +139,49 @@ describe('nook swipe zone: taps, swipes and the handle', () => {
     expect(menuOpen(f)).to.equal(false);
   });
 
-  it('a horizontal swipe from the zone (not on the handle) opens the quick items, running inward from the finger', async () => {
+  it('toward the nook and away, from the zone, opens the quick items, running inward from the finger', async () => {
     const f = await ready(mount());
-    const c = centre(f), x = c.x - 60, y = c.y - 20;
-    await swipe(x, y, left(8), {release: false});
+    const at = await begin(f);
     expect(await until(() => !!strip(f)), 'the strip shows').to.equal(true);
     expect(strip(f).dataset.k).to.equal('quick');
-    expect(strip(f).getBoundingClientRect().right, 'its first slot begins 26 px in from where the finger was at the lock (24 px in), not at the handle').to.be.closeTo(x - 24 - 26 + 4, 6);
-    await input('up', x - 96, y);
+    expect(strip(f).getBoundingClientRect().right, 'its first slot begins 26 px in from the finger, not at the handle').to.be.closeTo(at.x - 26 + 4, 6);
+    await input('up', at.x, at.y);
     await sleep(60);
   });
 
   it('releasing on a slot runs it, though the swipe began outside the handle', async () => {
     const f = await ready(mount());
-    const c = centre(f), x = c.x - 60, y = c.y - 20;
-    await input('down', x, y);
-    for (const [dx, dy] of left(8)) await input('move', x + dx, y + dy);
+    const at = await begin(f);
     await until(() => !!strip(f));
-    const r = [...strip(f).children][0].getBoundingClientRect();
-    await input('move', r.left + r.width / 2, r.top + r.height / 2);
-    await input('up', r.left + r.width / 2, r.top + r.height / 2);
+    const r = [...strip(f).children][1].getBoundingClientRect(); // after Groups
+    await input('move', r.left + r.width / 2, at.y);
+    await input('up', r.left + r.width / 2, at.y);
     expect(await until(() => ran.length === 1)).to.equal(true);
     expect(ran).to.deep.equal(['play']);
   });
 
-  it('a vertical or diagonal swipe from the zone is not the nook\'s (only a swipe in is; the diagonal menu swipe is the handle\'s)', async () => {
+  it('a horizontal, vertical or outgoing swipe from the zone is not the nook\'s', async () => {
     const f = await ready(mount());
     const c = centre(f);
-    await swipe(c.x - 20, c.y - 60, up(8), {release: false});
-    await sleep(60);
-    expect(strip(f), 'up').to.equal(null);
-    expect(ui.gesture.active).to.have.length(0);
-    await input('up', c.x - 20, c.y - 60 - 96);
-    await swipe(c.x - 40, c.y - 40, Array.from({length: 12}, (_, i) => [-(i + 1) * 10, -(i + 1) * 10]));
-    await sleep(100);
-    expect(menuOpen(f), 'diagonal').to.equal(false);
+    for (const pts of [up(8), left(8), Array.from({length: 8}, (_, i) => [-(i + 1) * 10, -(i + 1) * 10])]) {
+      await swipe(c.x - 40, c.y - 60, pts, {release: false});
+      await sleep(40);
+      expect(strip(f)).to.equal(null);
+      expect(ui.gesture.active).to.have.length(0);
+      const [dx, dy] = pts.at(-1);
+      await input('up', c.x - 40 + dx, c.y - 60 + dy);
+    }
+    await sleep(80);
+    expect(menuOpen(f)).to.equal(false);
   });
 
   it('a swipe that starts outside the zone does nothing to the nook', async () => {
     const f = await ready(mount());
-    const c = centre(f);
-    await swipe(c.x - 200 - 60, c.y, left(8), {release: false});
+    const at = await begin(f, {x: 200, y: 150});
     await sleep(80);
     expect(strip(f), 'no strip').to.equal(null);
     expect(ui.gesture.active, 'nothing claimed').to.have.length(0);
-    await input('up', c.x - 200 - 60 - 96, c.y);
+    await input('up', at.x, at.y);
     expect(menuOpen(f)).to.equal(false);
   });
 
@@ -194,32 +195,24 @@ describe('nook swipe zone: taps, swipes and the handle', () => {
     await input('up', c.x - 50, c.y + 30);
   });
 
-  it('the visible handle still opens the menu on a tap, and swipes from it still work', async () => {
+  it('the visible handle still opens the menu on a tap', async () => {
     const f = await ready(mount());
     const c = centre(f);
     expect(f.root.elementFromPoint(c.x, c.y), 'the visible quarter takes the press').to.equal(f.handle);
     await input('down', c.x, c.y);
     await input('up', c.x, c.y);
     expect(await until(() => menuOpen(f))).to.equal(true);
-    f.close();
-    await sleep(80);
-    await swipe(c.x, c.y, left(8), {release: false});
-    expect(await until(() => !!strip(f))).to.equal(true);
-    await input('up', c.x - 96, c.y);
   });
 
-  it('with the option off the handle keeps its whole box and only swipes from it count', async () => {
+  it('with the option off the handle keeps its whole box, and there is no swipe', async () => {
     const f = await ready(mount({zone: 'off'}));
     const c = centre(f);
     expect(f.handle.hasAttribute('data-zone')).to.equal(false);
     expect(f.root.elementFromPoint(c.x - 30, c.y - 30), 'the box takes it').to.equal(f.handle);
-    await swipe(c.x - 60, c.y - 20, left(8), {release: false});
+    const at = await begin(f);
     await sleep(80);
-    expect(strip(f), 'no strip from outside the handle').to.equal(null);
-    await input('up', c.x - 156, c.y - 20);
-    await swipe(c.x, c.y, left(8), {release: false});
-    expect(await until(() => !!strip(f)), 'from the handle').to.equal(true);
-    await input('up', c.x - 96, c.y);
+    expect(strip(f)).to.equal(null);
+    await input('up', at.x, at.y);
   });
 
   it('it is on without the attribute, and `off` turns it off live', async () => {
@@ -227,29 +220,27 @@ describe('nook swipe zone: taps, swipes and the handle', () => {
     f.removeAttribute('swipe-zone');
     expect(await until(() => f.handle.hasAttribute('data-zone'))).to.equal(true);
     await sleep(60);
-    const c = centre(f);
-    await swipe(c.x - 60, c.y - 20, left(8), {release: false});
+    let at = await begin(f);
     expect(await until(() => !!strip(f))).to.equal(true);
-    await input('up', c.x - 156, c.y - 20);
+    await input('up', at.x, at.y);
     await sleep(60);
     f.setAttribute('swipe-zone', 'off');
     expect(await until(() => !f.handle.hasAttribute('data-zone'))).to.equal(true);
-    await swipe(c.x - 60, c.y - 20, left(8), {release: false});
+    at = await begin(f);
     await sleep(80);
     expect(strip(f)).to.equal(null);
-    await input('up', c.x - 156, c.y - 20);
+    await input('up', at.x, at.y);
   });
 
   it('the attribute\'s value is the radius', async () => {
-    const f = await ready(mount({zone: '40'}));
-    const c = centre(f);
-    await swipe(c.x - 60, c.y, left(8), {release: false});
+    const f = await ready(mount({zone: '70'}));
+    let at = await begin(f);
     await sleep(80);
-    expect(strip(f), 'beyond 40 px').to.equal(null);
-    await input('up', c.x - 156, c.y);
-    await swipe(c.x - 30, c.y, left(8), {release: false});
+    expect(strip(f), 'beyond 70 px').to.equal(null);
+    await input('up', at.x, at.y);
+    at = await begin(f, {x: 45, y: 45});
     expect(await until(() => !!strip(f)), 'within it').to.equal(true);
-    await input('up', c.x - 126, c.y);
+    await input('up', at.x, at.y);
   });
 
   it('no zone while the nook is off', async () => {
@@ -257,10 +248,10 @@ describe('nook swipe zone: taps, swipes and the handle', () => {
     const c = centre(f);
     await f.setPref({enabled: false});
     await until(() => !f.handle);
-    await swipe(c.x - 60, c.y - 20, left(8), {release: false});
+    const at = await enter(input, c);
     await sleep(80);
     expect(strip(f)).to.equal(null);
-    await input('up', c.x - 156, c.y - 20);
+    await input('up', at.x, at.y);
   });
 
   it('the zone leaves a press on a nook surface alone', async () => {
@@ -268,10 +259,10 @@ describe('nook swipe zone: taps, swipes and the handle', () => {
     await f.open('menu');
     await until(() => menuOpen(f));
     const m = f.root.querySelector('x3-popover.menu').getBoundingClientRect();
-    await swipe(m.left + 20, m.top + 40, left(8), {release: false});
+    const at = await enter(input, {x: m.left + 90, y: m.top + 100});
     await sleep(60);
     expect(strip(f)).to.equal(null);
-    await input('up', m.left + 20 - 96, m.top + 40);
+    await input('up', at.x, at.y);
   });
 });
 
@@ -308,23 +299,26 @@ describe('nook swipe zone: taps, swipes and the handle', () => {
     await input('up', c.x - 40, c.y + 46);
   });
 
-  it('a swipe in, then up, from the zone is the nook\'s: the page behind does not scroll', async () => {
+  it('toward the nook, away, then up on Groups: the page behind does not scroll', async () => {
     const f = await ready(mount());
-    const s = scroller(f), c = centre(f);
+    const s = scroller(f);
     await frames(2);
-    await swipe(c.x - 50, c.y - 20, [...left(4), ...up(8).map(([, dy]) => [-48, dy])], {release: false});
+    const at = await begin(f);
+    for (const [dx, dy] of [[-20, 0], [-48, 0], [-48, -15], [-48, -30], [-48, -50], [-48, -70]]) await input('move', at.x + dx, at.y + dy);
     expect(await until(() => !!f.root.querySelector('.ml .s[data-k=groups]'))).to.equal(true);
     expect(s.scrollTop, 'the scroll was held').to.equal(800);
-    await input('up', c.x - 98, c.y - 116);
+    await input('up', at.x - 48, at.y - 70);
   });
 
-  it('a swipe across from the zone over a scrolling area: the nook\'s, the page does not scroll sideways or up', async () => {
+  it('a scroll down that leans toward the nook, then straightens, goes back to the page', async () => {
     const f = await ready(mount());
     const s = scroller(f), c = centre(f);
     await frames(2);
-    await swipe(c.x - 50, c.y - 20, [...left(4), [-48, -3], [-60, -5], [-72, -6], [-84, -8]], {release: false});
-    expect(await until(() => !!strip(f))).to.equal(true);
-    expect(s.scrollTop).to.equal(800);
-    await input('up', c.x - 134, c.y - 28);
+    await swipe(c.x - 60, c.y - 140, [[4, 5], [8, 10], [12, 18], [14, 40], [15, 60], [15, 80], [15, 100], [15, 120]], {release: false});
+    await sleep(60);
+    expect(strip(f)).to.equal(null);
+    expect(ui.gesture.active, 'the claim is let go').to.have.length(0);
+    expect(s.scrollTop, 'and the page scrolls').to.be.below(800);
+    await input('up', c.x - 45, c.y - 20);
   });
 });

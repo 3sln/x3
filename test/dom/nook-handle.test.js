@@ -5,6 +5,7 @@
 import {expect} from 'chai';
 import {executeServerCommand, setViewport} from '@web/test-runner-commands';
 import {phone} from './nook-phone.js';
+import {enter} from './nook-swipe.js';
 import {claim} from '../../src/core/gesture.js';
 import {interactive, tapArea, TAP} from '../../src/compositions/nook/zone.js';
 import {DOT} from '../../src/compositions/nook/frame.js';
@@ -443,7 +444,7 @@ describe('nook handle: hidden, through the preference', () => {
     const keys = p.ui.commands.get('nook.menu')?.display?.[0];
     expect(keys, 'nook.menu has keys').to.be.ok;
     expect(d(), 'the live keys').to.include(keys);
-    expect(d(), 'and the swipe').to.include('swipe in from the edge');
+    expect(d(), 'and the swipe').to.include('swipe diagonally toward where it sits');
   });
 
   it('the keys and the app\'s menu button still open the nook', async () => {
@@ -461,7 +462,7 @@ describe('nook handle: hidden, through the preference', () => {
     expect(await until(menuOpen), 'openMenu').to.equal(true);
   });
 
-  it('a swipe in from where it sits still opens the quick items', async () => {
+  it('a swipe toward where it sits and away still opens the quick items', async () => {
     await rig();
     p.ui.commands.register({name: 'h.play', label: 'Play', icon: 'play', quick: 9, run() {}});
     await p.f.setPref({handle: 'hidden'});
@@ -470,10 +471,9 @@ describe('nook handle: hidden, through the preference', () => {
     await frames(3);
     await sleep(700); // the touch layer swallows a click in the first 600 ms of a window's life
     const m = onDot();
-    await input('down', m.x - 4, m.y);
-    for (let i = 1; i <= 8; i++) await input('move', m.x - 4 - i * 10, m.y);
+    const at = await enter(input, m);
     expect(await until(() => p.f.root.querySelector('.ml .s')), 'the quick row').to.equal(true);
-    await input('up', m.x - 84, m.y);
+    await input('up', at.x, at.y);
     l.dispose();
   });
 });

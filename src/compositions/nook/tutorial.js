@@ -57,33 +57,35 @@ export function tutorial(options = {}) {
       if (t.options) return () => menu()?.querySelector('.opt');
       return () => frame.handle;
     };
-    /** A rectangle around the handle's mark as far as a swipe may start from it (the swipe zone: on at the corner and side spots unless `off`). */
+    /** A rectangle around the handle's mark as far as a swipe may start from it (the swipe zone, unless `off`). */
     const reach = () => {
       const c = mark(), h = frame.handle?.getBoundingClientRect(), v = frame.getAttribute('swipe-zone');
       if (!c || !h) return null;
-      const z = v === 'off' || !inwardOf(frame.position).x ? 0 : parseFloat(v) || Math.min(200, 0.45 * Math.min(win.innerWidth, win.innerHeight)); // zone.js `radiusFor`
+      const z = v === 'off' ? 0 : parseFloat(v) || Math.min(200, 0.45 * Math.min(win.innerWidth, win.innerHeight)); // zone.js `radiusFor`
       return {rect: z ? {left: c.x - z, top: c.y - z, right: c.x + z, bottom: c.y + z} : h};
     };
-    /** Where a finger travels from the mark: `in` (toward the middle along the edge's inward axis), then `turn` (from there, toward the middle across it). */
+    /** A point of the swipe, from the mark: `from` (where it starts), `away` (after the turn at the nook), `groups` (on up from Groups). */
+    const PATH = {from: [90, 90], away: [0, 130], groups: [80, 190]};
     const along = kind => () => {
       const c = mark();
       if (!c) return null;
-      const i = inwardOf(frame.position), sx = i.x || (c.x < win.innerWidth / 2 ? 1 : -1), sy = i.y || (c.y < win.innerHeight / 2 ? 1 : -1);
-      const d = i.x ? (kind === 'in' ? [150, 0] : [150, 120]) : kind === 'in' ? [0, 150] : [120, 150];
-      return {x: Math.max(8, Math.min(win.innerWidth - 8, c.x + sx * d[0])), y: Math.max(8, Math.min(win.innerHeight - 8, c.y + sy * d[1]))};
+      const i = inwardOf(frame.position), sx = i.x || (c.x < win.innerWidth / 2 ? 1 : -1), sy = i.y || (c.y < win.innerHeight / 2 ? 1 : -1), [x, y] = PATH[kind];
+      return {x: Math.max(8, Math.min(win.innerWidth - 8, c.x + sx * x)), y: Math.max(8, Math.min(win.innerHeight - 8, c.y + sy * y))};
     };
+    /** The swipe drawn: a finger going toward the nook, then an arrow away from it (and one more to open the groups). */
+    const toward = {from: along('from'), to: mark}, away = {type: 'arrow', from: mark, to: along('away')};
 
-    /** The room a swipe of this kind uses (its path and the strip or pill drawn beside it): the callout stays out of it. */
+    /** The room a swipe uses (its path and the row drawn clear of the finger): the callout stays out of it. */
     const swipeBox = kind => () => {
-      const c = mark(), e = along(kind)();
-      return c && e && {rect: {left: Math.min(c.x, e.x) - 120, top: Math.min(c.y, e.y) - 120, right: Math.max(c.x, e.x) + 120, bottom: Math.max(c.y, e.y) + 120}};
+      const c = mark(), f = along('from')(), e = along(kind)();
+      return c && f && e && {rect: {left: Math.min(c.x, f.x, e.x) - 120, top: Math.min(c.y, f.y, e.y) - 120, right: Math.max(c.x, f.x, e.x) + 120, bottom: Math.max(c.y, f.y, e.y) + 120}};
     };
     const listOpen = () => !!frame.root.querySelector('.kn:popover-open');
     const optionsMenu = () => { const m = [...frame.root.querySelectorAll('x3-menu')].find(x => x.open); return m && (m.shadowRoot?.querySelector('[part=surface], .surface') ?? m); };
     /** The arrow toward the app along the edge, as the lists read it (so the tour names the key that works at this spot). */
     const inwardKey = () => { const x = inwardOf(frame.position).x; return showKeys((x ? x > 0 : !frame.matches(':dir(rtl)')) ? 'ArrowRight' : 'ArrowLeft', frame); };
     // a list the step is about stays usable: its own keys (arrows, typing, Enter, Backspace) pass while it is open
-    const allowList = (...names) => { const a = allow(...names); return e => a(e) || (listOpen() && (/^Arrow|^(Enter|Backspace|Home|End| )$/.test(e.key) || (e.key.length === 1 && !e.altKey && !e.ctrlKey && !e.metaKey) || /^Digit[1-9]$/.test(e.code))); };
+    const allowList = (...names) => { const a = allow(...names); return e => a(e) || (listOpen() && (/^Arrow|^(Enter|Backspace|Home|End| )$/.test(e.key) || e.code === 'Space' || (e.key.length === 1 && !e.altKey && !e.ctrlKey && !e.metaKey) || /^Digit[1-9]$/.test(e.code))); };
 
     /** A step's `advance`: resolves when `test` passes on an event the frame fires (the tour moves on after the app's own handlers). */
     const on = (type, test) => signal => new Promise(r => frame.addEventListener(type, e => test(e) && r(), {signal}));
@@ -113,8 +115,8 @@ export function tutorial(options = {}) {
     const defaults = m => (m === 'touch' ? [
       {id: 'tap', target: {handle: true}, far: {handle: true}, text: () => T('Tap the nook to open the menu.'), listen: opened('menu')},
       {id: 'menu', target: {menu: true}, far: {handle: true}, placement: 'top', text: () => T('Your quick items are on top, everything else is in groups.'), advance: 'next'},
-      {id: 'across', target: reach, gesture: along('in'), far: {handle: true}, avoid: [swipeBox('in')], text: () => T('Swipe in from the nook for your quick items.'), listen: opened('quick')},
-      {id: 'turn', target: reach, gesture: along('in'), annotations: [{type: 'arrow', from: along('in'), to: along('turn')}], far: {handle: true}, avoid: [swipeBox('turn')], text: () => T('Swipe in, then turn toward the middle for the groups.'), listen: opened('groups')},
+      {id: 'across', target: reach, gesture: toward, annotations: [away], far: {handle: true}, avoid: [swipeBox('away')], text: () => T('Swipe diagonally toward the nook, then straight away from it, for your quick items.'), listen: opened('quick')},
+      {id: 'turn', target: reach, gesture: toward, annotations: [away, {type: 'arrow', from: along('away'), to: along('groups')}], far: {handle: true}, avoid: [swipeBox('groups')], text: () => T('Do that again, slide to Groups, then keep swiping away from the nook to open it.'), listen: opened('groups')},
       {id: 'hold', target: reach, gesture: true, far: {handle: true}, text: () => T('Hold the nook for its options. Hold and drag to move it.'), listen: sig => Promise.race([opened('options')(sig), moved(sig)])},
     ] : [
       {id: 'tap', target: {handle: true}, keys: allow('nook.menu'), text: () => T('Click the nook, or press {keys}, to open the menu.', {keys: show('nook.menu')}), listen: opened('menu')},
@@ -141,7 +143,7 @@ export function tutorial(options = {}) {
     function convert(s) {
       const {listen, gesture, target, far, medium: _m, ...rest} = s, t = aim(target);
       const inMenu = nookTarget(target) && NOOK.some(k => k !== 'handle' && target[k]); // in the menu: a spotlight to look at, not to press
-      const ann = [...(rest.annotations ?? []), ...(gesture ? [{type: 'gesture', gesture: {from: mark, to: gesture === true ? undefined : gesture}}] : [])];
+      const ann = [...(rest.annotations ?? []), ...(gesture ? [{type: 'gesture', gesture: gesture === true ? {from: mark} : gesture}] : [])];
       return {...(inMenu ? {inert: true} : {}), ...(nookTarget(target) && target.menu ? {reserve: () => { const m = menu(); return [m?.shadowRoot?.querySelector('[part=grip]'), m?.querySelector('.mhd'), m?.querySelector('.qs:not([hidden])')]; },
         cap: px => menu()?.style.setProperty('--x3nk-cap', `${Math.round(px)}px`)} : {}), ...rest, ...(listen ? {advance: listen} : {}), avoid: [...(rest.avoid ?? []), surfaces], target: t, ...(far ? {far: aim(far)} : {}), annotations: ann.length ? ann : undefined,
         async before(ctx) {

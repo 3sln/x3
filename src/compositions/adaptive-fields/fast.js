@@ -162,7 +162,7 @@ export function provideFast(fl, ui) {
       if (n !== k) { if (k > -2) tick?.(); k = n; els.forEach((e, j) => e.toggleAttribute('data-hot', j === n)); }
       box.target = n;
       box.value = os[n]?.value;
-      callout(box, x, y, n < 0 ? String(read(f.label) ?? '') : label(os[n]), n < 0 ? T('Let go to cancel') : '');
+      callout(box, x, y, n < 0 ? String(read(f.label) ?? '') : label(os[n]));
     };
     box.end = commit => { if (commit && k >= 0 && !same(os[k].value, cur)) set(os[k].value); };
     box.move(origin.x, origin.y);
@@ -188,7 +188,7 @@ export function provideFast(fl, ui) {
       box.value = n;
       const show = n ?? v0;
       g.style.setProperty('--v', `${Number.isFinite(lo) && Number.isFinite(hi) ? ((show - lo) / (hi - lo || 1)) * 100 : 50}%`);
-      callout(box, x, y, fmt(f, show), n === null ? T('Let go to cancel') : n === v0 ? (fr.u.y < 0 ? T('Slide up or down') : T('Slide in or out')) : '');
+      callout(box, x, y, fmt(f, show), n === v0 ? (fr.u.y < 0 ? T('Slide up or down') : T('Slide in or out')) : '');
     };
     box.end = commit => { if (commit && v !== null && v !== v0) set(v); };
     box.move(origin.x, origin.y);

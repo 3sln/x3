@@ -1,5 +1,5 @@
-// Nook's swipe zone (lazy; the touch layer loads it at the corner and side spots unless the frame has `swipe-zone="off"`).
-// A swipe in that starts within the zone's radius of the handle's mark (and inside the visual viewport and the safe-area
+// Nook's swipe zone (lazy; the touch layer loads it unless the frame has `swipe-zone="off"`).
+// A swipe toward the nook that starts within the zone's radius of the handle's mark (and inside the visual viewport and the safe-area
 // insets) runs the nook's gesture, so the handle itself can shrink to what it shows and a tap in the zone reaches the app.
 // The radius is ZONE.share of the visual viewport's short side, at most ZONE.max px (a comfortable thumb arc), or the
 // attribute's number.
@@ -9,7 +9,7 @@
 //                              takes horizontal panning away with `touch-action`, the zone yields (`yield` in the trace,
 //                              with `why`) and the page gets the touch untouched
 //   move past ZONE.jitter   -> a touch holds the page's scroll (a non-passive `touchmove`, added now, removed at the end)
-//   move past ZONE.claimAt  -> a swipe in (`classify`): the pointer is claimed (unless another gesture owns it) and the touch
+//   move past ZONE.claimAt  -> the diagonal toward the nook (`classify`): the pointer is claimed (unless another gesture owns it) and the touch
 //                              layer's recogniser runs from here. Anything else lets the scroll go and stops watching
 //
 // The always-on listeners are passive and on the window (capture); the one that can block the scroll lives only while a
@@ -69,7 +69,8 @@ export const inZone = (x, y, cx, cy, r, vv, [il, ir] = [0, 0]) =>
 /**
  * Watch `win` for swipes that start in `nook`'s zone and drive the touch layer's recogniser (`cb`: onDown, onMove, onEnd,
  * onCancel, as `ui.gesture.drag` calls them) once one is claimed. `origin()` is the handle mark's centre, `busy()` whether
- * a handle gesture is live, `classify(dx, dy)` whether a movement is a nook swipe. Returns `{abort, dispose}`.
+ * a handle gesture is live, `classify(dx, dy, to)` whether a movement is a swipe toward the nook (`to`: from the press to the mark); `cb.onMove` returns
+ * false once it turns out not to be, and the page gets the rest of the touch. Returns `{abort, dispose}`.
  */
 export function zone(nook, {win, h, origin, busy, cb, classify}) {
   let Z = null;
@@ -83,7 +84,10 @@ export function zone(nook, {win, h, origin, busy, cb, classify}) {
     consider(e.touches[0].clientX, e.touches[0].clientY, false);
     if (Z && (Z.blocked || Z.phase === 'claimed') && e.cancelable) e.preventDefault();
   };
-  const stop = () => win.removeEventListener('touchmove', tm, true);
+  // also on the element pressed: a touch goes on being sent to it, and to nothing else, once it has left the page (the banner goes when the nook opens)
+  let el = null;
+  const hold = e => { el = e; for (const t of [win, el]) t.addEventListener('touchmove', tm, {passive: false, capture: true}); };
+  const stop = () => { for (const t of [win, el]) t?.removeEventListener('touchmove', tm, true); el = null; };
   function finish(why) { // not (or no longer) ours: stop watching, leave the rest of the touch to the page
     if (Z?.phase === 'claimed') cb.onCancel();
     if (why) trace(why);
@@ -93,30 +97,32 @@ export function zone(nook, {win, h, origin, busy, cb, classify}) {
   }
   function consider(x, y, feed) {
     Z.x = x; Z.y = y;
-    if (Z.phase === 'claimed') return feed && cb.onMove({clientX: x, clientY: y});
+    if (Z.phase === 'claimed') { if (feed && cb.onMove({clientX: x, clientY: y}) === false) finish('void'); return; }
     const dx = x - Z.x0, dy = y - Z.y0, d = Math.hypot(dx, dy);
     if (d < ZONE.jitter) return;
     if (Z.touch) Z.blocked = true; // undecided: hold the scroll until the direction is known
     if (d < ZONE.claimAt) return;
-    if (!classify(dx, dy)) return finish('void');
+    const [cx, cy] = origin();
+    if (!classify(dx, dy, {x: cx - Z.x0, y: cy - Z.y0})) return finish('void');
     const c = claim({pointerId: Z.id}, {owner: h});
     if (!c) return finish('owned'); // another control took this pointer first
     Z.claim = c; Z.phase = 'claimed';
     trace('claim', {angle: Math.round(Math.atan2(Math.abs(dy), Math.abs(dx)) * 180 / Math.PI)});
     cb.onDown({clientX: Z.x0, clientY: Z.y0, pointerType: Z.type, zone: true});
-    cb.onMove({clientX: x, clientY: y});
+    if (cb.onMove({clientX: x, clientY: y}) === false) finish('void');
   }
 
   const down = e => {
     if (Z || busy() || !nook.handle || h.hasAttribute('data-kb') || !e.isPrimary || e.button > 0) return;
-    if (e.pointerType === 'mouse' && !nook.zoneMouse) return; // a mouse never swipes from the zone (the lab and the tests may)
-    if (e.composedPath().includes(nook.root)) return; // the handle's own press, or one in a nook surface
+    if (e.pointerType === 'mouse' && !nook.zoneMouse) return; // a mouse never swipes from the zone (the tests may)
+    const path = e.composedPath();
+    if (path.includes(nook.root) && !path.some(x => x.matches?.('.hint'))) return; // the handle's own press, or one in a nook surface (the banner beside the handle is in the way: a swipe may start on it)
     const [cx, cy] = origin();
     if (!inZone(e.clientX, e.clientY, cx, cy, radius(), viewport(), insetsOf(nook, win))) return;
-    const why = yieldsFor(e.composedPath(), win);
+    const why = yieldsFor(path, win);
     if (why) return trace('yield', {why, x0: e.clientX, y0: e.clientY}); // scroll always wins: the page gets this touch untouched
     Z = {id: e.pointerId, type: e.pointerType, touch: e.pointerType === 'touch', x0: e.clientX, y0: e.clientY, x: e.clientX, y: e.clientY, phase: 'watch', claim: null, blocked: false};
-    if (Z.touch) win.addEventListener('touchmove', tm, {passive: false, capture: true}); // added for this touch only
+    if (Z.touch) hold(path[0]); // added for this touch only
     trace('down');
   };
   const move = e => { if (Z && e.pointerId === Z.id) consider(e.clientX, e.clientY, true); };

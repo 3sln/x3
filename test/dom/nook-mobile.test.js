@@ -8,9 +8,10 @@ import {executeServerCommand} from '@web/test-runner-commands';
 import {install} from '../../src/core/install.js';
 import {install as installNook} from '../../src/compositions/nook/index.js';
 import {install as installToast} from '../../src/compositions/toast/index.js';
-import attach, {entryAt, turnAt, rowOf, perpLift, slotAt, TH, LOCK} from '../../src/compositions/nook/mobile.js';
+import attach, {axesOf, towardAt, rowOf, slotAt, TH, LOCK} from '../../src/compositions/nook/mobile.js';
 import {FAST} from '../../src/compositions/adaptive-fields/schema.js';
 import {cell} from '../../src/internal/cells.js';
+import {enter} from './nook-swipe.js';
 
 const TOUCH = !navigator.userAgent.includes('Firefox');
 const hd = (m, sel) => m.querySelector('.pk > div')?.shadowRoot?.querySelector(sel); // the menu's header: the search field's row
@@ -36,6 +37,7 @@ const put = (k, v) => { ({seek: () => { seek = v; }, speed: () => { speed = v; }
 function mount({hand = 'right', quick = true} = {}) {
   const f = document.createElement('x3-nook-frame');
   f.setAttribute('app', 'm');
+  f.zoneMouse = true; // Firefox swipes with the mouse
   f.setAttribute('optional', '');
   f.setAttribute('hand', hand);
   f.innerHTML = '<main style="block-size:100vh"><input id="field"></main>';
@@ -64,23 +66,24 @@ async function ready(f) {
   await frames(2);
   const layer = f.use(attach);
   offs.push(() => layer.dispose());
-  await frames(1);
+  await until(() => f.handle?.hasAttribute('data-zone'));
+  await sleep(40); // the lazy zone module
   return f;
 }
 // the mark's centre: the handle's own box is centred on the viewport's corner, mostly off screen
 const centre = f => { const r = f.handle.firstChild.getBoundingClientRect(); return {x: r.left + r.width / 2, y: r.top + r.height / 2}; };
 const strip = f => f.root.querySelector('.ml .s');
-const slots = f => [...(strip(f)?.children ?? [])];
+const slots = f => [...(strip(f)?.children ?? [])].filter(e => !e.dataset.to); // the items: the row begins with Groups
 const hot = f => slots(f).findIndex(e => e.hasAttribute('data-hot'));
 const menuOpen = f => !!f.root.querySelector('x3-popover.menu')?.matches(':popover-open');
 const optionsOpen = f => !!f.root.querySelector('x3-menu')?.open;
 /** The centre x of slot i: inward from the handle centre (geometry the layer uses). */
-const slotX = (f, i, c = centre(f)) => { const s = slots(f)[i]?.getBoundingClientRect(); return s ? s.left + s.width / 2 : c.x + (c.x > innerWidth / 2 ? -1 : 1) * (TH.originR + TH.slotW * (i + 0.5)); };
+const slotX = (f, i, c = centre(f)) => { const s = slots(f)[i]?.getBoundingClientRect(); return s ? s.left + s.width / 2 : c.x + (c.x > innerWidth / 2 ? -1 : 1) * (TH.originR + TH.slotW * (i + 1.5)); };
 
-/** Press on the handle, move through `points` (relative to the press), optionally rest, release. */
-async function swipe(f, points, {wait = 0, between = 0, release = true} = {}) {
-  const c = centre(f);
-  await input('down', c.x, c.y);
+/** Open the quick row (or, `raw`, press on the handle), move through `points` (relative to there), optionally rest, release. */
+async function swipe(f, points, {wait = 0, between = 0, release = true, raw = !points.length} = {}) {
+  let c = centre(f);
+  if (raw) await input('down', c.x, c.y); else c = await enter(input, c, {x: c.x > innerWidth / 2 ? -1 : 1, y: -1});
   if (wait) await sleep(wait);
   for (const [dx, dy] of points) { await input('move', c.x + dx, c.y + dy); if (between) await sleep(between); }
   if (release) { const [dx, dy] = points.at(-1) ?? [0, 0]; await input('up', c.x + dx, c.y + dy); await sleep(40); }
@@ -111,31 +114,28 @@ before(async () => {
 });
 
 describe('nook mobile: geometry (pure)', () => {
-  it('an entry is a swipe inward within the cone; the diagonal beyond it is the menu; anything else is void', () => {
-    expect(entryAt('bottom-right', -40, -10), '14 degrees: in').to.equal('in');
-    expect(entryAt('bottom-right', -40, -30), '37 degrees: the diagonal').to.equal('menu');
-    expect(entryAt('bottom-right', -10, -40), 'near vertical: nothing (there is no vertical gesture)').to.equal('void');
-    expect(entryAt('bottom-right', 40, 0), 'outward').to.equal('void');
-    expect(entryAt('bottom-right', -30, 30), 'in and down: not the diagonal').to.equal('void');
-    expect(entryAt('top-left', 40, 10)).to.equal('in');
-    expect(entryAt('top-left', 30, 30)).to.equal('menu');
-    expect(entryAt('left-center', 40, 5)).to.equal('in');
-    expect(entryAt('left-center', -40, 5)).to.equal('void');
-    expect(entryAt('left-center', 30, 30), 'a side middle: the diagonal either way').to.equal('menu');
-    expect(entryAt('left-center', 30, -30)).to.equal('menu');
-    expect(entryAt('bottom-center', 5, -40), 'a bottom middle: inward is up').to.equal('in');
-    expect(entryAt('bottom-center', -40, -5), 'along the edge: nothing').to.equal('void');
-    expect(entryAt('top-center', 5, 40)).to.equal('in');
-    expect(entryAt('bottom-right', -Math.cos(0.7) * 50, -Math.sin(0.7) * 50, 45), 'a wider cone is tunable').to.equal('in');
+  it('the gesture starts with the diagonal toward the nook; every other way is the system\'s or the page\'s', () => {
+    expect(towardAt('bottom-right', 30, 30)).to.equal(true);
+    expect(towardAt('top-left', -30, -30)).to.equal(true);
+    expect(towardAt('bottom-left', -30, 40)).to.equal(true);
+    expect(towardAt('bottom-right', -30, -30), 'away from it').to.equal(false);
+    expect(towardAt('bottom-right', -40, 0), 'in from the edge: Android\'s back').to.equal(false);
+    expect(towardAt('bottom-right', 40, 4), 'along the edge').to.equal(false);
+    expect(towardAt('bottom-right', 8, 40), 'near vertical: a scroll').to.equal(false);
+    expect(towardAt('bottom-right', 0, -40), 'up').to.equal(false);
+    expect(towardAt('right-center', 30, 30, {x: 60, y: 80}), 'a side middle: from above it, down').to.equal(true);
+    expect(towardAt('right-center', 30, -30, {x: 60, y: -80}), 'from below it, up').to.equal(true);
+    expect(towardAt('right-center', 30, 30, {x: 60, y: -80}), 'from below it, down: away').to.equal(false);
+    expect(towardAt('bottom-center', -30, 30, {x: -80, y: 60}), 'a bottom middle: from its right').to.equal(true);
+    expect(towardAt('bottom-center', -30, 30, {x: 80, y: 60})).to.equal(false);
   });
-  it('the turn: up from a bottom spot, down from a top one, toward the larger room at a middle', () => {
-    const bx = {l: 0, t: 0, r: 400, b: 800};
-    expect(turnAt('bottom-right', {x: 300, y: 700}, bx)).to.deep.equal({x: 0, y: -1});
-    expect(turnAt('top-left', {x: 30, y: 30}, bx)).to.deep.equal({x: 0, y: 1});
-    expect(turnAt('left-center', {x: 60, y: 300}, bx), 'more room below').to.deep.equal({x: 0, y: 1});
-    expect(turnAt('right-center', {x: 340, y: 500}, bx), 'more room above').to.deep.equal({x: 0, y: -1});
-    expect(turnAt('bottom-center', {x: 150, y: 700}, bx), 'a bottom middle turns sideways, to the larger side').to.deep.equal({x: 1, y: 0});
-    expect(turnAt('top-center', {x: 250, y: 60}, bx)).to.deep.equal({x: -1, y: 0});
+  it('the rows run back the way the swipe came, and away is up from a bottom spot and down from a top one', () => {
+    expect(axesOf('bottom-right', 30, 30)).to.deep.equal({I: {x: -1, y: 0}, V: {x: 0, y: -1}});
+    expect(axesOf('top-left', -30, -30)).to.deep.equal({I: {x: 1, y: 0}, V: {x: 0, y: 1}});
+    expect(axesOf('right-center', 30, 30), 'came down: away is up').to.deep.equal({I: {x: -1, y: 0}, V: {x: 0, y: -1}});
+    expect(axesOf('right-center', 30, -30)).to.deep.equal({I: {x: -1, y: 0}, V: {x: 0, y: 1}});
+    expect(axesOf('bottom-center', 30, 30)).to.deep.equal({I: {x: -1, y: 0}, V: {x: 0, y: -1}});
+    expect(axesOf('top-center', -30, -30)).to.deep.equal({I: {x: 1, y: 0}, V: {x: 0, y: 1}});
   });
   it('a level fits its room with fixed slots; when it does not, the last slot is More', () => {
     expect(rowOf(3, TH.originR + TH.slotW * 4)).to.deep.equal({shown: 3, more: false});
@@ -143,13 +143,6 @@ describe('nook mobile: geometry (pure)', () => {
     expect(rowOf(5, TH.originR + TH.slotW * 4), 'one too many: three and More').to.deep.equal({shown: 3, more: true});
     expect(rowOf(0, 300), 'nothing: only More').to.deep.equal({shown: 0, more: true});
     expect(rowOf(3, 10), 'no room: More').to.deep.equal({shown: 0, more: true});
-  });
-  it('measures a turn perpendicular to the line: a straight rising arc lifts ~0', () => {
-    const a = 20 * Math.PI / 180, u = {x: -Math.cos(a), y: -Math.sin(a)};
-    expect(Math.abs(perpLift(-222 * Math.cos(a), -222 * Math.sin(a), u))).to.be.below(1); // review M1: 222 px at 20°
-    expect(perpLift(0, -70, {x: -1, y: 0})).to.be.closeTo(70, 0.01);
-    expect(perpLift(0, 70, {x: -1, y: 0})).to.be.closeTo(-70, 0.01);
-    expect(perpLift(0, 70, {x: 1, y: 0}, {x: 0, y: 1})).to.be.closeTo(70, 0.01);
   });
   it('picks slots by distance with hysteresis; before the first and far past the end pick nothing', () => {
     expect(slotAt(10, 5)).to.equal(-1);
@@ -215,7 +208,7 @@ describe('nook mobile: tap, hold and the menu swipe', () => {
     expect(zones().map(z => z.dataset.pos)).to.have.members(f.spots);
     expect(f.root.querySelector('.mv .z[data-near]').dataset.pos, 'the nearest to the finger').to.equal('top-left');
     expect(f.root.querySelector('.mv .pv').dataset.pos).to.equal('top-left');
-    expect(f.root.querySelector('.mv .cp').textContent, 'the toast names the spot (no raw template)').to.equal('Let go to move to Top left');
+    expect(f.root.querySelector('.mv .cp').textContent, 'the caption names the spot').to.equal('Top left');
     expect(f.handle.getBoundingClientRect().top, 'the live handle stays put').to.equal(before);
     expect(f.root.querySelector('.ml .s'), 'no strip: this is a move, not a swipe').to.equal(null);
     await input('move', innerWidth - 6, 6);
@@ -257,30 +250,39 @@ describe('nook mobile: tap, hold and the menu swipe', () => {
     expect(f.position).to.equal(where);
   });
 
-  it('a diagonal swipe (P5.51: at a corner, up is a strip along the vertical edge) past 80 px opens the menu; a short slow one does not', async () => {
+  it('a swipe that starts on the handle, inward or diagonally away, opens nothing: only toward the nook counts', async () => {
     const f = await ready(mount());
-    await swipe(f, [[-8, -8], [-16, -16], [-24, -24], [-30, -30]], {between: 60});
-    await sleep(80);
-    expect(menuOpen(f), 'short and slow: nothing').to.equal(false);
-    await swipe(f, [[-20, -20], [-45, -45], [-70, -70]]);
-    expect(await until(() => menuOpen(f)), 'diagonal past 80 px').to.equal(true);
+    for (const way of [[-12, 0], [-12, -12], [0, -12]]) {
+      const c = await swipe(f, Array.from({length: 8}, (_, i) => [way[0] * (i + 1), way[1] * (i + 1)]), {release: false, raw: true});
+      expect(strip(f), String(way)).to.equal(null);
+      await input('up', c.x + way[0] * 8, c.y + way[1] * 8);
+      await sleep(80);
+      expect(menuOpen(f), String(way)).to.equal(false);
+    }
   });
 
-  it('sliding back onto the origin cancels a menu swipe', async () => {
+  it('toward the nook and let go, or on past it without coming away: nothing', async () => {
     const f = await ready(mount());
-    await swipe(f, [[-30, -30], [-70, -70], [-30, -30], [-3, -3]]);
+    const c = centre(f);
+    await input('down', c.x - 80, c.y - 80);
+    for (let i = 1; i <= 5; i++) await input('move', c.x - 80 + i * 14, c.y - 80 + i * 14);
+    expect(strip(f)).to.equal(null);
+    await input('up', c.x - 10, c.y - 10);
     await sleep(80);
     expect(menuOpen(f)).to.equal(false);
+    expect(ran).to.deep.equal([]);
   });
 });
 
 describe('nook mobile: the quick strip', () => {
-  it('renders at the finger (kept inside the room), slot 1 nearest the thumb, as many slots as the menu row (M5), and the highlight follows', async () => {
+  it('renders clear of the finger, Groups then slot 1 nearest the thumb, as many slots as the menu row (M5), and the highlight follows', async () => {
     const f = await ready(mount());
     const c = await swipe(f, left(3), {release: false});
     expect(slots(f)).to.have.length(f.quick().length);
     const r = strip(f).getBoundingClientRect();
-    expect(r.bottom, 'over the finger, or as near as the room allows').to.be.at.least(Math.min(c.y, innerHeight - 8) - 2);
+    expect(r.bottom, 'well above the finger').to.be.at.most(c.y - 60);
+    expect(strip(f).firstChild.dataset.to, 'Groups comes first').to.equal('groups');
+    expect(strip(f).firstChild.hasAttribute('data-more'), 'marked as having more above it').to.equal(true);
     const xs = slots(f).map(e => e.getBoundingClientRect().left);
     expect(xs[0], 'right hand: slot 1 is the rightmost (nearest the thumb)').to.be.above(xs[1]);
     expect(r.right).to.be.below(c.x);
@@ -306,7 +308,7 @@ describe('nook mobile: the quick strip', () => {
 
   it('a blind flick (one coalesced move) picks by geometry', async () => {
     const f = await ready(mount());
-    await swipe(f, [[-(TH.originR + TH.slotW * 2.5), -8]]);
+    await swipe(f, [[-(TH.originR + TH.slotW * 3.5), -8]]);
     expect(await until(() => ran.length > 0)).to.equal(true);
     expect(ran).to.deep.equal([['play']]);
   });
@@ -315,9 +317,9 @@ describe('nook mobile: the quick strip', () => {
     const f = await ready(mount());
     const c = await swipe(f, left(8, 15), {release: false});
     expect(hot(f)).to.be.at.least(0);
-    await input('move', c.x - 6, c.y);
+    await input('move', c.x + 20, c.y);
     expect(f.root.querySelector('.ml .s:not([data-out])'), 'the row fades out').to.equal(null);
-    expect(f.root.querySelector('.ml .c').textContent).to.equal('Let go to cancel');
+    expect(f.root.querySelector('.ml .c').hidden, 'and there is no caption').to.equal(true);
     await input('move', slotX(f, 1), c.y);
     expect(f.root.querySelector('.ml .s:not([data-out])'), 'one way: it does not come back').to.equal(null);
     await input('up', c.x - 6, c.y);
@@ -371,7 +373,7 @@ describe('nook mobile: the quick strip', () => {
     const drag = f.root.querySelector('.ml .x3f-drag');
     expect(drag, 'the drag presentation').to.not.equal(null);
     expect(row.hasAttribute('data-out'), 'the row fades').to.equal(true);
-    expect([...row.children].findIndex(e => e.hasAttribute('data-hot')), 'M2').to.equal(3);
+    expect([...row.children].findIndex(e => e.hasAttribute('data-hot')), 'M2').to.equal(4);
     const os = [...drag.querySelectorAll('.x3f-o')];
     expect(os.map(o => o.textContent)).to.deep.equal(['0.75×', '1×', '1.5×', '2×']);
     for (const o of os) {
@@ -420,14 +422,13 @@ describe('nook mobile: the quick strip', () => {
     expect(ran).to.deep.equal([]);
   });
 
-  it('M9: with no quick items the row is one More slot, and letting go on it opens the menu (no dead gesture)', async () => {
+  it('M9: with no quick items the row is one slot (Groups, or More), and letting go on it opens the menu (no dead gesture)', async () => {
     const f = mount({quick: false});
     offs.push(ui.commands.register({name: 't.about', label: 'About', run() {}}));
     await ready(f);
     const c = await swipe(f, left(4), {release: false});
-    expect(slots(f).map(e => e.textContent)).to.deep.equal(['More…']);
-    await input('move', slotX(f, 0), c.y);
-    await input('up', slotX(f, 0), c.y);
+    expect([...strip(f).children]).to.have.length(1);
+    await input('up', c.x - 48, c.y);
     expect(await until(() => menuOpen(f))).to.equal(true);
   });
 });
@@ -436,7 +437,7 @@ describe('nook mobile: ranges (D018 safeguards)', () => {
   it('M1: a rising 20° arc across Seek to another slot never seeks; that slot runs', async () => {
     const f = await ready(mount());
     const a = 20 * Math.PI / 180, pts = [];
-    for (let d = 12; d <= 26 + TH.originR + TH.slotW * 2.5; d += 14) pts.push // slots count from where the strip appeared (the lock, 26 px out here)
+    for (let d = 12; d <= TH.originR + TH.slotW * 3.7; d += 14) pts.push
     ([-d * Math.cos(a), -d * Math.sin(a)]);
     await swipe(f, pts);
     expect(await until(() => ran.length > 0)).to.equal(true);
@@ -541,17 +542,17 @@ describe('nook mobile: ownership and guards', () => {
     expect(ran).to.deep.equal([]);
   });
 
-  it('swipe sensitivity: gentle needs 26 px before a swipe counts; it is nook\'s own preference (not a command), stored for this app', async () => {
+  it('swipe sensitivity: gentle needs 26 px away from the nook before a swipe counts; it is nook\'s own preference (not a command), stored for this app', async () => {
     const f = await ready(mount());
     expect(ui.prefs.cell('nook.sensitivity').getValue()).to.equal('normal');
     expect(ui.commands.get('nook.sensitivity')).to.equal(null);
     await ui.prefs.set('nook.sensitivity', 'gentle');
     expect(localStorage.getItem('x3:v1:app:app:preferences:nook.sensitivity')).to.equal('"gentle"', 'a preference of this app');
-    const c = await swipe(f, [[-10, 0], [-20, 0]], {release: false});
+    const c = await swipe(f, [[0, 0]], {release: false});
     expect(strip(f), '20 px: not yet').to.equal(null);
-    await input('move', c.x - 30, c.y);
+    await input('move', c.x, c.y - 10);
     expect(strip(f), '30 px: the strip').to.not.equal(null);
-    await input('up', c.x - 4, c.y);
+    await input('up', c.x, c.y - 10);
     expect(f.quick().map(s => s.name)).to.not.include('nook.sensitivity');
   });
 
@@ -662,10 +663,10 @@ describe('nook mobile: touch trial round 1', () => {
     expect(status(f).closest('[aria-hidden=true]'), 'outside the drawing layer').to.equal(null);
     expect(status(f).getAttribute('role')).to.equal('status');
     await input('move', slotX(f, 1), c.y);
-    expect(await until(() => status(f).textContent === 'Let go to run Back 10 s')).to.equal(true);
+    expect(await until(() => status(f).textContent === 'Back 10 s')).to.equal(true);
     await input('move', slotX(f, 1) + 4, c.y);
     await sleep(300);
-    expect(status(f).textContent, 'no repeat while it is the same slot').to.equal('Let go to run Back 10 s');
+    expect(status(f).textContent, 'no repeat while it is the same slot').to.equal('Back 10 s');
     await input('move', c.x, c.y);
     expect(await until(() => status(f).textContent === 'Let go to cancel')).to.equal(true);
     await input('up', c.x, c.y);
@@ -699,30 +700,32 @@ describe('nook mobile: touch trial round 1', () => {
     expect(strip(f)).to.equal(null);
   });
 
-  it('a drag that moved but never locked opens nothing; a tap does', async () => {
+  it('a drag on the handle opens nothing; a tap does', async () => {
     const f = await ready(mount());
-    await swipe(f, [[0, 14]]);
+    await swipe(f, [[0, 14]], {raw: true});
     await sleep(100);
     expect(menuOpen(f), 'down').to.equal(false);
-    await swipe(f, [[14, 0]]);
+    await swipe(f, [[14, 0]], {raw: true});
     await sleep(100);
     expect(menuOpen(f), 'outward').to.equal(false);
-    await swipe(f, [[-14, 0], [0, 0]]);
+    await swipe(f, [[-14, 0], [0, 0]], {raw: true});
     await sleep(100);
     expect(menuOpen(f), 'back to the start').to.equal(false);
     await swipe(f, []);
     expect(await until(() => menuOpen(f)), 'a tap').to.equal(true);
   });
 
-  it('a drift up before a clearly sideways swipe still becomes the strip; a diagonal stays the menu', async () => {
+  it('a thumb that goes on up after the row opened, or drifts out toward the edge, keeps the row clear of it and alive', async () => {
     const f = await ready(mount());
-    const c = await swipe(f, [[-3, -12], [-50, -14], [-100, -14]], {release: false});
-    expect(slots(f).length, 'the strip').to.be.greaterThan(0);
-    await input('move', slotX(f, 1), c.y - 14);
-    await input('up', slotX(f, 1), c.y - 14);
+    const c = await swipe(f, [[4, -20], [8, -50], [20, -90]], {release: false});
+    const row = strip(f).getBoundingClientRect();
+    expect(row.bottom, 'it moved on ahead of the finger').to.be.at.most(c.y - 90 - 60);
+    expect(strip(f).hasAttribute('data-out')).to.equal(false);
+    await input('move', slotX(f, 1), c.y - 60);
+    expect(hot(f)).to.equal(1);
+    expect(strip(f).getBoundingClientRect().top, 'and does not come back down').to.be.closeTo(row.top, 1);
+    await input('up', slotX(f, 1), c.y - 60);
     expect(await until(() => ran.at(-1)?.[0] === 'back')).to.equal(true);
-    await swipe(f, [[-30, -30], [-60, -60], [-90, -90]]);
-    expect(await until(() => menuOpen(f)), 'diagonal 45 degrees').to.equal(true);
   });
 
   it('forced colours keep the strip boundary and selection, and reduced motion stops the scale (emulated)', async () => {
@@ -841,8 +844,10 @@ async function phoneRig({width = 390, height = 700, hand = 'right', touch = true
   const f = doc.querySelector('x3-nook-frame');
   expect(await until(() => !!f.handle), 'the nook is up').to.equal(true);
   await f.setPref({handle: 'large'});
+  f.zoneMouse = true;
   const layer = f.use(attach);
-  await frames(2);
+  await until(() => f.handle?.hasAttribute('data-zone'));
+  await sleep(60); // the lazy zone module
   const rig = {fr, win: fr.contentWindow, doc, f, ui: u, log, tidy() {
     t.clear(); // a toast still showing would time out after its window is gone
     layer.dispose(); f.remove();
@@ -869,15 +874,14 @@ describe('nook mobile: touch trial round 2 (P5.35)', () => {
   it('phone-r2-1: dragging on to the far screen edge, past a strip clamped against it, cancels and runs nothing', async () => {
     for (const [width, hand] of [[390, 'right'], [390, 'left'], [320, 'right']]) {
       const r = await phoneRig({width, hand}), f = r.f, c = centre(f), dir = hand === 'right' ? -1 : 1;
-      await input('down', c.x, c.y);
-      for (const dx of [12, 24, 40, 70, 110]) await input('move', c.x + dir * dx, c.y - 6);
+      const at = await enter(input, c, {x: dir, y: -1}); c.y = at.y;
       const last = slots(f).length - 1;
       await input('move', slotX(f, last), c.y - 6);
       expect(hot(f), `${width} ${hand}: over the last slot it is lit`).to.equal(last);
       const edge = hand === 'right' ? 4 : width - 4;
       await input('move', edge, c.y - 6);
       expect(hot(f), `${width} ${hand}: at the screen edge nothing is lit`).to.equal(-1);
-      expect(f.root.querySelector('.ml .c')?.textContent, `${width} ${hand}`).to.equal('Let go to cancel');
+      expect(f.root.querySelector('.ml .c')?.hidden, `${width} ${hand}: no caption`).to.equal(true);
       await input('up', edge, c.y - 6);
       await sleep(80);
       expect(r.log, `${width} ${hand}: nothing ran`).to.deep.equal([]);
@@ -887,11 +891,11 @@ describe('nook mobile: touch trial round 2 (P5.35)', () => {
 
   it('phone-r2-2: slide-up options near the top of a short screen keep 36 px apart, and the raised slot stays on screen', async () => {
     const r = await phoneRig({height: 408}), f = r.f, c = centre(f);
-    await input('down', c.x, c.y);
-    for (const dx of [12, 24, 40, 70]) await input('move', c.x - dx, c.y - 6);
+    c.y = (await enter(input, c)).y;
     const x = slotX(f, 3); // Speed
     await input('move', x, c.y - 6);
     expect(f.root.querySelector('.ml .c').textContent).to.contain('Speed');
+    const hotSlot = slots(f).find(e => e.hasAttribute('data-hot')), top = hotSlot.getBoundingClientRect().top; // the row goes once the options are up
     for (const dy of [50, 90, 130, 143]) await input('move', x, c.y - 6 - dy);
     const os = [...f.root.querySelectorAll('.ml .x3f-o')];
     expect(os, 'the five speeds').to.have.length(5);
@@ -900,8 +904,7 @@ describe('nook mobile: touch trial round 2 (P5.35)', () => {
     expect(ys[0], 'the top one on screen').to.be.at.least(8 + 16);
     const tops = os.map(e => e.getBoundingClientRect()).sort((a, b) => a.top - b.top);
     for (let i = 1; i < tops.length; i++) expect(tops[i].top, `option ${i} starts below option ${i - 1}`).to.be.at.least(tops[i - 1].bottom - 1);
-    const hotSlot = slots(f).find(e => e.hasAttribute('data-hot'));
-    expect(hotSlot.getBoundingClientRect().top, 'the raised slot is not cut off').to.be.at.least(8);
+    expect(top, 'the raised slot is not cut off').to.be.at.least(8);
     await input('up', x, c.y - 6 - 143);
   });
 
@@ -966,10 +969,9 @@ describe('nook mobile: touch trial round 3 (P5.37)', () => {
 
   it('nt3-phone-2: a range strip left open closes when the next swipe starts on the nook', async () => {
     const r = await phoneRig(), f = r.f, c = centre(f);
-    await input('down', c.x, c.y);
-    for (const dx of [12, 24, 40, 70, 110]) await input('move', c.x - dx, c.y - 6);
-    await input('move', slotX(f, 2), c.y - 6); // Seek
-    await input('up', slotX(f, 2), c.y - 6);
+    const at = await enter(input, c);
+    await input('move', slotX(f, 2), at.y); // Seek
+    await input('up', slotX(f, 2), at.y);
     expect(await until(() => !!f.root.querySelector('.nf:popover-open')), 'the range strip is open').to.equal(true);
     await input('down', c.x, c.y);
     expect(f.root.querySelector('.nf:popover-open'), 'the new gesture replaced it').to.equal(null);
@@ -1035,10 +1037,9 @@ describe('nook mobile: touch trial round 1', function () {
       r.ui.commands.register({name: 'x.np', label: 'Extra', icon: 'play', group: 'Now playing', run() {}});
       if (font) r.doc.documentElement.style.fontSize = font;
       await frames(2);
-      const c = centre(f);
-      await input('down', c.x, c.y);
-      for (const d of [12, 24, 40]) await input('move', c.x - d, c.y);
-      for (const d of [30, 60, 90]) await input('move', c.x - 40, c.y - d); // in, then up: the groups
+      const c = await enter(input, centre(f));
+      await input('move', c.x - 48, c.y);
+      for (const d of [30, 60, 90]) await input('move', c.x - 48, c.y - d); // up on Groups
       const chips = chipsOf(f);
       expect(chips.map(e => e.textContent)).to.include('Now playing');
       for (const e of chips) {
@@ -1046,7 +1047,7 @@ describe('nook mobile: touch trial round 1', function () {
         expect(t.scrollWidth, `"${t.textContent}" is not clipped`).to.be.at.most(t.clientWidth + 1);
         expect(e.getBoundingClientRect().left, 'and on screen').to.be.at.least(0);
       }
-      await input('up', c.x - 40, c.y - 90);
+      await input('up', c.x - 48, c.y - 90);
     });
   }
 

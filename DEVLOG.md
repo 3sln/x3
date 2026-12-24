@@ -5140,6 +5140,12 @@ go-ahead.
   worded button, so a toast never forces itself over other UI (D652). `update()` on
   what `show()` returns: in place while the toast shows, a new toast once it was dismissed (D653). Long text
   makes the toast a box (D654). `toast.md` updated; tests in `toast.test.js`.
+- [x] **P5.120 The nook swipe, clear of Android's.** Maintainer request (2026-12-24): the gesture starts diagonally toward
+  the nook, then vertically away from it (D655); rows stay clear of the finger (D656); Groups is a quick item (D657);
+  Enter and Space work in the keyboard lists with Alt held (D658); captions name the thing, nothing more (D659).
+  - **Learnt:** a touch whose pressed element leaves the page sends its `touchmove` to that element only, so the window's
+    listener no longer held the scroll and Chromium cancelled the swipe (the first-run banner goes when the row opens).
+    The zone listens on the element too, and a swipe may start on the banner.
 - [!] **P6.1 — storia** (SSR, publisher themes, player). Needs maintainer.
 
 - [!] **P6.2 — tomo** (tab bar + nook "More" cell, player). Needs maintainer.
@@ -8507,6 +8513,30 @@ tests and Firefox passed 1,927 with 25 skips. Both had zero failures.
 **Decision**: (the maintainer's request, 2026-12-24) when a toast's text needs more than two lines beside its buttons, it becomes a box: the text at full width, the action and the ✕ in one row beneath it, at the end. Measured on the row layout, on show, on an update and when the room changes, so it follows the window, the language and the text size, and cannot flip back and forth. The text scrolls past half the window's height, so the ✕ stays on screen. The order is the row's: the action, then the ✕. Also fixed: in right-to-left text the wide padding was at the wrong end. Budgets for D652-D654: `@3sln/x3/toast` 3.62 -> 3.88 KB (3,872 B), page kit 16.63 -> 16.9 KB (16,897 B).
 **Alternatives**: the ✕ in the top corner (tried: it leaves an empty margin beside all of the text); a character count (wrong for every width and script); an option (every caller would have to guess).
 (Recorded in the P5.119 item block.)
+
+### D655 — P5.120: the nook swipe begins toward the nook, then goes away from it
+**Decision**: (the maintainer's request, 2026-12-24) every nook swipe starts with a diagonal toward the nook (20° to 65° from horizontal, outward on both axes), then goes straight away from it for the swipe-sensitivity distance; that opens the quick row. Replaces D434's swipe in and D437's diagonal menu swipe from the handle; levels stay one way. Android's back is a swipe in from the edge and a scroll is near vertical, so neither starts it; a claimed swipe that leaves the cone goes back to the page. All eight spots work alike: rows are always horizontal, and at an edge middle the swipe goes back the way it came. The zone is therefore on at the top and bottom middles too. The handle itself has tap and hold only, and `swipe-zone="off"` turns the swipe off. The first-run banner says only "Tap to open"; the tour teaches the swipe. Budgets: with D659.
+**Alternatives**: also accepting a swipe straight up from the handle (no conflict with back, but not what was asked, and a second way to start).
+- [ ] **Signed off** (@raystubbs)
+(Recorded in the P5.120 item block.)
+
+### D656 — P5.120: rows keep 96 px from the finger
+**Decision**: (the maintainer's request) a row's middle is `TH.clear` (96 px) from the finger on the side away from the nook, 120 px where that is below it, under the hand; on the other side when there is no room. It moves on ahead of a finger that keeps going and never comes back to it. The groups column sits beside the finger.
+(Recorded in the P5.120 item block.)
+
+### D657 — P5.120: Groups is a quick item
+**Decision**: (the maintainer's request) the touch row begins with Groups: up on it opens the groups, letting go opens the menu, so it also stands in for the row's More…. First, not last: always the same place, and the most room for what opens from it. Going up elsewhere in the row no longer opens the groups. In the Alt+arrow list and the mouse's hover strip it comes last, without a number, so the numbers still match Alt+1 to Alt+9; Back returns from the groups to it.
+**Alternatives**: last on touch too (moves with the number of items, and leaves no room inward).
+- [ ] **Signed off** (@raystubbs)
+(Recorded in the P5.120 item block.)
+
+### D658 — P5.120: Enter and Space pick with Alt held
+**Decision**: in the keyboard lists Enter and Space did pick, but with Alt still down from opening the list they closed it, while the arrows went on working. Now both pick either way (Option+Space too, which types a no-break space on a Mac), Alt+Backspace goes back, and a held key's repeats do nothing, so opening a group never runs its first item.
+(Recorded in the P5.120 item block.)
+
+### D659 — P5.120: a caption is the name of the thing
+**Decision**: (the maintainer's request) no "Let go to…". The caption is what the finger is on and its value; an item with more to open adds "Swipe up for more" (or down, left, right). With nothing picked there is no caption; only the screen-reader status says "Let go to cancel". The same for moving the nook (the spot's name) and the drag controls. Budgets for D655-D659: nook 10.56 -> 10.58 KB, touch 7.96 -> 7.76, swipe zone 2.82 -> 2.85, desktop 6 -> 6.06, keyboard lists 4.64 -> 4.69, tour 4.22 -> 4.31, catalogues 9.35 -> 9.45.
+(Recorded in the P5.120 item block.)
 
 ---
 

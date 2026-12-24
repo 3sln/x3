@@ -33,8 +33,8 @@ export function nookPreferences(ui, {fields: fl, keymap}) {
   for (const [t, type] of [[ui.bindings, 'change'], [commands, 'registry']]) t.addEventListener(type, rekey);
   rekey();
   const howTo = derive([keys, ui.i18n.cell(ui.doc.documentElement, t => (keys.getValue()
-    ? t('A small dot, a large round button, or none. With none, open the nook with {keys} or swipe in from the edge.', {keys: keys.getValue()})
-    : t('A small dot, a large round button, or none. With none, swipe in from the edge to open the nook.')), 'x3.nook')], (k, s) => s);
+    ? t('A small dot, a large round button, or none. With none, open the nook with {keys}, or swipe diagonally toward where it sits, then away.', {keys: keys.getValue()})
+    : t('A small dot, a large round button, or none. With none, swipe diagonally toward where it sits, then away, to open the nook.')), 'x3.nook')], (k, s) => s);
   const list = [
     {id: 'enabled', type: 'toggle', label: group, description: C('Show the nook, a small handle at the edge of the screen'), when: optional}, // `nook.toggle` (below) flips it, only while the app lets people turn the nook off
     {id: 'portrait', type: 'choice', label: C('Position, portrait'), description: C('Where the nook sits while the screen is taller than wide'), options: spots('portrait')},

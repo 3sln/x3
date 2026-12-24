@@ -51,6 +51,7 @@ import schemaFieldsDemo from '../../deck/demos/schema-fields.js';
 import shellDemo from '../../deck/demos/shell.js';
 import * as x3css from '../../src/core/sheets.js';
 import {anim} from '../../src/core/motion.js';
+import {enter} from './nook-swipe.js';
 
 const DEMOS = {commands, 'app-context-flags': appContextFlags, 'complex-views': complexViews, dialog, gesture, i18n: i18nDemo, icons, install: installDemo, keymap: keymapDemo, menu, 'menu-grid': menuGrid, motion, nook, 'nook-desktop': nookDesktop, 'nook-touch': nookTouch, 'nook-lab': nookLab, 'place-basic': placeBasic,
   'command-palette': commandPalette, pick, popover, 'theme-playground': themePlayground, toast, tour: tourDemo, tokens, tooltip, toolbar, 'app-search': appSearch, 'adaptive-fields': adaptiveFields, select: selectDemo, preferences: preferencesDemo, feedback: feedbackDemo, 'owned-input': ownedInput, 'server-page': serverPage, table: tableDemo, 'row-menu': rowMenuDemo, status: statusDemo, connection: connectionDemo, chart: chartDemo, 'schema-fields': schemaFieldsDemo, shell: shellDemo};
@@ -491,7 +492,7 @@ for (const mode of MODES) {
       expect(errors).to.deep.equal([]);
     });
 
-    it('nook-touch: a swipe in from the nook crosses the seek bar without moving it, and runs the slot', async () => {
+    it('nook-touch: a swipe toward the nook and away crosses the seek bar without moving it, and runs the slot', async () => {
       for (const k of Object.keys(localStorage)) if (k.startsWith('x3:')) localStorage.removeItem(k);
       m = await mount(nookTouch, mode);
       const phone = m.$('iframe'), w = phone.contentWindow, d = phone.contentDocument;
@@ -505,13 +506,12 @@ for (const mode of MODES) {
       const time = () => d.querySelector('#time').textContent, before = time();
       const TOUCH = !navigator.userAgent.includes('Firefox');
       const go = async (type, x, y) => { await executeServerCommand(TOUCH ? 'touch' : 'mouse', {type, id: 1, x: Math.round(x), y: Math.round(y)}); await frames(2); };
-      // slot 2 (Back 15 s) is ~2.5 slots inward; the path rises over the seek bar
-      await go('down', x0, y0);
-      for (const dx of [12, 24, 40, 60, 90]) await go('move', x0 - dx * k, y0 - dx * 0.2 * k);
+      // toward the nook and away; slot 2 (Back 15 s) comes after Groups and slot 1; the path crosses the seek bar
+      const at = await enter(go, {x: x0, y: y0});
       expect(f.root.querySelectorAll('.ml .s > *').length, 'the strip').to.be.greaterThan(3);
-      const s1 = f.root.querySelectorAll('.ml .s > *')[1].getBoundingClientRect();
-      await go('move', off.left + (s1.left + s1.width / 2) * k, y0 - 30 * k);
-      await go('up', off.left + (s1.left + s1.width / 2) * k, y0 - 30 * k);
+      const s1 = f.root.querySelectorAll('.ml .s > *')[2].getBoundingClientRect();
+      await go('move', off.left + (s1.left + s1.width / 2) * k, at.y);
+      await go('up', off.left + (s1.left + s1.width / 2) * k, at.y);
       expect(await until(() => time() !== before), 'Back 15 seconds ran').to.equal(true);
       expect(d.querySelector('.seek').dataset.touches ?? '0', 'the seek bar never saw it').to.equal('0');
       expect(time()).to.not.equal(before); // only the command moved the position (back 15 s)
@@ -581,19 +581,19 @@ for (const mode of MODES) {
       try {
         const outs = [...m.container.querySelectorAll('.knobs .knob output')];
         expect(outs.length).to.equal(18); // the 17 thresholds and the swipe zone's radius
-        expect(outs[0].textContent).to.equal('30 °');
+        expect(outs[0].textContent).to.equal('96 px');
         expect(outs[1].textContent).to.equal('40 px');
         // the readout starts as a line of help and becomes the trace once the handle is laid out (a timer in the lab):
         // wait for the trace rather than race it
         const readout = m.container.querySelector('.readout');
         expect(await until(() => readout.textContent.includes(' to lock')), 'the trace readout').to.equal(true);
-        expect(readout.textContent).to.contain('within 30° of inward');
+        expect(readout.textContent).to.contain('20° to 65° toward the nook');
         expect(readout.textContent).to.contain(`hold ${TH.hold} ms`);
         const slider = m.container.querySelector('.knobs .knob input');
-        slider.value = '20';
+        slider.value = '120';
         slider.dispatchEvent(new Event('input', {bubbles: true}));
-        expect(TH.band).to.equal(20);
-        expect(outs[0].textContent).to.equal('20 °');
+        expect(TH.clear).to.equal(120);
+        expect(outs[0].textContent).to.equal('120 px');
       } finally { Object.assign(FAST, was); Object.assign(TH, wasTH); }
     });
 
@@ -657,18 +657,11 @@ for (const mode of MODES) {
       const time = () => d.querySelector('#time').textContent, before = time();
       const TOUCH = !navigator.userAgent.includes('Firefox');
       const go = async (type, x, y) => { await executeServerCommand(TOUCH ? 'touch' : 'mouse', {type, id: 1, x: Math.round(x), y: Math.round(y)}); await frames(2); };
-      // this test is about the resize, not the hold: on a busy machine the round trips between the press and the first
-      // move can outlast the 450 ms hold, which makes the press a hold (nook options) instead of a swipe
-      const {TH} = await import('../../src/compositions/nook/mobile.js'), hold = TH.hold;
-      TH.hold = 1e9;
-      try {
-        await go('down', x0, y0);
-        for (const dx of [12, 24, 40, 60, 90]) await go('move', x0 - dx * k, y0 - dx * 0.2 * k);
-      } finally { TH.hold = hold; }
+      const at = await enter(go, {x: x0, y: y0});
       expect(f.root.querySelectorAll('.ml .s > *').length, 'the strip is up').to.be.greaterThan(3);
       window.dispatchEvent(new Event('resize')); // the outer page changed size
       expect(await until(() => f.root.querySelectorAll('.ml .s > *').length === 0), 'the gesture was cancelled').to.equal(true);
-      await go('up', x0 - 90 * k, y0 - 18 * k);
+      await go('up', at.x, at.y);
       await sleep(100);
       expect(time(), 'letting go ran nothing').to.equal(before);
       for (const k of Object.keys(localStorage)) if (k.startsWith('x3:')) localStorage.removeItem(k);
@@ -773,8 +766,8 @@ for (const mode of MODES) {
         expect(s.getAttribute('aria-valuetext'), name).to.match(/\d/);
         expect(s.getBoundingClientRect().height, `${name}: touch height`).to.be.at.least(43.5);
       }
-      expect(sliders[0].labels[0].textContent).to.equal('Entry cone (from inward)');
-      expect(sliders[0].getAttribute('aria-valuetext')).to.equal('30 °');
+      expect(sliders[0].labels[0].textContent).to.equal('Rows, clear of the finger');
+      expect(sliders[0].getAttribute('aria-valuetext')).to.equal('96 px');
       // the readout keeps one height from the first touch (the phone must not resize under a finger)
       const readout = m.$('.readout'), phone = m.$('iframe'), f = phone.contentDocument.querySelector('x3-nook-frame');
       const h0 = readout.getBoundingClientRect().height, p0 = phone.getBoundingClientRect().height;

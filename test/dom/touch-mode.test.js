@@ -11,6 +11,7 @@ import {install as installToast} from '../../src/compositions/toast/index.js';
 import {medium} from '../../src/compositions/nook/tutorial.js';
 import {phone} from './nook-phone.js';
 import {sheet} from '../../src/core/sheet.js';
+import {enter} from './nook-swipe.js';
 
 const TOUCH = !navigator.userAgent.includes('Firefox');
 const sleep = ms => new Promise(r => setTimeout(r, ms));
@@ -240,7 +241,7 @@ describe('touch mode: the document behaves as touch', () => {
 });
 
 describe('touch mode: the nook', () => {
-  it('a mouse press-drag on the handle works like a finger: the strip opens, no touch layer is attached by hand', async () => {
+  it('a mouse swipe toward the nook and away works like a touch, over a page that scrolls: the strip opens, no touch layer is attached by hand', async () => {
     const p = await phone(390, 560, {input: 'touch', app: 'tm-nook'});
     made.push(() => p.dispose());
     const off = p.ui.commands.register([
@@ -250,11 +251,15 @@ describe('touch mode: the nook', () => {
     made.push(off);
     expect(p.ui.env().touch).to.equal(true);
     await sleep(600); // the frame loads its touch layer on its own
-    const c = centre(p.f.handle.firstChild);
-    await mouse('down', c.x, c.y);
-    for (let i = 1; i <= 8; i++) { await mouse('move', c.x - i * 12, c.y); await frames(1); }
+    const tall = p.doc.createElement('div');
+    tall.style.blockSize = '3000px';
+    p.doc.body.append(tall);
+    p.win.scrollTo(0, 500);
+    await frames(2);
+    const at = await enter(async (...a) => { await mouse(...a); await frames(1); }, centre(p.f.handle.firstChild));
+    expect(p.win.scrollY, 'the page stays put').to.equal(500);
     expect(await until(() => p.f.root.querySelector('.ml .s')), 'the quick strip is open under a held mouse').to.be.ok;
-    await mouse('up', c.x - 96, c.y);
+    await mouse('up', at.x, at.y);
   });
 
   it('a mouse hovering the handle shows no hover strip', async () => {

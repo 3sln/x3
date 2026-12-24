@@ -1,26 +1,25 @@
 // Nook's touch layer (lazy; the frame loads it when the device has any coarse pointer and attaches it with
 // `nook.use(attach)`). One gesture, owned through `ui.gesture.drag` on the handle (or claimed by the swipe zone, zone.js),
-// so nothing under the finger reacts and the click that follows is swallowed. Described for the bottom-right spot;
-// every spot mirrors it (`axesOf`: `I` is inward, the turn is up from a bottom spot, down from a top one, and toward the
-// larger room at a side middle; at the top and bottom middles inward is vertical and every turn is horizontal).
+// so nothing under the finger reacts and the click that follows is swallowed. Described for the bottom-right spot; every
+// spot mirrors it (`axesOf`: the rows run along `I`, back the way the swipe came, and `V`, up here, is away from the nook).
 //
 //   tap                         -> the menu (the frame's own click; screen readers get the same)
 //   hold until the ring fills,  -> nook options, on release only; hold, then drag: move the nook (move.js)
-//   swipe inward                -> level 1, the QUICK row: at the finger's height, running inward from it, one fixed slot
-//                                  (TH.slotW) per item by distance; let go runs the one under the finger
-//   then turn (TH.turn)         -> level 2, the GROUPS column, from where the finger turned; the row fades out
-//   then inward again           -> level 3, that group's ITEMS as a row at the finger; the column fades out. When they
-//                                  do not fit the room left, the last slot is "More…": the menu at that group
-//   turn on an item with a      -> its drag control (fields `drag`) at the finger, as a level of its own; let go commits
+//   swipe diagonally toward the -> level 1, the QUICK row: clear of the finger (TH.clear), running inward from it, one fixed
+//     nook, then straight away     slot (TH.slotW) per item by distance; let go runs the one the finger is level with.
+//     from it                      No system gesture starts that way: back is a swipe in from the edge, a scroll is vertical
+//   up on its first slot,       -> level 2, the GROUPS column, beside the finger; the row fades out. Letting go on it: the menu
+//     Groups (TH.turn)
+//   then inward on a group      -> level 3, that group's ITEMS as a row; the column fades out. When they do not fit the
+//                                  room left, the last slot is "More…": the menu at that group
+//   up on an item with a        -> its drag control (fields `drag`) at the finger, as a level of its own; let go commits
 //     one-field control
-//   swipe diagonally (handle    -> the menu, on release past TH.menuCommit (or a flick)
-//     only)
 //
-// One way only: moving back outward past where the current level began (TH.back) cancels the whole gesture, and so does
-// letting go with nothing picked. The caption and a polite status always say what letting go does.
+// One way only: moving back past where the current level began (TH.back) cancels the whole gesture, and so does
+// letting go with nothing picked. The caption (and a polite status) names what the finger is on.
 //
-// A turn is measured perpendicular to the level's own line (the quick row's is the swipe's direction when it locked), so
-// a thumb's rising arc along the row is not a turn. Slots depend only on distance, so a blind flick picks what a slow
+// Going up on a slot counts from where the finger came onto it, and must be more up than along, so a thumb's rising arc
+// across the row opens nothing. Slots depend only on distance, so a blind flick picks what a slow
 // drag does. Everything renders into `nook.root`, in a manual popover (top layer). With `nook.trace = true`, each step
 // fires `x3-nook-trace` on the frame (what the recogniser decided).
 import {sheet} from '../../core/sheet.js';
@@ -29,35 +28,30 @@ import {provideFast} from '../adaptive-fields/fast.js';
 import {inwardOf, NAMES} from './position.js';
 
 /**
- * Recogniser thresholds in CSS px / ms. `band`: the cone around the inward axis that is a swipe in (the diagonal beyond it, on the
- * handle, is the menu); `slotW`: one slot; `originR`: the start of a level before its first slot; `turn`: travel across a level that
- * opens the next; `back`: travel outward past a level's start that cancels. The drag controls' own are `FAST` in adaptive-fields.
+ * Recogniser thresholds in CSS px / ms. `lo`, `hi`: the cone (degrees from horizontal) of the diagonal toward the nook; `clear`: how far
+ * a row keeps from the finger; `slotW`: one slot; `originR`: the start of a level before its first slot; `turn`: travel across a level
+ * that opens the next; `back`: travel past a level's start that cancels. The drag controls' own are `FAST` in adaptive-fields.
  */
-export const TH = {slop: 10, band: 30, originR: 26, slotW: 56, turn: 40, back: 16, hold: 450, menuCommit: 80, flick: 0.45, hyst: 6};
+export const TH = {slop: 10, lo: 20, hi: 65, clear: 96, originR: 26, slotW: 56, turn: 40, back: 16, hold: 450, hyst: 6};
 /** Direction-lock distance per swipe sensitivity (the user's pref). */
 export const LOCK = {gentle: 26, normal: 16, quick: 10};
 
 /* ---- geometry (DOM-free) ---- */
-/** The gesture's axes at `spot`: `I` the inward unit vector of level 1, and `V` the turn (a zero vector where it goes toward the larger room). */
-export function axesOf(spot) {
+/**
+ * The gesture's axes at `spot` for a swipe toward the nook that went `dx`, `dy`: `I`, the way the rows run, and `V`, away from the nook.
+ * Each is inward from the spot's edge; at an edge middle, where one of them is free, it is back the way the swipe came.
+ */
+export function axesOf(spot, dx, dy) {
   const i = inwardOf(spot);
-  return i.x ? {I: {x: i.x, y: 0}, V: {x: 0, y: i.y}} : {I: {x: 0, y: i.y}, V: {x: 0, y: 0}};
+  return {I: {x: i.x || (dx > 0 ? -1 : 1), y: 0}, V: {x: 0, y: i.y || (dy > 0 ? -1 : 1)}};
 }
-/** The turn from a level that runs along `I` at `spot`, from point `p` in room `bx` ({l, t, r, b}): `V`, or toward the larger room. */
-export function turnAt(spot, p, bx) {
-  const {I, V} = axesOf(spot);
-  return V.y ? V : I.x ? {x: 0, y: bx.b - p.y >= p.y - bx.t ? 1 : -1} : {x: bx.r - p.x >= p.x - bx.l ? 1 : -1, y: 0};
-}
-/** What a movement `dx`, `dy` from the press is at `spot`: `'in'` (within `band` of inward), `'menu'` (the diagonal) or `'void'`. */
-export function entryAt(spot, dx, dy, band = TH.band) {
-  const {I, V} = axesOf(spot), al = dx * I.x + dy * I.y, ac = I.x ? dy : dx, a = Math.atan2(Math.abs(ac), Math.abs(al)) * 180 / Math.PI;
-  return al <= 0 ? 'void' : a < band ? 'in' : a <= 90 - band && ac * (V.x + V.y) >= 0 ? 'menu' : 'void';
-}
-/** Distance toward `away` across a line along `u` (a unit vector): ~0 along it, so a rising arc that follows the line lifts nothing. */
-export function perpLift(dx, dy, u, away = {x: 0, y: -1}) {
-  let nx = u.y, ny = -u.x;
-  if (nx * away.x + ny * away.y < 0) { nx = -nx; ny = -ny; }
-  return dx * nx + dy * ny;
+/**
+ * Whether a movement `dx`, `dy` is the diagonal toward the nook at `spot`: within the cone, and outward on both axes. `to` is the way from
+ * the press to the handle's mark: at an edge middle the swipe goes toward it along the edge.
+ */
+export function towardAt(spot, dx, dy, to = {x: dx, y: dy}, slack = 0) {
+  const i = inwardOf(spot), a = Math.atan2(Math.abs(dy), Math.abs(dx)) * 180 / Math.PI, ok = (d, n, t) => (n ? d * n < 0 : d * t >= 0 || Math.abs(t) < TH.originR);
+  return a >= TH.lo - slack && a <= TH.hi + slack && ok(dx, i.x, to.x) && ok(dy, i.y, to.y);
 }
 /**
  * The slot under a distance `d` from a level's start: -1 before the first slot or past the last by more than half a slot (or past
@@ -97,15 +91,15 @@ const CSS = `
 .ml .i[data-hot]{background:var(--x3-accent);color:var(--x3-accent-ink)}
 .ml .i[data-dot]::before,.ml .i[data-more]::after{content:"";position:absolute;inset-block-end:6px;inline-size:5px;block-size:5px;border-radius:50%;background:currentColor}
 .ml .i[data-more]::after{inset-block:4px auto;border-radius:1px;transform:rotate(45deg);background:none;border:solid currentColor;border-width:1.5px 0 0 1.5px}
-.ml .c,.ml .p{padding:var(--x3-space-1) var(--x3-space-3);border-radius:var(--x3-radius-3);background:var(--x3-surface-inverse);color:var(--x3-fg-inverse);text-align:center;white-space:nowrap}
+.ml .s[data-dn] .i[data-more]::after{inset-block:auto 4px;transform:rotate(225deg)}
+.ml .c{padding:var(--x3-space-1) var(--x3-space-3);border-radius:var(--x3-radius-3);background:var(--x3-surface-inverse);color:var(--x3-fg-inverse);text-align:center;white-space:nowrap}
 .ml [data-n=u]{transform:translate(-50%,-100%)}.ml [data-n=d]{transform:translate(-50%,0)}.ml [data-n=r]{transform:translate(0,-50%)}.ml [data-n=l]{transform:translate(-100%,-50%)}
 .ml .c small{display:block;color:var(--x3-fg-inverse-muted)}
-.ml .p[data-go]{background:var(--x3-accent);color:var(--x3-accent-ink)}
 .sr{position:fixed;inline-size:1px;block-size:1px;margin:-1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
 @media (prefers-reduced-motion:reduce){.ml .s{animation:none;transition:none}.ml .x3f-o{transition:none}.ml .x3f-o[data-hot]{transform:translate(-50%,-50%)}}
 @media (forced-colors:active){
-.ml .s,.ml .c,.ml .p,.ml .x3f-o,.ml .x3f-call{border:1px solid CanvasText;background:Canvas;color:CanvasText;box-shadow:none}
-.ml .i[data-hot],.ml .p[data-go]{forced-color-adjust:none;background:Highlight;color:HighlightText}
+.ml .s,.ml .c,.ml .x3f-o,.ml .x3f-call{border:1px solid CanvasText;background:Canvas;color:CanvasText;box-shadow:none}
+.ml .i[data-hot]{forced-color-adjust:none;background:Highlight;color:HighlightText}
 .ml .rg{border-color:Highlight;box-shadow:none}
 .ml .x3f-g{forced-color-adjust:none;background:Canvas;border:2px solid CanvasText;box-shadow:none}
 .ml .x3f-g::after{content:"";position:absolute;inset:auto 0 0;block-size:var(--v);background:Highlight}}
@@ -219,29 +213,21 @@ export default function attach(nook) {
         else if (g.phase === 'move') {
           const sig = g.ix.signal;
           g.mvp.then(() => { if (g.mv) (cancelled || !live(sig) ? g.mv.cancel() : g.mv.commit()); });
-        } else if (g.phase === 'menu') {
-          const go = !cancelled && !g.back && (away(g) >= TH.menuCommit || velocity(g) > TH.flick) && live(g.ix.signal);
-          trace(g, {end: go ? 'menu' : 'cancel'});
-          if (go) nook.open('menu');
         } else if (g.phase !== 'pressed') trace(g, {end: 'cancel'});
         hide();
         g.ix.end();
       }
       // the mark's centre (the box around it is bigger than what is drawn): where the hold ring grows
       const origin = () => { const r = (h.firstChild ?? h).getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; };
-      // the diagonal (menu) swipe: how far the finger is into the screen, and how fast it was going there (px per ms)
-      const inward = () => { const i = inwardOf(nook.position), l = Math.hypot(i.x, i.y); return {x: i.x / l, y: i.y / l}; };
-      const away = g => { const a = inward(); return (g.x - g.x0) * a.x + (g.y - g.y0) * a.y; };
-      const velocity = g => { const a = g.samples[0], b = g.samples.at(-1), n = inward(); return ((b.x - a.x) * n.x + (b.y - a.y) * n.y) / Math.max(1, b.t - a.t); };
 
       /* ---- move ---- */
       // Held, then dragged: the nook's spots are outlined and the nearest one to the finger is lit; release places it there.
       function startMove(g) {
         g.mvp = import('./move.js').then(m => {
           if (g.phase !== 'move') return;
-          g.mv = m.begin(nook, {ui, caption: p => T('Let go to move to {position}', {position: T(NAMES[p])}), onTarget: () => tick(g, 5)});
+          g.mv = m.begin(nook, {ui, caption: p => T(NAMES[p]), onTarget: () => tick(g, 5)});
           g.mv.at(g.x, g.y);
-          say(g.mv.target && T('Let go to move to {position}', {position: T(NAMES[g.mv.target])}), 0);
+          say(g.mv.target && T(NAMES[g.mv.target]), 0);
         });
       }
 
@@ -251,22 +237,31 @@ export default function attach(nook) {
       // an item with a control of its own (one field that has a drag form): a turn on it opens that control
       const ctlOf = s => asks(s) && paramsOf(s).length === 1 && fl.presentation(paramsOf(s)[0], {surface: 'nook', input: 'touch-drag'}) === 'drag';
       const group = s => s?.kind === 'group';
+      // a row keeps TH.clear from the finger (more below it, where the hand is), on the side away from the nook while there is room there
+      const gap = sd => sd * TH.clear * (sd < 0 ? 1 : 1.25);
       /**
-       * Open a level: `list` as fixed slots from `s` along `ax`, at the finger's line across it (kept in the room); the level before
-       * fades out. `n` is the turn that leaves it, `u` the line a turn is measured across (the axis, or the quick row's locked swipe).
+       * Open a level: `list` as fixed slots from `s` along `ax` (kept in the room). A row is drawn clear of the finger, a column beside it;
+       * the level before fades out. `n` is the way out of the level into the next.
        */
-      function level(g, k, s, ax, list, {u = ax, n, grp} = {}) {
+      function level(g, k, s, ax, list, {n, grp} = {}) {
         const bx = box(layer), X = !!ax.x, sg = ax.x + ax.y;
         const room = ax.x > 0 ? bx.r - s.x : ax.x < 0 ? s.x - bx.l : ax.y > 0 ? bx.b - s.y : s.y - bx.t;
-        const fit = rowOf(list.length, room), slots = [...list.slice(0, fit.shown), ...(fit.more ? [{more: true, enabled: true, label: T('More…')}] : [])];
+        // the quick row begins with the groups; what does not fit after them is in the menu, which letting go on them opens
+        const gs = k === 'quick' && nook.groups().length ? [{groups: true, enabled: true, icon: 'layers', label: T('Groups')}] : [];
+        const fit = rowOf(list.length + gs.length, room);
+        if (gs[0]) { list = [...gs, ...list]; if (fit.more) { fit.shown++; fit.more = false; } }
+        const slots = [...list.slice(0, fit.shown), ...(fit.more ? [{more: true, enabled: true, label: T('More…')}] : [])];
         const a0 = X ? s.x : s.y, c = i => a0 + sg * (TH.originR + TH.slotW * (i + 0.5));
-        const line = X ? clamp(s.y, bx.t + 28, bx.b - 28) : clamp(s.x, bx.l + 28, bx.r - 28);
+        const lo = X ? bx.t + 28 : bx.l + 28, hi = X ? bx.b - 28 : bx.r - 28, in_ = v => v >= lo && v <= hi;
+        const sd = !X ? 0 : in_(g.y + gap(g.V.y)) || !in_(g.y + gap(-g.V.y)) ? g.V.y : -g.V.y;
+        const line = clamp(X ? g.y + gap(sd) : s.x + n.x * 56, lo, hi);
         const e = el('div', 's');
         e.dataset.k = k;
         e.toggleAttribute('data-v', !X);
         e.toggleAttribute('data-rev', sg < 0);
-        e.toggleAttribute('data-g', k === 'groups' && !X);
-        e.toggleAttribute('data-flip', k === 'groups' && !X && g.I.x < 0); // the chips' names run inward from the finger
+        e.toggleAttribute('data-dn', n.y > 0); // the mark of an item with more points the way to it
+        e.toggleAttribute('data-g', !X);
+        e.toggleAttribute('data-flip', !X && n.x < 0); // the chips' names run inward, beside the finger
         const first = Math.min(c(0), c(slots.length - 1)) - TH.slotW / 2 - 4;
         at(e, ...(X ? [first, line] : [line, first]));
         const els = slots.map(it => {
@@ -276,12 +271,14 @@ export default function attach(nook) {
           if (!it.icon || group(it) || it.more) el('span', 't', i).textContent = it.label; // a group, "More…", or an item without an icon shows its name
           i.toggleAttribute('data-off', !it.enabled);
           i.toggleAttribute('data-dot', it.type === 'toggle' && !!it.value);
-          i.toggleAttribute('data-more', ctlOf(it));
+          i.toggleAttribute('data-more', !!it.groups || ctlOf(it));
+          if (it.groups) i.dataset.to = 'groups';
           return i;
         });
         fade(g.lv?.el);
         layer.insertBefore(e, g.cap);
-        g.lv = {k, s, ax, u, n, grp, slots, els, el: e, c, line, slot: -1, edge: room};
+        if (!X) keep(e, bx);
+        g.lv = {k, s, ax, n, grp, slots, els, el: e, c, line, sd, lo, hi, slot: -1, edge: room, skip: gs.length};
         tick(g, g.lv.k === 'quick' ? 6 : 12);
         trace(g, {open: k});
         nook.dispatchEvent(new win.CustomEvent('x3-nook-open', {bubbles: true, composed: true, detail: {view: k}})); // 'quick', 'groups' or 'items'
@@ -302,47 +299,56 @@ export default function attach(nook) {
       // Moved back outward past where the level began: the whole gesture is off. Everything fades; letting go runs nothing.
       function dead(g) {
         g.phase = 'dead';
+        g.cap.hidden = true;
+        say(T('Let go to cancel'));
         for (const e of layer.querySelectorAll('.s,.x3f-drag')) fade(e);
         tick(g, 6);
         trace(g, {});
       }
-      // The caption (and the status): what letting go does now. A row's sits across it on the turn side, above the finger;
-      // the column's beyond its far end (the chips' names fill its sides).
+      // The caption: the name (and value) of what the finger is on, which letting go runs or opens, and the swipe that opens more of it.
+      // With nothing picked there is none; the status says so. A row's sits on its far side, above the finger; the column's beyond
+      // its far end (the chips' names fill its sides).
+      const MORE = {u: 'Swipe up for more', d: 'Swipe down for more', l: 'Swipe left for more', r: 'Swipe right for more'};
       function tell(g) {
-        const L = g.lv, s = g.phase === 'level' ? L.slots[L.slot] : null, c = g.cap;
-        let text = T('Let go to cancel'), sub = '';
-        if (s && !s.enabled) { text = s.label; sub = s.unavailable; }
-        else if (s?.more) text = T('Let go to open the menu');
-        else if (group(s)) text = T('Let go to open {name}', {name: s.label});
-        else if (s) {
-          text = T('Let go to run {name}', {name: s.label});
-          sub = s.type === 'toggle' ? T(s.value ? 'On' : 'Off') : asks(s) && s.pref ? (s.type === 'choice' ? read(s.options.find(o => String(o.value) === String(s.value))?.label) : fmt(s, s.value)) : '';
-        }
-        c.hidden = false;
+        const L = g.lv, s = L.slots[L.slot], c = g.cap;
+        c.hidden = !s;
+        if (!s) return say(T('Let go to cancel'));
+        const text = s.more ? T('Menu') : s.label, val = !s.enabled ? s.unavailable : s.type === 'toggle' ? T(s.value ? 'On' : 'Off')
+          : asks(s) && s.pref ? (s.type === 'choice' ? read(s.options.find(o => String(o.value) === String(s.value))?.label) : fmt(s, s.value)) : '';
+        const sub = [val, s.enabled !== false && (s.groups || group(s) || ctlOf(s)) && T(MORE[nOf(L.n)])].filter(Boolean).join(' · ');
         c.replaceChildren(text);
         if (sub) el('small', '', c).textContent = sub;
-        const X = !!L.ax.x, col = L.k === 'groups', end = L.c(L.slots.length - 1) + (L.ax.x + L.ax.y) * (TH.slotW / 2 + 12), v = col ? L.ax : L.n;
+        const col = !L.sd, end = L.c(L.slots.length - 1) + L.ax.y * (TH.slotW / 2 + 12), v = col ? L.ax : {x: 0, y: L.sd};
         c.dataset.n = nOf(v);
-        at(c, ...(col ? (X ? [end, L.line] : [L.line, end]) : X ? [g.x, L.line + v.y * 34] : [L.line + v.x * 34, g.y]));
+        at(c, ...(col ? [L.line, end] : [g.x, L.line + L.sd * 34]));
         keep(c);
-        say(s && !s.enabled ? `${s.label}, ${T('Unavailable')}: ${s.unavailable}` : [text, sub].filter(Boolean).join(', '));
+        say(s.enabled === false ? `${text}, ${T('Unavailable')}: ${val}` : [text, sub].filter(Boolean).join(', '));
       }
       function step(g) {
-        const L = g.lv, dx = g.x - L.s.x, dy = g.y - L.s.y, along = dx * L.ax.x + dy * L.ax.y;
-        if (along < -TH.back) return dead(g);
+        const L = g.lv, along = (g.x - L.s.x) * L.ax.x + (g.y - L.s.y) * L.ax.y;
+        if (along < -TH.back && (L.on || L.k === 'control')) return dead(g); // a thumb still rising may drift out before it picks
         if (L.k === 'control') return L.ctl && (L.ctl.move(g.x, g.y), fitCtl(g));
-        const i = slotAt(along, L.slots.length, L.slot, TH.slotW, L.edge), s = L.slots[i], lift = perpLift(dx, dy, L.u, L.n);
-        if (i !== L.slot) { L.slot = i; if (i >= 0) tick(g, 5); }
+        if (L.sd) { // the row moves on ahead of the finger, never back to it
+          const y = clamp(g.y + gap(L.sd), L.lo, L.hi);
+          if ((y - L.line) * L.sd > 0) L.el.style.top = `${L.line = y}px`;
+        }
+        const i = slotAt(along, L.slots.length, L.slot, TH.slotW, L.edge), s = L.slots[i];
+        if (i !== L.slot) { L.slot = i; L.on = {x: g.x, y: g.y}; if (i >= 0) tick(g, 5); }
         L.els.forEach((e, k) => e.toggleAttribute('data-hot', k === i));
-        if (lift > TH.turn) {
-          const p = {x: g.x - L.n.x * lift, y: g.y - L.n.y * lift}, gs = L.k === 'quick' && !ctlOf(s) ? nook.groups() : [];
-          if (L.k !== 'groups' && ctlOf(s)) return control(g, s, p, L.n);
-          if (gs.length) level(g, 'groups', p, L.n, gs, {n: g.I});
-          else if (L.k === 'groups' && group(s)) level(g, 'items', p, L.n, s.items, {grp: s, n: turnAt(nook.position, p, box(layer))});
+        // the way out of a slot counts from where the finger came onto it (or fell back to), and must be more across the level than along it
+        if (L.on && liftOf(g) < 0) L.on = {x: g.x, y: g.y};
+        const lift = s ? liftOf(g) : 0;
+        if (lift > TH.turn && lift > Math.abs((g.x - L.on.x) * L.ax.x + (g.y - L.on.y) * L.ax.y)) {
+          const p = {x: g.x - L.n.x * lift, y: g.y - L.n.y * lift};
+          if (s.groups) level(g, 'groups', p, L.n, nook.groups(), {n: g.I});
+          else if (group(s)) level(g, 'items', p, L.n, s.items, {grp: s, n: g.V});
+          else if (ctlOf(s)) return control(g, s, p, L.n);
           if (g.lv !== L) return step(g);
         }
         tell(g);
       }
+      // how far the finger went the way out of its slot
+      const liftOf = ({x, y, lv: {on, n}}) => (on && n ? (x - on.x) * n.x + (y - on.y) * n.y : 0);
       // The drag control's pieces (options, magnified value, range track) stay inside the room. A value that
       // can't sit above the finger any more goes beside it, away from the thumb, so it is still readable at release.
       function fitCtl(g) {
@@ -377,23 +383,20 @@ export default function attach(nook) {
         }
         const s = L.slots[L.slot];
         if (!s) return trace(g, {end: 'cancel'});
-        if (s.more || group(s)) { trace(g, {end: 'menu'}); return menuAt(group(s) ? s : L.grp, s.more ? L.slot : 0); }
+        if (s.more || s.groups || group(s)) { trace(g, {end: 'menu'}); return menuAt(group(s) ? s : L.grp, s.more ? L.slot : 0); }
         trace(g, {end: asks(s) ? 'open' : 'run'});
-        const r = L.k === 'items' ? await nook.runState(s, {source: 'strip', signal: sig}) : await nook.runQuick(L.slot, {source: 'strip', signal: sig});
-        // its tap presentation opens beside the slot, on the turn side
-        const X = !!L.ax.x, a = L.c(L.slot), b = L.line + (X ? L.n.y : L.n.x) * 28;
-        if (r?.expand) present(r.expand, X ? {x: a, y: b} : {x: b, y: a}, nOf(L.n));
+        const r = L.k === 'items' ? await nook.runState(s, {source: 'strip', signal: sig}) : await nook.runQuick(L.slot - L.skip, {source: 'strip', signal: sig});
+        // its tap presentation opens beside the slot, on the row's far side
+        if (r?.expand) present(r.expand, {x: L.c(L.slot), y: L.line + L.sd * 28}, nOf({x: 0, y: L.sd}));
       }
-      // The swipe went in: level 1 from where it locked (a coalesced jump, a flick reported in one move, from where the lock
-      // distance was crossed on its line, so slots are still picked by geometry).
-      function start(g, d) {
-        const lk = lockAt(), k = d > 2 * lk ? lk / d : 1, s = {x: g.x0 + (g.x - g.x0) * k, y: g.y0 + (g.y - g.y0) * k};
-        g.u = {x: (g.x - g.x0) / d, y: (g.y - g.y0) / d};
-        g.I = axesOf(nook.position).I;
+      // It went toward the nook and then away from it: the quick row, from where the way back crossed `lk` px (a flick reported in
+      // one move picks by geometry too).
+      function start(g, up, lk) {
+        const k = lk / up;
         g.phase = 'level';
         g.cap = el('div', 'c', show());
         g.lv = null;
-        level(g, 'quick', s, g.I, nook.quick(), {u: g.u, n: turnAt(nook.position, s, box(layer))});
+        level(g, 'quick', {x: g.ex + (g.x - g.ex) * k, y: g.ey + (g.y - g.ey) * k}, g.I, nook.quick(), {n: g.V});
       }
 
       /* ---- the gesture ---- */
@@ -402,7 +405,7 @@ export default function attach(nook) {
           if (nook.handle !== h) return;
           // a swipe from the zone (zone.js) starts where the finger went down, as one on the handle does; only the handle has the hold
           const [hx, hy] = origin(), zn = !!e.zone, x0 = e.clientX, y0 = e.clientY, ix = nook.interaction();
-          G = {ix, ptype: e.pointerType, zn, x0, y0, hx, hy, x: x0, y: y0, phase: 'pressed', samples: [{x: x0, y: y0, t: now()}]};
+          G = {ix, ptype: e.pointerType, zn, x0, y0, hx, hy, x: x0, y: y0, phase: 'pressed'};
           const g = G;
           g.t0 = now();
           for (const p of nook.root.querySelectorAll('.nf:popover-open')) p.hidePopover(); // a new gesture replaces the options or panel the last one left
@@ -418,7 +421,7 @@ export default function attach(nook) {
         },
         onMove(e) {
           const g = G;
-          if (!g) return;
+          if (!g) return false;
           g.x = e.clientX; g.y = e.clientY;
           if (g.phase === 'pressed' && !g.moved) {
             g.moved = true;
@@ -427,28 +430,21 @@ export default function attach(nook) {
             if (g.held && nook.movable) { g.phase = 'move'; startMove(g); } // held, then dragged: move the nook
             else g.held = false; // past the slop before the ring filled: never a hold
           }
-          if (g.phase === 'move') return g.mv?.at(g.x, g.y);
-          g.samples.push({x: g.x, y: g.y, t: now()}); if (g.samples.length > 6) g.samples.shift();
-          const dx = g.x - g.x0, dy = g.y - g.y0, d = Math.hypot(dx, dy), k = entryAt(nook.position, dx, dy);
-          if (g.phase === 'pressed' && d >= lockAt()) {
-            if (k === 'in') start(g, d);
-            else if (k === 'menu' && !g.zn) { g.phase = 'menu'; g.pill = el('div', 'p', show()); } // the diagonal is the handle's only
-            else g.phase = 'void';
-          } else if (g.phase === 'menu' && away(g) < TH.menuCommit && k === 'in') { g.pill.remove(); start(g, d); } // it turned clearly inward before the menu was ready
-          if (g.phase === 'level') step(g);
-          if (g.phase === 'dead') { const c = g.cap, t = T('Let go to cancel'); c.hidden = false; c.dataset.n = 'u'; c.replaceChildren(t); keep(at(c, g.x, g.y - 44)); say(t); }
-          else if (g.phase === 'menu') {
-            g.back = d < TH.originR;
-            const go = !g.back && away(g) >= TH.menuCommit, n = inward();
-            g.pill.textContent = g.back ? T('Let go to cancel') : go ? T('Let go to open the menu') : T('Let go for the menu');
-            g.pill.toggleAttribute('data-go', go);
-            g.pill.dataset.n = n.y < 0 ? 'u' : 'd';
-            keep(at(g.pill, g.x + n.x * 60, g.y + n.y * 60));
-            say(g.pill.textContent);
+          if (g.phase === 'move') { g.mv?.at(g.x, g.y); return; }
+          const dx = g.x - g.x0, dy = g.y - g.y0, d = Math.hypot(dx, dy), lk = lockAt(), way = slack => towardAt(nook.position, dx, dy, {x: g.hx - g.x0, y: g.hy - g.y0}, slack);
+          if (g.phase === 'pressed' && d >= lk) {
+            g.phase = way() ? 'toward' : 'void';
+            Object.assign(g, axesOf(nook.position, dx, dy), {ex: g.x, ey: g.y});
+          } else if (g.phase === 'toward') {
+            const up = (g.y - g.ey) * g.V.y; // back from the nearest it came (ex, ey)
+            if (up <= 0) { g.ex = g.x; g.ey = g.y; if (!way(15)) g.phase = 'void'; }
+            else if (up >= lk && up * 1.5 > Math.abs(g.x - g.ex)) start(g, up, lk);
           }
+          if (g.phase === 'level') step(g);
           const L = g.lv;
-          trace(g, {lift: L?.n ? perpLift(g.x - L.s.x, g.y - L.s.y, L.u, L.n) : 0, target: L?.ctl?.target, value: L?.ctl?.value,
+          trace(g, {lift: L ? liftOf(g) : 0, target: L?.ctl?.target, value: L?.ctl?.value,
             dist: Math.round(d), angle: Math.round(Math.atan2(Math.abs(dy), Math.abs(dx)) * 180 / Math.PI), ms: Math.round(now() - g.t0)});
+          return g.phase !== 'void'; // not the nook's: the zone gives the touch back to the page
         },
         onEnd() { end(false); }, // core's claim swallows this release's click
         onCancel() { end(true); },
@@ -460,17 +456,16 @@ export default function attach(nook) {
       };
       const drag = ui.gesture.drag(h, {threshold: TH.slop, ...cb});
       const abort = () => { drag.abort(); zn?.abort(); }; // a swipe from the zone is ended the same way
-      // The swipe zone (zone.js, lazy): on by default at the corner and side spots (`swipe-zone="off"` turns it off, a number sets its
-      // radius), so a swipe in can start near the handle, not only on it. The handle's hit area then shrinks to what it shows
-      // (`data-zone`), so a tap beside it reaches the app. At the top and bottom middles inward is the page's scroll axis: handle only.
+      // The swipe zone (zone.js, lazy): on by default (`swipe-zone="off"` turns it off, a number sets its radius), as a swipe toward the nook
+      // starts away from the handle. The handle's hit area then shrinks to what it shows (`data-zone`), so a tap beside it reaches the app.
       let zn = null, zp = null, off = false;
       const zoneSync = () => {
-        const on = !off && nook.getAttribute('swipe-zone') !== 'off' && !!inwardOf(nook.position).x;
+        const on = !off && nook.getAttribute('swipe-zone') !== 'off';
         h.toggleAttribute('data-zone', on);
         if (!on) { zn?.dispose(); zn = null; } else if (!zn && !zp) {
           zp = import('./zone.js').then(m => {
             zp = null;
-            if (!off && h.hasAttribute('data-zone') && !zn) zn = m.zone(nook, {win, h, origin, busy: () => !!G, cb, classify: (dx, dy) => entryAt(nook.position, dx, dy) === 'in'});
+            if (!off && h.hasAttribute('data-zone') && !zn) zn = m.zone(nook, {win, h, origin, busy: () => !!G, cb, classify: (dx, dy, to) => towardAt(nook.position, dx, dy, to)});
           });
         }
       };

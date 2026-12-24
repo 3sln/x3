@@ -51,7 +51,7 @@ ui.bindings.bind({id: 'list.next', keys: 'j', when: not(ui.flags.cell('nook.focu
 ## Options
 
 - **`hint`** (install option): the first-run banner beside the nook that says what it is, with a ✕. It shows until the nook is first opened. `'auto'` (default), `'off'`, or `{text}` for the app's own words.
-- **The handle is the person's choice** (`nook.handle`, in the nook options and the preferences screen; the app does not set it): `'small'` (default), a small dot inside the safe area touching its edge (at a corner, where two safe edges meet), in a 44 px target; `'large'`, a round button clipped by the screen edge; `'hidden'`, nothing drawn, and the nook opens by a swipe in from the edge, its keys, holding Alt or the app's `openMenu`. While it is hidden the first-run banner does not show.
+- **The handle is the person's choice** (`nook.handle`, in the nook options and the preferences screen; the app does not set it): `'small'` (default), a small dot inside the safe area touching its edge (at a corner, where two safe edges meet), in a 44 px target; `'large'`, a round button clipped by the screen edge; `'hidden'`, nothing drawn, and the nook opens by the swipe (below), its keys, holding Alt or the app's `openMenu`. While it is hidden the first-run banner does not show.
 - **`tutorial`** (install option) and the `tutorial` attribute: the nook tour (below).
 - **Spots.** The nook sits in a corner or at the middle of a long edge. It starts in the bottom corner on the `hand` side (`right` by default, or `left`), and people move it from there. It remembers one spot per orientation.
 - **Blocked spots.** Block the spots where the app's own controls would sit under the handle with `blocked-portrait` and `blocked-landscape` (spot names separated by spaces), or the `blockedPositions` property:
@@ -61,7 +61,7 @@ ui.bindings.bind({id: 'list.next', keys: 'j', when: not(ui.flags.cell('nook.focu
   ```
 
 - **`optional`**: lets people turn the nook off. Without it the nook is always on. Add `default="off"` to start it off for people who haven't chosen. Use `optional` only when the app has another way to reach everything the nook offers, such as the [app shell](./?c=%2Fshell.md), which takes over the navigation and the page's actions while the nook is off.
-- **`swipe-zone`**: on touch, a swipe in may start anywhere near the handle, not just on it. A number sets the zone's radius in px; `off` leaves only the handle. Near the handle, a tap goes to whichever it is nearer to, each measured against its own size: a tap squarely on a small control stays the control's, while a tap near the handle over a row or another large control opens the nook. A swipe over something that scrolls sideways stays the app's.
+- **`swipe-zone`**: on touch, how near the handle the swipe starts. A number sets the zone's radius in px; `off` turns the swipe off, leaving tap and hold. Near the handle, a tap goes to whichever it is nearer to, each measured against its own size: a tap squarely on a small control stays the control's, while a tap near the handle over a row or another large control opens the nook. A swipe that starts over something that scrolls sideways stays the app's.
 - **`app`**: the id its preferences and shortcuts are saved under. It defaults to the `app` given to `install(document, {app})`.
 
 ## Quick items
@@ -110,9 +110,11 @@ The frame's `tutorial` attribute decides how it starts: `auto` starts it once by
 ## Using the nook
 
 - **Tap or click** the handle to open the menu: every item by group, with search.
-- **Swipe in** from the handle for the quick items, **turn** for the groups, then **in** again for a group's items; let go to run one. Moving back the way you came cancels.
+- **Swipe diagonally toward** the handle, then **straight away** from it (up from a bottom corner, down from a top one) for the quick items, in a row clear of your finger. Slide along and let go to run one. No system gesture or page scroll starts that way.
+- **Groups** is the first in the row: let go for the menu, or keep swiping away from the handle to open the groups beside your finger. Slide to one, then inward for its items. An item marked with a small arrow opens its options or its slider the same way. Moving back the way you came cancels.
+- The caption names what your finger is on, and the swipe that opens more of it.
 - **Hold** the handle for the nook options; hold and drag to move it.
-- On desktop, **hold Alt** for the numbered quick items, or press **Alt+1** to **Alt+9**. **Alt+M** opens the menu and **Mod+K** searches. Every nook key can be remapped in the shortcut editor (`?`).
+- On desktop, **hold Alt** for the numbered quick items, or press **Alt+1** to **Alt+9**. **Alt+arrows** open them as a list, sideways for the quick items and up or down for the groups; arrows move, and **Enter** or **Space** opens a group or runs an item, with Alt still held or not. **Alt+M** opens the menu and **Mod+K** searches. Every nook key can be remapped in the shortcut editor (`?`).
 - In the menu, **1** to **9** run the numbered rows while nothing is typed. **Escape** steps back one level (it clears a search, leaves the nook options), then closes.
 - A press outside the open nook only closes it: the link or button under it is not activated.
 

@@ -12,14 +12,14 @@ import {deviceFrame, installOnDevice} from './device.js';
 // beside it (each shows its value; they edit TH and FAST live), and a trace of what the touch recogniser measured and
 // decided. Open it on a real phone to judge the feel.
 const KNOBS = [ // [label, FAST key, min, max, unit, scale]
-  ['Entry cone (from inward)', 'band', 10, 44, '°'], ['Turn to the next level', 'turn', 20, 100, 'px'], ['Back out to cancel', 'back', 4, 60, 'px'],
+  ['Rows, clear of the finger', 'clear', 40, 180, 'px'], ['Up to the next level', 'turn', 20, 100, 'px'], ['Back out to cancel', 'back', 4, 60, 'px'],
   ['Slot size', 'slotW', 44, 80, 'px'], ['Dead zone', 'dead', 0, 60, 'px'],
   ['Travel per option', 'travel', 16, 80, 'px'], ['Drag off sideways', 'off', 60, 300, 'px'], ['Options inward of finger', 'gap', 30, 160, 'px'],
   ['Offset from thumb', 'offset', 0, 140, 'px'], ['Arc radius', 'radius', 60, 220, 'px'], ['Callout inward of finger', 'callout', 30, 160, 'px'],
   ['Range span', 'span', 80, 600, 'px'], ['Least px per step', 'stepPx', 1, 30, 'px'], ['Acceleration', 'accel', 1, 2.5, '×', 0.05],
   ['Tap: most options in the strip', 'stripMax', 2, 12, ''], ['Drag: most options', 'dragMax', 2, 12, ''], ['Alt: most options', 'hintMax', 2, 9, ''],
 ];
-const DEFAULTS = {...FAST}, TH_DEFAULTS = {band: TH.band, turn: TH.turn, back: TH.back, slotW: TH.slotW};
+const DEFAULTS = {...FAST}, TH_DEFAULTS = {clear: TH.clear, turn: TH.turn, back: TH.back, slotW: TH.slotW};
 const OF = key => (key in TH_DEFAULTS ? TH : FAST); // the gesture's own thresholds live in the recogniser's TH, the controls' in FAST
 const LAB_CSS = `
 .lab{display:flex;flex-wrap:wrap;gap:var(--x3-space-4);align-items:flex-start}
@@ -80,7 +80,7 @@ export default driver => {
     zr.className = 'knob'; zl.textContent = 'Swipe zone radius'; zl.htmlFor = zs.id = 'knob-zone'; zo.htmlFor = zs.id;
     const zDefault = () => Math.round(Math.min(200, 0.45 * Math.min(win.innerWidth, win.innerHeight))); // zone.js `radiusFor`
     Object.assign(zs, {type: 'range', min: 30, max: 240, step: 1, value: 160});
-    const zoneOn = () => n.frame.getAttribute('swipe-zone') !== 'off' && !!(n.frame.position.includes('left') || n.frame.position.includes('right'));
+    const zoneOn = () => n.frame.getAttribute('swipe-zone') !== 'off';
     const zonePaint = () => { zo.textContent = `${zs.value} px`; zs.setAttribute('aria-valuetext', zo.textContent); };
     const zoneSet = () => { if (zoneOn()) n.frame.setAttribute('swipe-zone', zs.value); zonePaint(); redraw(); };
     zs.addEventListener('input', zoneSet, {signal});
@@ -99,10 +99,10 @@ export default driver => {
     const {narrate} = explain(container);
     const steps = (...items) => Object.assign(document.createElement('ol'), {className: 'demo-hint', innerHTML: items.map(i => `<li>${i}</li>`).join('')}); // the lab keeps its full checklist
     container.append(steps(
-      '<b>Swipe in</b> (toward the middle) from the nook, or from anywhere in the green ring, for the quick items, stop on Speed and <b>let go</b>: its options replace the row. Tap one.',
-      '<b>Swipe in to Speed, then turn up</b>: its options appear at your finger. Keep sliding up to move through them; let go to pick. Moving back down past where they began cancels everything.',
-      '<b>Swipe in, then turn up</b> before the first slot (or on an item without a control) for the groups; <b>slide inward again</b> from one for its items, and let go on one to run it. <b>Move nook</b> (hold, then drag) to try every spot.',
-      'Start a swipe in on the <b>sideways row</b> or the <b>carousel</b> inside the ring: they get it, not the nook (the readout says why). Do the turn on <b>Volume</b> (a gauge); let go on <b>Sleep timer</b> (a panel) and <b>Chapter</b> (a list). Change the knobs and try again.',
+      'From inside the green ring, <b>swipe diagonally toward the nook, then up</b> for the quick items. Slide to Speed and <b>let go</b>: its options replace the row. Tap one.',
+      '<b>Slide to Speed, then swipe up</b>: its options appear at your finger. Keep sliding up to move through them; let go to pick. Moving back down past where they began cancels everything.',
+      '<b>Swipe up on Groups</b>, the first slot, for the groups; <b>slide inward</b> from one for its items, and let go on one to run it. <b>Move nook</b> (hold, then drag) to try every spot.',
+      'Start a swipe on the <b>sideways row</b> or the <b>carousel</b> inside the ring: they get it, not the nook (the readout says why). Swipe up on <b>Volume</b> (a gauge); let go on <b>Sleep timer</b> (a panel) and <b>Chapter</b> (a list). Change the knobs and try again.',
       'Desktop: click in the phone, <b>hold Alt</b> and press 1 (Speed) or 2 (Volume, then ← →, let go of Alt).'));
     const say = narrate();
     say('On a real phone: run `bun run dev -- --host` and open this card at the address it prints. No touch screen? Drag with the mouse.');
@@ -145,12 +145,12 @@ export default driver => {
       if (d.x != null) path.push([d.x, d.y]);
       cv.width = win.innerWidth; cv.height = win.innerHeight;
       ctx.lineWidth = 2; ctx.strokeStyle = '#e0457b'; ctx.beginPath(); path.forEach(([x, y], i) => (i ? ctx.lineTo(x, y) : ctx.moveTo(x, y))); ctx.stroke();
-      // from the press: the entry cone around inward (a swipe within it opens the quick row)
-      const pos = n.frame.position, ix = pos.includes('left') ? 1 : pos.includes('right') ? -1 : 0, iy = pos.startsWith('top') ? 1 : -1;
-      if (path.length) {
-        const [px, py] = path[0], a = TH.band * Math.PI / 180, base = ix ? (ix > 0 ? 0 : Math.PI) : iy * Math.PI / 2;
+      // from the press: the cone toward the nook (a swipe within it, then away, opens the quick row)
+      const mk = n.frame.handle?.firstChild?.getBoundingClientRect();
+      if (path.length && mk) {
+        const [px, py] = path[0], sx = Math.sign(mk.left + mk.width / 2 - px) || 1, sy = Math.sign(mk.top + mk.height / 2 - py) || 1;
         ctx.save(); ctx.lineWidth = 1; ctx.setLineDash([6, 6]); ctx.strokeStyle = '#2b7de9';
-        for (const t of [base - a, base + a]) { ctx.beginPath(); ctx.moveTo(px, py); ctx.lineTo(px + 220 * Math.cos(t), py + 220 * Math.sin(t)); ctx.stroke(); }
+        for (const t of [TH.lo, TH.hi].map(d => d * Math.PI / 180)) { ctx.beginPath(); ctx.moveTo(px, py); ctx.lineTo(px + sx * 220 * Math.cos(t), py + sy * 220 * Math.sin(t)); ctx.stroke(); }
         ctx.restore();
       }
       if (zoneOn()) { // the swipe zone around the handle's mark, and where the press that began in it started
@@ -167,8 +167,8 @@ export default driver => {
       const lock = LOCK[n.frame.prefs.sensitivity] ?? LOCK.normal, num = (v, of, unit) => `${v ?? '–'}${unit} of ${of}${unit}`;
       readout.textContent = [
         `phase ${d.phase}${d.level ? ` · level ${d.level}` : ''} · slot ${d.slot >= 0 ? d.slot + 1 : '–'}${d.end ? ` · END ${d.end}` : ''}`,
-        `moved ${num(d.dist, lock, ' px')} to lock · angle ${d.angle ?? '–'}° from horizontal (within ${TH.band}° of inward: the quick row; the diagonal, from the handle only: the menu) · ${d.ms ?? '–'} ms (hold ${TH.hold} ms)`,
-        `turn ${Math.round(d.lift ?? 0)} px across the level (the next opens past ${TH.turn} px) · back ${TH.back} px past a level's start cancels`,
+        `moved ${num(d.dist, lock, ' px')} to lock · angle ${d.angle ?? '–'}° from horizontal (${TH.lo}° to ${TH.hi}° toward the nook starts it; then ${lock} px away from it: the quick row) · ${d.ms ?? '–'} ms (hold ${TH.hold} ms)`,
+        `up ${Math.round(d.lift ?? 0)} px on the slot (the next opens past ${TH.turn} px) · back ${TH.back} px past a level's start cancels`,
         `${d.target != null ? `target ${d.target} ` : ''}${d.value != null ? `value ${d.value}` : ''}`,
         zoneOn() ? `zone ${zone ? `${zone.zone}${zone.why ? ` (${zone.why})` : ''}${zone.angle != null ? ` at ${zone.angle}°` : ''} · page scroll ${zone.blocked ? 'HELD' : 'free'}` : 'idle'}` : 'zone off',
       ].join('\n');

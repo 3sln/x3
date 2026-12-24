@@ -217,12 +217,20 @@ export default function attach(nook) {
       if (kind === 'hover') b.addEventListener('click', () => { hide(); quick(i, 'hover'); });
       row.append(b);
     });
+    if (kind === 'hover' && nook.groups().length) { // the groups, as the row's last tile
+      if (row.children.length >= fit) row.lastChild.remove();
+      const icon = el('x3-icon');
+      icon.setAttribute('key', 'layers');
+      const b = el('div', 'q', icon, el('i'), el('span', '', tr('Groups')));
+      b.addEventListener('click', () => { hide(); list('groups'); });
+      row.append(b);
+    }
     const mac = !!bindings.isMac, alt = mac ? '⌥' : String(ui.i18n.for(nook, 'x3.keymap')('Alt'));
     const hd = el('div', 'hd', ...(badge ? [el('kbd', '', alt)] : []), help || tr('Quick items'));
     const once = []; // one row per command, with all its keys (Alt+Left and Alt+Right are one "Quick items")
     for (const c of rest) { const m = once.find(o => o.id === c.id && o.label === c.label); if (m) m.keys = `${m.keys} / ${c.keys}`; else once.push({...c}); }
-    const list = rest.length ? el('ul', '', ...once.slice(0, MAX_REST).map(c => el('li', '', el('span', '', String(c.label ?? '')), el('kbd', '', c.keys)))) : '';
-    card.replaceChildren(el('div', 'card', hd, ctl ?? row, ctl ? '' : list));
+    const more = rest.length ? el('ul', '', ...once.slice(0, MAX_REST).map(c => el('li', '', el('span', '', String(c.label ?? '')), el('kbd', '', c.keys)))) : '';
+    card.replaceChildren(el('div', 'card', hd, ctl ?? row, ctl ? '' : more));
     card.toggleAttribute('inert', kind !== 'hover'); // the hover strip is clickable; every other strip is passive
     card.dataset.kind = shown = kind;
     if (!card.matches(':popover-open')) card.showPopover();
@@ -336,7 +344,7 @@ export default function attach(nook) {
             ui.tooltips?.hide(); hide();
             const {begin} = await import('./move.js');
             if (!drag || drag !== g) return;
-            mv = begin(nook, {ui, caption: p => tr('Let go to move to {position}', {position: tr(NAMES[p])})});
+            mv = begin(nook, {ui, caption: p => tr(NAMES[p])});
             m = last;
           }
           if (mv) { m.preventDefault(); mv.at(m.clientX, m.clientY); }

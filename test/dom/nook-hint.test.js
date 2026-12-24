@@ -8,6 +8,7 @@ import {install} from '../../src/core/install.js';
 import {install as installNook} from '../../src/compositions/nook/index.js';
 import {tutorial} from '../../src/compositions/nook/tutorial.js';
 import attach from '../../src/compositions/nook/mobile.js';
+import {enter} from './nook-swipe.js';
 import {tapArea} from '../../src/compositions/nook/zone.js';
 import {expectAimed, shapeOf} from './callout-helpers.js';
 
@@ -97,10 +98,10 @@ describe('nook first-run banner: what it says', () => {
     expect(p.f.prefs.hinted, 'shown is not found').to.equal(false);
   });
 
-  it('on touch it says tap or swipe in', async () => {
+  it('on touch it says tap', async () => {
     const p = await page({touch: true});
     expect(await until(() => p.hint())).to.equal(true);
-    expect(p.hint().querySelector('p').textContent).to.equal('This is nook. Tap or swipe in to open.');
+    expect(p.hint().querySelector('p').textContent).to.equal('This is nook. Tap to open.');
   });
 
   it('the {keys} follow a remap, and nothing else rewrites the line', async () => {
@@ -190,7 +191,7 @@ describe('nook first-run banner: gone for good', () => {
     expect(await until(() => p.hint()), 'back with the dot').to.equal(true);
   });
 
-  it('opened by a swipe in', async () => {
+  it('opened by a swipe', async () => {
     const p = await page({touch: true});
     p.ui.commands.register({name: 'h.play', label: 'Play', icon: 'play', quick: 9, run() {}});
     expect(await until(() => p.hint())).to.equal(true);
@@ -198,10 +199,10 @@ describe('nook first-run banner: gone for good', () => {
     made.push(async () => l.dispose());
     await sleep(700); // the touch layer swallows a click in the first 600 ms of a window's life
     const m = markOf(p);
-    await input('down', m.x - 1, m.y);
-    for (let i = 1; i <= 8; i++) await input('move', m.x - 1 - i * 10, m.y);
+    p.f.zoneMouse = true;
+    const at = await enter(input, m);
     expect(await until(() => p.f.root.querySelector('.ml .s')), 'the quick row').to.equal(true);
-    await input('up', m.x - 81, m.y);
+    await input('up', at.x, at.y);
     await found(p, 'a swipe');
   });
 });

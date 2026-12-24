@@ -586,7 +586,7 @@ for (const [name, mac] of [['PC', false], ['Mac', true]]) {
     it('Alt+Right / Alt+Left: the quick row, numbered; arrows move, Enter runs, focus returns', async () => {
       const r = await rig({mac, cmds: grouped()});
       await open(r, 'ArrowRight');
-      expect(rows(r).map(x => `${x.getAttribute('aria-posinset')}/${x.getAttribute('aria-setsize')}`)).to.deep.equal(['1/2', '2/2']);
+      expect(rows(r).map(x => `${x.getAttribute('aria-posinset')}/${x.getAttribute('aria-setsize')}`)).to.deep.equal(['1/3', '2/3', '3/3']); // two items, then Groups
       expect(r.f.root.querySelector('.kn [role=menu]').getAttribute('aria-label')).to.equal('Quick items');
       expect(r.f.root.activeElement?.getAttribute('role'), 'the list has focus').to.equal('menu');
       key(r, 'ArrowRight');
@@ -597,6 +597,46 @@ for (const [name, mac] of [['PC', false], ['Mac', true]]) {
       expect(await until(() => runs.length)).to.equal(true);
       expect(runs[0][0]).to.equal('p.play');
       expect(list(r), 'closed').to.equal(null);
+    });
+
+    for (const [name, init] of [['Enter', {key: 'Enter', code: 'Enter'}], ['Space', {key: ' ', code: 'Space'}], ['Option+Space on a Mac', {key: '\u00a0', code: 'Space'}]]) {
+      it(`with Alt still held from the arrows, ${name} opens the group and runs the item; its repeats do nothing`, async () => {
+        const r = await rig({mac, cmds: grouped()});
+        await open(r, 'ArrowDown');
+        key(r, 'ArrowDown', {altKey: true});
+        expect(cur(r)).to.contain('Alerts');
+        key(r, init.key, {altKey: true, code: init.code});
+        expect(await until(() => rows(r)[0]?.textContent.includes('Loud')), 'the group opened').to.equal(true);
+        key(r, init.key, {altKey: true, code: init.code, repeat: true});
+        await sleep(60);
+        expect(runs, 'the held key does not run its first item').to.have.length(0);
+        key(r, 'Backspace', {altKey: true});
+        expect(cur(r), 'back on the group').to.contain('Alerts');
+        key(r, init.key, {altKey: true, code: init.code});
+        key(r, init.key, {altKey: true, code: init.code});
+        expect(await until(() => runs.length)).to.equal(true);
+        expect(runs[0][0]).to.equal('p.loud');
+        expect(list(r), 'closed').to.equal(null);
+      });
+    }
+
+    it('the quick items end in Groups: Enter, or up or down on it, opens the groups, and Back returns to it', async () => {
+      const r = await rig({mac, cmds: grouped()});
+      await open(r, 'ArrowRight');
+      expect(rows(r).at(-1).textContent).to.contain('Groups');
+      key(r, '3', {code: 'Digit3'});
+      expect(rows(r)[0].textContent, 'it has no number').to.contain('Play');
+      key(r, 'ArrowLeft'); // wraps to the end
+      expect(cur(r)).to.contain('Groups');
+      for (const k of ['Enter', 'ArrowUp']) {
+        key(r, k);
+        expect(await until(() => rows(r)[0]?.textContent.includes('Playback')), k).to.equal(true);
+        expect(r.f.root.querySelector('.kn .bk').hidden, 'a visible Back').to.equal(false);
+        key(r, 'Backspace');
+        expect(await until(() => cur(r)?.includes('Groups')), 'back on it').to.equal(true);
+      }
+      key(r, 'Escape');
+      expect(await until(() => !list(r))).to.equal(true);
     });
 
     it('Alt+Down: the groups with icons; Alt+digit opens one, whose items are numbered again; Alt+digit runs an item', async () => {
@@ -687,7 +727,7 @@ for (const [name, mac] of [['PC', false], ['Mac', true]]) {
       const r = await rig({mac, cmds: grouped()});
       await open(r, 'ArrowRight');
       alt2(r);
-      expect(rows(r).length, 'still open').to.equal(2);
+      expect(rows(r).length, 'still open').to.equal(3);
       expect(runs.length).to.equal(0);
       expect(rows(r)[1].getAttribute('aria-label')).to.contain('nothing queued');
       key(r, 'Tab');

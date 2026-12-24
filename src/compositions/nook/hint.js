@@ -1,7 +1,7 @@
 // Nook's bubbles beside the handle (lazy: loaded when one is due): the first-run hint and the tour offer.
 //
 // The first-run hint is on by default (the install option `hint`: `'auto'`, `'off'`, or `{text}` for the app's own words; the
-// frame's `hint` attribute wins): one line beside the handle with a tail pointing at it ("This is nook. Tap or swipe in to open."
+// frame's `hint` attribute wins): one line beside the handle with a tail pointing at it ("This is nook. Tap to open."
 // on touch, "This is nook. Click or press {keys} to open." otherwise, with the live keys of the menu), and an ✕ (Dismiss). It
 // shows on every page until the person opens the nook by any route (the frame then stores `hinted`) or dismisses it; after that
 // it never shows again.
@@ -104,7 +104,7 @@ export function hint(nook, ui, own) {
   // the words: the menu's keys as they are bound now (a remap shows at once); written only when they change
   const say = () => {
     const keys = ui.commands.get('nook.menu')?.display?.[0];
-    const s = own ?? String(touch ? T('This is nook. Tap or swipe in to open.') : keys ? T('This is nook. Click or press {keys} to open.', {keys}) : T('This is nook. Click to open.'));
+    const s = own ?? String(touch ? T('This is nook. Tap to open.') : keys ? T('This is nook. Click or press {keys} to open.', {keys}) : T('This is nook. Click to open.'));
     if (b.line.textContent !== s) b.line.textContent = s;
   };
   b.on(nook, 'x3-nook-open', e => (e.detail?.view === 'tour' ? b.pause(tour = true) : b.close(false)));

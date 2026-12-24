@@ -13,6 +13,7 @@ import {FAST} from '../../src/compositions/adaptive-fields/schema.js';
 import {toJSONSchema} from '../../src/compositions/adaptive-fields/json-schema.js';
 import {install as installFields} from '../../src/compositions/adaptive-fields/index.js';
 import {cell} from '../../src/internal/cells.js';
+import {enter} from './nook-swipe.js';
 
 const TOUCH = !navigator.userAgent.includes('Firefox');
 const sleep = ms => new Promise(r => setTimeout(r, ms));
@@ -35,6 +36,7 @@ const speed = cell(1), vol = {getValue: () => ui.prefs.cell('f.vol').getValue()}
 function mount() {
   const f = document.createElement('x3-nook-frame');
   f.setAttribute('app', 'fp');
+  f.zoneMouse = true;
   f.setAttribute('default', 'on');
   f.innerHTML = '<main style="block-size:100vh"></main>';
   document.body.append(f);
@@ -55,24 +57,21 @@ async function ready(f) {
   await frames(2);
   const l = f.use(attach);
   offs.push(() => l.dispose());
-  await frames(1);
+  await until(() => f.handle?.hasAttribute('data-zone'));
+  await sleep(40); // the lazy zone module
   return f;
 }
 const centre = f => { const r = f.handle.firstChild.getBoundingClientRect(); return {x: r.left + r.width / 2, y: r.top + r.height / 2}; };
-const slotX = (f, i) => { const s = f.root.querySelector('.ml .s')?.children[i]?.getBoundingClientRect(); return s.left + s.width / 2; };
+const slotX = (f, i) => { const s = f.root.querySelector('.ml .s')?.querySelectorAll('.i:not([data-to])')[i]?.getBoundingClientRect(); return s.left + s.width / 2; };
 /** Swipe onto slot i and let go there. */
 async function release(f, i) {
-  const c = centre(f);
-  await input('down', c.x, c.y);
-  for (const d of [12, 24, 36]) await input('move', c.x - d, c.y);
+  const c = await enter(input, centre(f));
   await input('move', slotX(f, i), c.y);
   await input('up', slotX(f, i), c.y);
 }
 /** Swipe onto slot i, then turn up to `lift`: the drag presentation starts there. Resolves {x, y0}. */
 async function arm(f, i, lift = TH.turn + 10) {
-  const c = centre(f);
-  await input('down', c.x, c.y);
-  for (const d of [12, 24, 36]) await input('move', c.x - d, c.y);
+  const c = await enter(input, centre(f));
   const x = slotX(f, i);
   await input('move', x, c.y);
   await input('move', x, c.y - lift);
@@ -111,19 +110,19 @@ describe('fast paths: the drag presentation (touch)', () => {
     }
   });
 
-  it('back to where it began cancels (the callout says so); so does dragging off sideways', async () => {
+  it('back to where it began cancels (the callout names no value); so does dragging off sideways', async () => {
     const f = await ready(mount());
     let {x, y0} = await arm(f, 0);
     await input('move', x, y0 - (FAST.dead + FAST.travel * 2 + 6));
     await input('move', x, y0 + 2);
     const call = f.root.querySelector('.ml .x3f-call');
-    expect(call.textContent).to.contain('Let go to cancel');
+    expect(call.textContent, 'the setting, no value').to.equal('Speed');
     await input('up', x, y0 + 2);
     await sleep(80);
     ({x, y0} = await arm(f, 0));
     await input('move', x, y0 - (FAST.dead + FAST.travel * 2 + 6));
     await input('move', x - FAST.off - 20, y0 - (FAST.dead + FAST.travel * 2 + 6));
-    expect(f.root.querySelector('.ml .x3f-call').textContent).to.contain('Let go to cancel');
+    expect(f.root.querySelector('.ml .x3f-call').textContent).to.equal('Speed');
     await input('up', x - FAST.off - 20, y0 - (FAST.dead + FAST.travel * 2 + 6));
     await sleep(80);
     expect(ran).to.deep.equal([]);
@@ -132,11 +131,9 @@ describe('fast paths: the drag presentation (touch)', () => {
 
   it('several params have no drag control: letting go on it opens the menu at their form', async () => {
     const f = await ready(mount());
-    const c = centre(f);
-    await input('down', c.x, c.y);
-    for (const d of [12, 24, 36]) await input('move', c.x - d, c.y);
+    const c = await enter(input, centre(f));
     await input('move', slotX(f, 2), c.y);
-    expect(f.root.querySelector('.ml .c').textContent).to.equal('Let go to run Sleep timer');
+    expect(f.root.querySelector('.ml .c').textContent).to.equal('Sleep timer');
     await input('up', slotX(f, 2), c.y);
     expect(await until(() => !!menuForm(f))).to.equal(true);
     expect(pop(f), 'no panel at the nook').to.equal(null);
@@ -174,7 +171,7 @@ describe('fast paths: the drag presentation (touch)', () => {
     await input('move', x, y0 + (FAST.dead + 4)); // a row down from the current option (1×, level with the finger): 0.75×
     await input('up', x, y0 + (FAST.dead + 4));
     expect(await until(() => log.some(d => d.end))).to.equal(true);
-    expect(log.some(d => d.phase === 'level' && d.level === 'quick' && d.slot === 0)).to.equal(true);
+    expect(log.some(d => d.phase === 'level' && d.level === 'quick' && d.slot === 1)).to.equal(true);
     expect(log.some(d => d.open === 'control'), 'the control opened').to.equal(true);
     expect(log.some(d => d.target === 0)).to.equal(true);
     expect(log.at(-1)).to.include({end: 'commit', value: 0.75});
@@ -302,7 +299,7 @@ describe('fast paths: tuning is data', () => {
     } finally { FAST.stripMax = was; }
   });
   it('TH stays the recogniser\'s own', () => {
-    expect([TH.band, TH.turn, TH.back, TH.slotW]).to.deep.equal([30, 40, 16, 56]);
+    expect([TH.lo, TH.hi, TH.clear, TH.turn, TH.back, TH.slotW]).to.deep.equal([20, 65, 96, 40, 16, 56]);
   });
 });
 

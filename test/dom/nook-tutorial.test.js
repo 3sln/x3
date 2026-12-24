@@ -10,6 +10,7 @@ import {overlay} from '../../src/internal/overlay.js';
 import {install as installNook} from '../../src/compositions/nook/index.js';
 import {install as installKeymap} from '../../src/compositions/keymap/index.js';
 import attach, {TH} from '../../src/compositions/nook/mobile.js';
+import {enter} from './nook-swipe.js';
 import {tutorial, medium} from '../../src/compositions/nook/tutorial.js';
 
 const TOUCH = !navigator.userAgent.includes('Firefox');
@@ -68,6 +69,7 @@ async function rig({attrs = {}, kind = 'desktop', steps, plain = false, cmds = [
   doc.body.innerHTML = `<x3-nook-frame${attrText}><main style="block-size:100vh"><button id="app" type="button">App</button></main></x3-nook-frame>`;
   const f = doc.querySelector('x3-nook-frame');
   await until(() => f.handle);
+  f.zoneMouse = true; // Firefox swipes with the mouse
   if (touchLayer) { const l = f.use(attach); rec.drivers.push({dispose: () => l.dispose()}); await sleep(700); } // the touch layer swallows a click in the first 600 ms of a window's life (its `swallow` starts at 0 and `now()` is the window's clock)
   const host = () => overlay(ui).element?.querySelector('[data-x3-tour]');
   const q = s => host()?.shadowRoot?.querySelector(s);
@@ -372,7 +374,7 @@ describe('nook tour: the steps', function () {
     expect(t.text()).to.match(/^Tap the nook/);
   });
 
-  it('touch: every step moves on by doing it: a tap opens the menu, a swipe in opens the quick row, a turn the groups, a hold the options', async () => {
+  it('touch: every step moves on by doing it: a tap opens the menu, a swipe toward the nook and away the quick row, up on Groups the groups, a hold the options', async () => {
     const r = await rig({kind: 'touch', touchLayer: true});
     await r.f.setPref({hinted: true});
     const done = r.f.tour();
@@ -395,7 +397,7 @@ describe('nook tour: the steps', function () {
     expect(await until(() => /^Your quick items are on top/.test(r.text())), 'a tap opened the menu and the step moved on').to.equal(true);
     expect(r.q('[part=next]').textContent).to.equal('Got it');
     r.click('next');
-    expect(await until(() => /^Swipe in from/.test(r.text()))).to.equal(true);
+    expect(await until(() => /^Swipe diagonally toward/.test(r.text()))).to.equal(true);
     expect(r.menu().open).to.equal(false);
     await until(() => r.q('.x3tour-finger'));
     expect(r.q('.x3tour-finger'), 'the finger path loops').to.not.equal(null);
@@ -406,18 +408,17 @@ describe('nook tour: the steps', function () {
     btn.addEventListener('click', () => clicks++);
     await executeServerCommand('mouse', {type: 'click', x: 60, y: 40});
     expect(clicks, 'the tour blocks the app outside the hole').to.equal(0);
-    // swipe in for real: the step moves on as soon as the quick row opens, while the finger is still down
-    await shortPress(p, 'move', -14);
-    for (let i = 2; i <= 8; i++) await input('move', p.x - i * 14, p.y);
-    expect(await until(() => /^Swipe in, then turn/.test(r.text())), 'the quick row opened and the step moved on').to.equal(true);
-    await input('up', p.x - 8 * 14, p.y);
-    // in, then up toward the middle: the groups open and the step moves on (letting go on one opens the menu, which the next step shuts)
+    // the swipe for real: the step moves on as soon as the quick row opens, while the finger is still down
+    let at = await enter(input, p);
+    expect(await until(() => /^Do that again/.test(r.text())), 'the quick row opened and the step moved on').to.equal(true);
+    await input('up', at.x, at.y);
+    // again, onto Groups and up: the groups open and the step moves on (letting go on one opens the menu, which the next step shuts)
     await sleep(300);
-    await shortPress(p, 'move', -14);
-    for (let i = 2; i <= 3; i++) await input('move', p.x - i * 14, p.y);
-    for (let i = 1; i <= 6; i++) await input('move', p.x - 42, p.y - i * 14);
+    at = await enter(input, p);
+    await input('move', at.x - 48, at.y);
+    for (let i = 1; i <= 5; i++) await input('move', at.x - 48, at.y - i * 14);
     expect(await until(() => /^Hold the nook/.test(r.text())), 'the groups opened and the step moved on').to.equal(true);
-    await input('up', p.x - 42, p.y - 6 * 14);
+    await input('up', at.x - 48, at.y - 5 * 14);
     await sleep(400);
     expect(r.f.trace, 'the tour never needs the gesture trace').to.equal(undefined);
     // hold the handle until the ring fills, then let go: the nook options open and the tour is done

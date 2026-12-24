@@ -147,16 +147,16 @@ Knob changes last until you reload; **Reset knobs** restores the defaults.
 
 ### The quick items
 
-| Item | Shape | Release on it | Turn on it | Hold Alt + digit |
+| Item | Shape | Release on it | Up on it | Hold Alt + digit |
 |---|---|---|---|---|
 | Speed | preference, choice, 5 options | options replace the strip | options inward of the finger | options numbered 1–5 |
 | Volume | preference, range, 0–100 by 5 | − and + around a slider | value bubble; up is more | value; ← → (Shift ×10), let go of Alt to set |
-| Sleep timer | command, three parameters | the menu asks (a form) | the groups (it has no control) | the menu asks (a form) |
-| Chapter | command, one choice parameter, 12 options | the menu asks | the groups (too many options for a control) | the menu asks |
-| Repeat | preference, toggle | flips | the groups | flips |
-| Bookmark with a note | command, one text parameter | the menu asks | the groups | the menu asks |
+| Sleep timer | command, three parameters | the menu asks (a form) | nothing (it has no control) | the menu asks (a form) |
+| Chapter | command, one choice parameter, 12 options | the menu asks | nothing (too many options for a control) | the menu asks |
+| Repeat | preference, toggle | flips | nothing | flips |
+| Bookmark with a note | command, one text parameter | the menu asks | nothing | the menu asks |
 
-Phones show four to six quick items by width; on a narrow phone the last ones (Repeat, Bookmark) are in the menu instead, and a row that runs out of room ends in **More…**.
+The row begins with **Groups**: release opens the menu, up on it the groups. Phones show three to five quick items after it by width; on a narrow phone the last ones (Repeat, Bookmark) are in the menu instead. A group whose items run out of room ends in **More…**.
 
 ### The knobs
 
@@ -164,11 +164,12 @@ The gesture's own knobs are keys of `TH` from `@3sln/x3/nook/touch`; the control
 
 | Knob | Key | Default | What it changes |
 |---|---|---|---|
-| Entry cone | `TH.band` | 30° | how close to inward a swipe is to open the quick row; beyond it, from the handle, the diagonal is the menu. The lab draws the cone from the press as dashed lines |
-| Turn to the next level | `TH.turn` | 40 px | travel across a level (measured from the quick row's locked swipe, or the level's own line) that opens the next level or a control |
+| Rows, clear of the finger | `TH.clear` | 96 px | from the finger to the middle of a row (a quarter more where the row is below the finger, under the hand) |
+| Cone toward the nook | `TH.lo`, `TH.hi` | 20° to 65° | how far from horizontal the first stroke may be; the lab draws it from the press as dashed lines. No knob |
+| Up to the next level | `TH.turn` | 40 px | travel across a level, from where the finger came onto the slot, that opens the next level or a control; it must also be more across than along |
 | Back out to cancel | `TH.back` | 16 px | travel outward past where the current level began that cancels the whole gesture |
 | Slot size | `TH.slotW` | 56 px | one slot along a level; how many fit decides when the last is More… |
-| Swipe zone radius | `swipe-zone` | 45% of the short side, at most 200 px | how far from the handle a swipe in may start; the checkbox sets `off` |
+| Swipe zone radius | `swipe-zone` | 45% of the short side, at most 200 px | how far from the handle a swipe may start; the checkbox sets `off` |
 | Dead zone | `dead` | 14 px | travel from where the options appeared that still picks nothing; letting go there cancels |
 | Travel per option | `travel` | 36 px | upward travel from one option to the next |
 | Drag off sideways | `off` | 140 px | sideways travel that cancels |
@@ -187,7 +188,7 @@ The gesture's own knobs are keys of `TH` from `@3sln/x3/nook/touch`; the control
 
 ### Reading the trace
 
-With **Gesture trace** on, the lab draws the finger's path in pink, the entry cone from the press as dashed blue lines, and a green circle where the last level opened (and, once a control opens, a blue circle the size of its dead zone with one blue line per option of travel). The readout under the phone prints each step: the phase (`pressed`, `level`, `menu`, `dead` once moving back cancelled it), the level (`quick`, `groups`, `items`, `control`), the slot under the finger (1 is nearest where the level began) and how the gesture ended (`run`, `open`, `commit`, `cancel`, `menu`); then the measured values against the threshold that decides them: distance moved against the direction-lock distance, the angle against the entry cone, elapsed time against the hold time, and the travel across the level against the turn distance; then the option or value targeted, and what the zone decided. The trace detail carries the same numbers (`dist`, `angle`, `ms`, `lift`) and `open` when a level opens; its `slot` counts from 0.
+With **Gesture trace** on, the lab draws the finger's path in pink, the cone toward the nook from the press as dashed blue lines, and a green circle where the last level opened (and, once a control opens, a blue circle the size of its dead zone with one blue line per option of travel). The readout under the phone prints each step: the phase (`pressed`, `toward`, `level`, `void` when it is not the nook's, `dead` once moving back cancelled it), the level (`quick`, `groups`, `items`, `control`), the slot under the finger (1 is nearest where the level began) and how the gesture ended (`run`, `open`, `commit`, `cancel`, `menu`); then the measured values against the threshold that decides them: distance moved against the direction-lock distance, the angle against the cone, elapsed time against the hold time, and the travel across the level against the turn distance; then the option or value targeted, and what the zone decided. The trace detail carries the same numbers (`dist`, `angle`, `ms`, `lift`) and `open` when a level opens; its `slot` counts from 0.
 
 Any app can watch the same steps: set `frame.trace = true` and listen for `x3-nook-trace` on the frame.
 
