@@ -9,7 +9,8 @@ import {template, problems} from './i18n-check.mjs';
 
 const src = fileURLToPath(new URL('../../src/', import.meta.url));
 
-test('every shipped catalogue covers every template id and plural category, with the source placeholders', async () => {
+// Node only: the check asks Intl for each language's plural forms, and Bun on Linux adds a "one" Vietnamese does not have.
+(process.versions.bun ? test.skip : test)('every shipped catalogue covers every template id and plural category, with the source placeholders', async () => {
   for (const [tag, get] of Object.entries(shipped)) {
     const {default: c} = await get();
     assert.deepEqual(problems(tag, c), [], tag);

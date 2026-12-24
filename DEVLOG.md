@@ -1841,6 +1841,10 @@ Plan: `.claude/coord/briefs/audiobook-plan.md` (local).
   `src`, `test`, `scripts`, `LICENSES` and the configs moved up unchanged; every script runs from the root.
   - **Siblings to update (not touched):** plume (`packages/plume.studio/build.js`, `check/browser.js`), wme (AGENTS.md,
     README.md, its `bun link`) and bindle (README.md) name `x3/packages/x3`.
+- [x] **P5.3d — The tests on Linux.** The first runs on GitHub (Ubuntu) failed where macOS passed. The scroll lock's
+  strip was a bug in core (D651). The rest was the runner: its default sans is wide enough to wrap one-line text, so CI
+  uses Inter as the system font; and Bun on Linux reports a "one" plural form for Vietnamese, so the catalogue check
+  runs in Node only (at run time a missing form falls back to `other`).
 - [x] **P5.3a — Explicit composition install.** Maintainer decision (2026-12-02): core's `ui` stays core-only.
   Commit: see branch.
   - **Built:** every composition subpath exports `install(ui, options?)` returning a driver `{...api, css, dispose()}`;
@@ -8479,6 +8483,11 @@ tests and Firefox passed 1,927 with 25 skips. Both had zero failures.
 **Decision**: (the maintainer's request, 2026-12-24) `packages/x3` moves to the repo root, replacing the `x3-workspace` wrapper: the repo holds one package since `@3sln/audiobook` moved to 3sln/wme (P5.97). Supersedes D493's folder. `deck/` stays a private workspace (one install, one lockfile) and finds the package through `node_modules/@3sln/x3`, a link to the root that `prepare` makes (`scripts/link-self.mjs`): bun does not resolve `workspace:*` to a root package, and `file:../` copies it, so demos and tests would load a second, stale x3. Paths in older entries here keep `packages/x3`.
 **Alternatives**: the deck as a separate install with its own lockfile, as in dodo.
 (Recorded in the P5.3c item block.)
+
+### D651 — P5.3d: the scroll lock keeps a scrollbar's room only where there was one
+**Decision**: `x3-lock` hides the page's overflow, and `scrollbar-gutter: stable` comes only with `x3-bar`, set when the page had a scrollbar as the lock began. Before, a page that did not scroll gained an empty strip (15 px in Chromium on Linux) when a dialog or sheet opened: it shifted, and sheets stopped short of the edge. macOS never showed it: its scrollbars float. Budgets: core 47.75 -> 47.81 KB (47,801 B), `@3sln/x3/ssr` 30.51 -> 30.52 KB (30,518 B), page kit 16.59 -> 16.63 KB (16,623 B).
+**Alternatives**: no gutter at all (a page that scrolls shifts); hiding scrollbars in the tests (hides the bug).
+(Recorded in the P5.3d item block.)
 
 ---
 

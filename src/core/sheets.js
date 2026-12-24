@@ -77,7 +77,8 @@ const DENSITY = () => base(densityCss());
 export const density = /* @__PURE__ */ sheet(() => DENSITY());
 const PAGE = () => base(`:where(:root){accent-color:var(--x3-accent-graphic);scrollbar-color:var(--x3-line-strong) transparent;}
   :where(hr){border-color:var(--x3-line);}
-  :where(.x3-lock){overflow:hidden;scrollbar-gutter:stable;}`);
+  :where(.x3-lock){overflow:hidden;}
+  :where(.x3-lock.x3-bar){scrollbar-gutter:stable;}`);
 export const page = /* @__PURE__ */ sheet(() => PAGE());
 const STATES = () => base(`::selection{background:var(--x3-accent-soft);color:var(--x3-accent-soft-ink);}
   @media (forced-colors:active){:where([aria-pressed=true],[aria-current]:not([aria-current=false]),[aria-checked=true]:not([role=switch]),[aria-selected=true]){
