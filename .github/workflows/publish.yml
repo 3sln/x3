@@ -1,0 +1,123 @@
+name: Publish to npm
+
+# Pushing a new version in packages/x3/package.json to main tests it, publishes
+# it to npm, then tags it and creates the GitHub release.
+#
+# npm decides what is new: a version it already has is skipped, so other edits
+# to package.json do nothing, and a failed run can simply be run again.
+#
+# Uses npm trusted publishing (OIDC), so there is no token secret. npm trusts
+# this file by name (3sln/x3, publish.yml): renaming it breaks publishing.
+# Setup: "Releasing" in CONTRIBUTING.md.
+
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - packages/x3/package.json
+  # To try again by hand, on main.
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: publish
+  cancel-in-progress: false
+
+jobs:
+  version:
+    name: Is this version new?
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    outputs:
+      new: ${{ steps.check.outputs.new }}
+      version: ${{ steps.check.outputs.version }}
+    steps:
+      - uses: actions/checkout@v6
+
+      - name: Compare with npm
+        id: check
+        run: |
+          set -euo pipefail
+          version="$(jq -r .version packages/x3/package.json)"
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+
+          status="$(curl -sS --retry 3 -o "$RUNNER_TEMP/npm.json" -w '%{http_code}' https://registry.npmjs.org/@3sln%2fx3)"
+          case "$status" in
+            200) ;;
+            404)
+              # Trusted publishing can only be set up on a package that exists.
+              echo '::warning::@3sln/x3 is not on npm yet. Publish the first version by hand: see "Releasing" in CONTRIBUTING.md.'
+              echo 'new=false' >> "$GITHUB_OUTPUT"
+              exit 0
+              ;;
+            *)
+              echo "::error::npm answered $status for @3sln/x3."
+              exit 1
+              ;;
+          esac
+
+          if jq -e --arg v "$version" '.versions | has($v)' "$RUNNER_TEMP/npm.json" > /dev/null; then
+            echo "@3sln/x3@$version is already on npm; nothing to do." | tee -a "$GITHUB_STEP_SUMMARY"
+            echo 'new=false' >> "$GITHUB_OUTPUT"
+          else
+            echo "@3sln/x3@$version is new."
+            echo 'new=true' >> "$GITHUB_OUTPUT"
+          fi
+
+  test:
+    needs: version
+    if: needs.version.outputs.new == 'true'
+    uses: ./.github/workflows/test.yml
+
+  publish:
+    needs: [version, test]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write # the OIDC token npm exchanges for a publish credential
+    steps:
+      - uses: actions/checkout@v6
+
+      # Node 24's npm is new enough for OIDC (11.5.1). No registry-url: it writes
+      # a token placeholder to .npmrc. Nothing is installed either: the package
+      # has no build step, and no dependency's code runs beside the credential.
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+          package-manager-cache: false
+
+      # No --provenance: it needs a public repository. Once this one is public,
+      # npm adds provenance to trusted publishes by itself.
+      - name: Publish
+        working-directory: packages/x3
+        env:
+          VERSION: ${{ needs.version.outputs.version }}
+        run: |
+          set -euo pipefail
+          # A prerelease (0.2.0-beta.1) must not become what `npm install` picks.
+          case "$VERSION" in
+            *-*) tag=next ;;
+            *) tag=latest ;;
+          esac
+          npm publish --access public --tag "$tag"
+          echo "Published @3sln/x3@$VERSION ($tag)." >> "$GITHUB_STEP_SUMMARY"
+
+  release:
+    needs: [version, publish]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Tag and create the GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          VERSION: ${{ needs.version.outputs.version }}
+        run: |
+          set -euo pipefail
+          prerelease=()
+          case "$VERSION" in *-*) prerelease=(--prerelease) ;; esac
+          gh release create "v$VERSION" --title "v$VERSION" --generate-notes --target "$GITHUB_SHA" "${prerelease[@]}"

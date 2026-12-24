@@ -1831,6 +1831,12 @@ Plan: `.claude/coord/briefs/audiobook-plan.md` (local).
 - [!] **P5.2 — Deck demo review with the maintainer.** Needs maintainer.
 - [!] **P5.3 — Make 3sln/ui public; publish `@3sln/ui`, `@3sln/audiobook`.**
   Needs maintainer, after P5.2.
+- [ ] **P5.3b — Publish CI.** Maintainer request (2026-12-24): publish `@3sln/x3` to npm when its version changes, by
+  trusted publishing; the first publish by hand (D649). *Done when* the workflow has published a version.
+  - **Built:** `.github/workflows/test.yml` (lint, sizes, Node, Bun; Chromium and Firefox as parallel jobs) and
+    `publish.yml`; `packages/x3` is no longer `private`, is 0.1.0, and has its own README and LICENSE (npm packs neither
+    from the repo root). Steps: "Releasing" in CONTRIBUTING.md.
+  - **Left:** the maintainer's first publish and the trusted publisher on npmjs.com, then a release through the workflow.
 - [x] **P5.3a — Explicit composition install.** Maintainer decision (2026-12-02): core's `ui` stays core-only.
   Commit: see branch.
   - **Built:** every composition subpath exports `install(ui, options?)` returning a driver `{...api, css, dispose()}`;
@@ -8459,6 +8465,11 @@ tests and Firefox passed 1,927 with 25 skips. Both had zero failures.
 **Decision**: `@3sln/x3/feedback` form and capture toolbar 11.14 -> 11.22 KB (11,214 B). Edits made in the empty form before the switched-to account's draft loads are kept: alone when nothing is stored, after the stored draft's text and attachments otherwise.
 **Alternatives**: a read-only form until the load; the loaded draft winning (loses the edits).
 (Recorded in the P5.118 item block.)
+
+### D649 — P5.3b: a version bump on main publishes to npm
+**Decision**: (the maintainer's request, 2026-12-24) a push to main that changes `version` in `packages/x3/package.json` publishes `@3sln/x3` by npm trusted publishing (`.github/workflows/publish.yml`), after `test.yml` passes. Whether a version is new is asked of npm, not of the parent commit: a bump in the middle of a push counts, and a failed run can be repeated. The tag and GitHub release are made after the publish. No provenance while the repository is private. The first version is 0.1.0, published by hand.
+**Alternatives**: dodo's flow (the bump drafts a GitHub release, and publishing the draft publishes the package): a second manual step, where dodo's own 0.2.0 still waits.
+(Recorded in the P5.3b item block.)
 
 ---
 

@@ -1,11 +1,18 @@
 {
   "name": "@3sln/x3",
-  "version": "0.0.0",
-  "private": true,
+  "version": "0.1.0",
   "type": "module",
   "description": "Design system, styling runtime and custom elements for 3sln apps.",
   "license": "MIT",
   "author": "Ray Stubbs",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/3sln/x3.git",
+    "directory": "packages/x3"
+  },
+  "publishConfig": {
+    "access": "public"
+  },
   "sideEffects": ["./src/core/overlays.js", "./src/core/overlays-app.js", "./src/icons/material/index.js", "./src/icons/lucide/all.js"],
   "exports": {
     ".": "./src/core/index.js",

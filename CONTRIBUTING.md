@@ -100,6 +100,31 @@ Every word the library shows (text, `aria-label`, `title`, placeholders, live-re
 
 Format with prettier using the repo's `.prettierrc`.
 
+## Releasing
+
+Change `version` in `packages/x3/package.json`, then push to `main`. The **Publish to npm** workflow tests that commit, publishes it, and creates the `v<version>` tag and GitHub release. A version with a suffix (`0.2.0-beta.1`) goes to npm's `next` tag instead of `latest`. If a run fails, run it again: a version npm already has is skipped.
+
+### First publish
+
+npm only lets a package that exists trust a workflow, so the first version is published by hand. From an up-to-date `main`:
+
+```sh
+cd packages/x3
+npm login
+npm publish --dry-run   # check the file list
+npm publish
+```
+
+Then, on npmjs.com, open the package's **Settings → Trusted publishing**, choose **GitHub Actions** and enter:
+
+- Organization or user: `3sln`
+- Repository: `x3`
+- Workflow filename: `publish.yml`
+- Environment name: empty
+- Allowed actions: tick `npm publish` (it is off by default)
+
+Release a new version through the workflow **within two days**: npm drops a trusted publisher that has not been used by then. When that has worked, set **Settings → Publishing access** to "Require two-factor authentication and disallow tokens".
+
 ## Naming and stable API
 
 Prefixes and naming are in [Conventions](deck/conventions.md). Also:
