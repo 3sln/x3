@@ -1,49 +1,25 @@
-// Nook's swipe zone (lazy; the touch layer loads it unless the frame has `swipe-zone="off"`).
-// A swipe toward the nook that starts within the zone's radius of the handle's mark (and inside the visual viewport and the safe-area
-// insets) runs the nook's gesture, so the handle itself can shrink to what it shows and a tap in the zone reaches the app.
-// The radius is ZONE.share of the visual viewport's short side, at most ZONE.max px (a comfortable thumb arc), or the
-// attribute's number.
+// The nook's touch area (lazy): what a finger near the handle means. A tap there opens the menu (`tap`, loaded by the frame while the
+// handle is the small dot) and a press held still there opens the quick row (`zone`, loaded by the touch layer unless the frame has
+// `swipe-zone="off"`). Both ask the same question, `mine`: is the press in the area, and was it aimed at the nook or at a control of
+// the app's beside it?
 //
-//   press in the zone       -> scroll always wins: when anything under the finger scrolls sideways (the entry axis: an
-//                              element with overflow-x auto or scroll that overflows, the page, a pinch-zoomed viewport) or
-//                              takes horizontal panning away with `touch-action`, the zone yields (`yield` in the trace,
-//                              with `why`) and the page gets the touch untouched
-//   move past ZONE.jitter   -> a touch holds the page's scroll (a non-passive `touchmove`, added now, removed at the end)
-//   move past ZONE.claimAt  -> the diagonal toward the nook (`classify`): the pointer is claimed (unless another gesture owns it) and the touch
-//                              layer's recogniser runs from here. Anything else lets the scroll go and stops watching
+// The area is the dot's box grown to at least TAP.min px each way, inward from the edge it touches, inside the visual viewport and the
+// safe area. For a hold, a number in `swipe-zone` makes it a circle of that radius. The large handle is its own area (it takes its
+// own presses), and a hidden one has a hold but no tap. No element covers it: the listeners are on the window. A press on one of the
+// app's controls (anything interactive in its composed path, `interactive`) goes to whichever it was aimed at (`aimed`: the control's
+// centre or the dot's, each by its own size).
 //
-// The always-on listeners are passive and on the window (capture); the one that can block the scroll lives only while a
-// touch that started in the zone does. A touch that starts on the handle or in a nook surface is left to them.
+// A tap is a press and release within TAP.slop px, shorter than TAP.hold ms, with no scroll between; its click is swallowed (plain
+// content has no default action: everything that has one is interactive). One a gesture claims is the app's.
 //
-// The tap zone (`tap`, loaded by the frame while the handle is the small dot): a tap or click within TAP.min px of the
-// dot (its box grown to at least TAP.min each way, inward from the edge it touches, inside the visual viewport and the safe area) opens the
-// nook as a tap on the handle would. No element covers it: the listeners share the swipe zone's plumbing, on the window,
-// capture and passive. A press on one of the app's controls (anything interactive in its composed path, `interactive`) goes to
-// whichever it was aimed at (`aimed`: the control's centre or the dot's, each by its own size); one a gesture claims is the app's. A tap is a press and release within TAP.slop px, shorter than TAP.hold ms, with no
-// scroll between; its click is swallowed (plain content has no default action: everything that has one is interactive).
+// A hold: until its time is up (`hold()` ms) it is only watched, and moving past TAP.slop is the page's (a scroll, a swipe, the
+// system's back), which was never held up. Then the pointer is claimed (unless another gesture owns it), the touch layer's recogniser
+// runs from there, and the page's scroll, text selection and long-press menu wait until the finger lifts. A platform whose own long
+// press comes sooner starts it too.
+//
+// The always-on listeners are passive (capture); the ones that can block something live only while a touch in the area does. A touch
+// that starts on the handle or in a nook surface is left to them.
 import {claim} from '../../core/gesture.js';
-
-export const ZONE = {share: 0.45, max: 200, jitter: 3, claimAt: 8};
-
-/** The default radius for a visual viewport `vv` ({w, h}). */
-export const radiusFor = vv => Math.min(ZONE.max, ZONE.share * Math.min(vv.w, vv.h));
-
-/**
- * Why a press at the start of `path` (a composed path) must be left to the page for a horizontal swipe, or '': `scroll` (an
- * element scrolls sideways), `touch-action` (an element handles horizontal panning itself), `page` (the document scrolls
- * sideways) or `zoom` (the visual viewport is pinch-zoomed and pans).
- */
-export function yieldsFor(path, win) {
-  const doc = win.document, cs = e => win.getComputedStyle(e), se = doc.scrollingElement;
-  for (const e of path) {
-    if (e.nodeType !== 1) continue;
-    const c = cs(e), ta = c.touchAction;
-    if (e !== se && /auto|scroll/.test(c.overflowX) && e.scrollWidth > e.clientWidth) return 'scroll';
-    if (ta && ta !== 'auto' && ta !== 'manipulation' && !ta.includes('pan-x')) return 'touch-action';
-  }
-  if (se && se.scrollWidth > se.clientWidth && ![doc.documentElement, doc.body].some(e => e && /hidden|clip/.test(cs(e).overflowX))) return 'page';
-  return (win.visualViewport?.scale ?? 1) > 1.01 ? 'zoom' : '';
-}
 
 const viewportOf = win => { const v = win.visualViewport; return {l: v?.offsetLeft ?? 0, t: v?.offsetTop ?? 0, w: v?.width ?? win.innerWidth, h: v?.height ?? win.innerHeight}; };
 // the safe-area insets, [left, right, top, bottom]: core's `--x3-inset-*` (the platform's, or what the page set to emulate or
@@ -62,79 +38,69 @@ function listen(win, on) {
   return () => { for (const [t, f] of Object.entries(on)) win.removeEventListener(t, f, true); };
 }
 
-/** Whether (x, y) is in the zone around (cx, cy): inside the radius, the visual viewport `vv` and clear of the side insets. */
-export const inZone = (x, y, cx, cy, r, vv, [il, ir] = [0, 0]) =>
-  Math.hypot(x - cx, y - cy) <= r && x >= vv.l + il && x <= vv.l + vv.w - ir && y >= vv.t && y <= vv.t + vv.h;
-
 /**
- * Watch `win` for swipes that start in `nook`'s zone and drive the touch layer's recogniser (`cb`: onDown, onMove, onEnd,
- * onCancel, as `ui.gesture.drag` calls them) once one is claimed. `origin()` is the handle mark's centre, `busy()` whether
- * a handle gesture is live, `classify(dx, dy, to)` whether a movement is a swipe toward the nook (`to`: from the press to the mark); `cb.onMove` returns
- * false once it turns out not to be, and the page gets the rest of the touch. Returns `{abort, dispose}`.
+ * Watch `win` for presses held in `nook`'s touch area and drive the touch layer's recogniser (`cb`: onDown, onMove, onEnd, onCancel, as
+ * `ui.gesture.drag` calls them) once one is claimed. `busy()`: whether a handle gesture is live; `hold()`: the ms a
+ * press must stay still. Returns `{abort, dispose}`.
  */
-export function zone(nook, {win, h, origin, busy, cb, classify}) {
+export function zone(nook, {win, h, busy, cb, hold}) {
   let Z = null;
-  const radius = () => { const v = parseFloat(nook.getAttribute('swipe-zone')); return v > 0 ? v : radiusFor(viewport()); };
-  const trace = (what, d) => { if (nook.trace) nook.dispatchEvent(new win.CustomEvent('x3-nook-trace', {detail: {phase: 'zone', zone: what, x: Z?.x, y: Z?.y, x0: Z?.x0, y0: Z?.y0, blocked: !!Z?.blocked, r: radius(), c: origin(), ...d}})); };
-  const viewport = () => viewportOf(win);
+  const trace = (what, d) => { if (nook.trace) nook.dispatchEvent(new win.CustomEvent('x3-nook-trace', {detail: {phase: 'zone', zone: what, x: Z?.x, y: Z?.y, x0: Z?.x0, y0: Z?.y0, ...d}})); };
 
-  const tm = e => {
-    if (!Z) return stop();
-    if (e.touches.length > 1) return finish('multi'); // a pinch is not ours
-    consider(e.touches[0].clientX, e.touches[0].clientY, false);
-    if (Z && (Z.blocked || Z.phase === 'claimed') && e.cancelable) e.preventDefault();
+  const O = {passive: false, capture: true};
+  // the page's own answers to a finger that stays down: held once the press is the nook's; its long press starts the nook's
+  const native = {
+    touchmove(e) { if (e.touches.length > 1) finish('multi'); else if (Z?.claim && e.cancelable) e.preventDefault(); }, // a pinch is not ours
+    contextmenu(e) { start(); if (Z) { e.preventDefault(); e.stopImmediatePropagation(); } },
+    selectstart(e) { if (Z?.claim) e.preventDefault(); },
+    dragstart(e) { if (Z?.claim) e.preventDefault(); },
   };
   // also on the element pressed: a touch goes on being sent to it, and to nothing else, once it has left the page (the banner goes when the nook opens)
   let el = null;
-  const hold = e => { el = e; for (const t of [win, el]) t.addEventListener('touchmove', tm, {passive: false, capture: true}); };
-  const stop = () => { for (const t of [win, el]) t?.removeEventListener('touchmove', tm, true); el = null; };
+  const watch = e => { el = e; for (const t of [win, el]) for (const k in native) t.addEventListener(k, native[k], O); };
+  const stop = () => { for (const t of [win, el]) for (const k in native) t?.removeEventListener(k, native[k], O); el = null; };
   function finish(why) { // not (or no longer) ours: stop watching, leave the rest of the touch to the page
-    if (Z?.phase === 'claimed') cb.onCancel();
+    if (!Z) return;
+    win.clearTimeout(Z.timer);
+    if (Z.claim) cb.onCancel();
     if (why) trace(why);
     Z?.claim?.release();
     Z = null;
     stop();
   }
-  function consider(x, y, feed) {
-    Z.x = x; Z.y = y;
-    if (Z.phase === 'claimed') { if (feed && cb.onMove({clientX: x, clientY: y}) === false) finish('void'); return; }
-    const dx = x - Z.x0, dy = y - Z.y0, d = Math.hypot(dx, dy);
-    if (d < ZONE.jitter) return;
-    if (Z.touch) Z.blocked = true; // undecided: hold the scroll until the direction is known
-    if (d < ZONE.claimAt) return;
-    const [cx, cy] = origin();
-    if (!classify(dx, dy, {x: cx - Z.x0, y: cy - Z.y0})) return finish('void');
-    const c = claim({pointerId: Z.id}, {owner: h});
+  function start() { // held still long enough
+    if (!Z || Z.claim) return;
+    win.clearTimeout(Z.timer);
+    const c = busy() || !nook.handle ? null : claim({pointerId: Z.id}, {owner: h});
     if (!c) return finish('owned'); // another control took this pointer first
-    Z.claim = c; Z.phase = 'claimed';
-    trace('claim', {angle: Math.round(Math.atan2(Math.abs(dy), Math.abs(dx)) * 180 / Math.PI)});
-    cb.onDown({clientX: Z.x0, clientY: Z.y0, pointerType: Z.type, zone: true});
-    if (cb.onMove({clientX: x, clientY: y}) === false) finish('void');
+    Z.claim = c;
+    trace('claim');
+    cb.onDown({clientX: Z.x, clientY: Z.y, pointerType: Z.type, zone: true});
   }
 
   const down = e => {
-    if (Z || busy() || !nook.handle || h.hasAttribute('data-kb') || !e.isPrimary || e.button > 0) return;
-    if (e.pointerType === 'mouse' && !nook.zoneMouse) return; // a mouse never swipes from the zone (the tests may)
-    const path = e.composedPath();
-    if (path.includes(nook.root) && !path.some(x => x.matches?.('.hint'))) return; // the handle's own press, or one in a nook surface (the banner beside the handle is in the way: a swipe may start on it)
-    const [cx, cy] = origin();
-    if (!inZone(e.clientX, e.clientY, cx, cy, radius(), viewport(), insetsOf(nook, win))) return;
-    const why = yieldsFor(path, win);
-    if (why) return trace('yield', {why, x0: e.clientX, y0: e.clientY}); // scroll always wins: the page gets this touch untouched
-    Z = {id: e.pointerId, type: e.pointerType, touch: e.pointerType === 'touch', x0: e.clientX, y0: e.clientY, x: e.clientX, y: e.clientY, phase: 'watch', claim: null, blocked: false};
-    if (Z.touch) hold(path[0]); // added for this touch only
+    if (Z) return finish('multi');
+    if (busy() || (e.pointerType === 'mouse' && !nook.zoneMouse)) return; // a mouse never holds (the tests may)
+    const r = parseFloat(nook.getAttribute('swipe-zone')), path = e.composedPath();
+    if (!mine(nook, win, e, r > 0 ? r : 0)) return;
+    Z = {id: e.pointerId, type: e.pointerType, x0: e.clientX, y0: e.clientY, x: e.clientX, y: e.clientY, claim: null, timer: win.setTimeout(start, hold())};
+    if (e.pointerType === 'touch') watch(path[0]); // added for this touch only
     trace('down');
   };
-  const move = e => { if (Z && e.pointerId === Z.id) consider(e.clientX, e.clientY, true); };
+  const move = e => {
+    if (!Z || e.pointerId !== Z.id) return;
+    Z.x = e.clientX; Z.y = e.clientY;
+    if (Z.claim) cb.onMove(e);
+    else if (Math.hypot(Z.x - Z.x0, Z.y - Z.y0) > TAP.slop) finish('moved');
+  };
   const up = e => {
     if (!Z || e.pointerId !== Z.id) return;
-    const was = Z.phase;
-    if (was === 'claimed') cb.onEnd();
-    else trace('tap');
+    win.clearTimeout(Z.timer);
+    if (Z.claim) cb.onEnd(); else trace('tap');
     Z = null;
     stop();
   };
-  const cancel = e => { if (Z && e.pointerId === Z.id) finish(Z.phase === 'claimed' ? 'cancel' : 'scroll'); };
+  const cancel = e => { if (Z && e.pointerId === Z.id) finish(Z.claim ? 'cancel' : 'scroll'); };
 
   const off = listen(win, {pointerdown: down, pointermove: move, pointerup: up, pointercancel: cancel});
   return {
@@ -170,7 +136,7 @@ export function aimed(c, x, y, h) {
   return Math.max(Math.abs(x - r.left - w) / w, Math.abs(y - r.top - v) / v) <= Math.hypot(x - d.left - d.width / 2, y - d.top - d.height / 2) * 2 / TAP.min;
 }
 
-/** The tap zone of `nook`'s handle now, `{l, t, r, b}` in client px: the dot grown inward to TAP.min each way, in the safe area. */
+/** The touch area of `nook`'s handle now, `{l, t, r, b}` in client px: the dot grown inward to TAP.min each way, in the safe area. */
 export function tapArea(nook, win) {
   const r = nook.handle.getBoundingClientRect(), v = viewportOf(win), [il, ir, it, ib] = insetsOf(nook, win);
   const fit = (a, b, lo, hi) => {
@@ -184,19 +150,23 @@ export function tapArea(nook, win) {
   return {l, t, r: rr, b};
 }
 
-/** Watch `ui.win` for taps in `nook`'s tap zone (while its handle is the small dot). Returns the off function. */
+/**
+ * Whether the press `e` is the nook's: a finger or the main button, in the touch area (or, with `r`, within `r` px of the mark), on none
+ * of the nook's own parts and with none of its surfaces open, and not aimed at a control of the app's. Taps and holds both ask this.
+ */
+export function mine(nook, win, e, r = 0) {
+  const h = nook.handle, p = e.composedPath(), kind = nook.prefs.handle;
+  if (!h || (kind === 'large' && !r) || h.hasAttribute('data-kb') || !e.isPrimary || e.button > 0 || p.includes(nook.root)
+    || [...nook.root.querySelectorAll(':popover-open')].some(s => !s.matches('.hint'))) return false;
+  const x = e.clientX, y = e.clientY, a = tapArea(nook, win), m = (h.firstChild ?? h).getBoundingClientRect();
+  return (r ? Math.hypot(x - m.left - m.width / 2, y - m.top - m.height / 2) <= r : x >= a.l && x <= a.r && y >= a.t && y <= a.b) && !aimed(interactive(p, win), x, y, h);
+}
+
+/** Watch `ui.win` for taps in `nook`'s touch area (while its handle is the small dot). Returns the off function. */
 export function tap(nook, ui) {
   const win = ui.win;
   let T = null;
-  const surface = () => [...nook.root.querySelectorAll(':popover-open')].some(p => !p.matches('.hint'));
-  const down = e => {
-    T = null;
-    const h = nook.handle, p = e.composedPath();
-    if (!h || nook.prefs.handle !== 'small' || h.hasAttribute('data-kb') || !e.isPrimary || e.button > 0 || p.includes(nook.root) || surface()) return;
-    const a = tapArea(nook, win), x = e.clientX, y = e.clientY;
-    if (x < a.l || x > a.r || y < a.t || y > a.b || aimed(interactive(p, win), x, y, h)) return; // outside, or aimed at the app's own control
-    T = {id: e.pointerId, x, y, t: e.timeStamp};
-  };
+  const down = e => { T = nook.prefs.handle === 'small' && mine(nook, win, e) ? {id: e.pointerId, x: e.clientX, y: e.clientY, t: e.timeStamp} : null; };
   const move = e => { if (T?.id === e.pointerId && Math.hypot(e.clientX - T.x, e.clientY - T.y) > TAP.slop) T = null; };
   const up = e => {
     const t = T;

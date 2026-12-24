@@ -1,6 +1,6 @@
 import * as nook from '@3sln/x3/nook';
 import * as toast from '@3sln/x3/toast';
-import {TH, LOCK} from '@3sln/x3/nook/touch';
+import {TH, HOLD} from '@3sln/x3/nook/touch';
 import {FAST} from '@3sln/x3/adaptive-fields';
 import {cell} from '@3sln/dodo/reactive';
 import {explain} from './explain.js';
@@ -12,14 +12,14 @@ import {deviceFrame, installOnDevice} from './device.js';
 // beside it (each shows its value; they edit TH and FAST live), and a trace of what the touch recogniser measured and
 // decided. Open it on a real phone to judge the feel.
 const KNOBS = [ // [label, FAST key, min, max, unit, scale]
-  ['Rows, clear of the finger', 'clear', 40, 180, 'px'], ['Up to the next level', 'turn', 20, 100, 'px'], ['Back out to cancel', 'back', 4, 60, 'px'],
+  ['Hold before it opens', 'hold', 150, 700, 'ms'], ['Rows, clear of the finger', 'clear', 40, 180, 'px'], ['Up to the next level', 'turn', 20, 100, 'px'], ['Back out to cancel', 'back', 4, 60, 'px'],
   ['Slot size', 'slotW', 44, 80, 'px'], ['Dead zone', 'dead', 0, 60, 'px'],
   ['Travel per option', 'travel', 16, 80, 'px'], ['Drag off sideways', 'off', 60, 300, 'px'], ['Options inward of finger', 'gap', 30, 160, 'px'],
   ['Offset from thumb', 'offset', 0, 140, 'px'], ['Arc radius', 'radius', 60, 220, 'px'], ['Callout inward of finger', 'callout', 30, 160, 'px'],
   ['Range span', 'span', 80, 600, 'px'], ['Least px per step', 'stepPx', 1, 30, 'px'], ['Acceleration', 'accel', 1, 2.5, '×', 0.05],
   ['Tap: most options in the strip', 'stripMax', 2, 12, ''], ['Drag: most options', 'dragMax', 2, 12, ''], ['Alt: most options', 'hintMax', 2, 9, ''],
 ];
-const DEFAULTS = {...FAST}, TH_DEFAULTS = {clear: TH.clear, turn: TH.turn, back: TH.back, slotW: TH.slotW};
+const DEFAULTS = {...FAST}, TH_DEFAULTS = {hold: TH.hold, clear: TH.clear, turn: TH.turn, back: TH.back, slotW: TH.slotW};
 const OF = key => (key in TH_DEFAULTS ? TH : FAST); // the gesture's own thresholds live in the recogniser's TH, the controls' in FAST
 const LAB_CSS = `
 .lab{display:flex;flex-wrap:wrap;gap:var(--x3-space-4);align-items:flex-start}
@@ -75,14 +75,13 @@ export default driver => {
     });
     const toggles = outer.createElement('div');
     toggles.className = 'row';
-    // the swipe zone (on by default; frame attribute `swipe-zone`: a number is the radius, `off` turns it off)
+    // where a hold counts (frame attribute `swipe-zone`: none is the tap's own area, a number a radius, `off` the handle alone)
     const zr = outer.createElement('div'), zl = outer.createElement('label'), zo = outer.createElement('output'), zs = outer.createElement('input');
-    zr.className = 'knob'; zl.textContent = 'Swipe zone radius'; zl.htmlFor = zs.id = 'knob-zone'; zo.htmlFor = zs.id;
-    const zDefault = () => Math.round(Math.min(200, 0.45 * Math.min(win.innerWidth, win.innerHeight))); // zone.js `radiusFor`
-    Object.assign(zs, {type: 'range', min: 30, max: 240, step: 1, value: 160});
+    zr.className = 'knob'; zl.textContent = 'Hold radius'; zl.htmlFor = zs.id = 'knob-zone'; zo.htmlFor = zs.id;
+    Object.assign(zs, {type: 'range', min: 0, max: 200, step: 1, value: 0});
     const zoneOn = () => n.frame.getAttribute('swipe-zone') !== 'off';
-    const zonePaint = () => { zo.textContent = `${zs.value} px`; zs.setAttribute('aria-valuetext', zo.textContent); };
-    const zoneSet = () => { if (zoneOn()) n.frame.setAttribute('swipe-zone', zs.value); zonePaint(); redraw(); };
+    const zonePaint = () => { zo.textContent = +zs.value ? `${zs.value} px` : '0 px (as a tap)'; zs.setAttribute('aria-valuetext', zo.textContent); };
+    const zoneSet = () => { if (zoneOn()) n.frame.setAttribute('swipe-zone', zs.value); zonePaint(); redraw(); }; // 0 is no radius
     zs.addEventListener('input', zoneSet, {signal});
     zr.append(zl, zo, zs);
     knobs.append(zr);
@@ -90,25 +89,23 @@ export default driver => {
     const check = (label, on, set) => { const l = outer.createElement('label'), c = outer.createElement('input'); c.type = 'checkbox'; c.checked = on; c.addEventListener('change', () => set(c.checked), {signal}); l.append(c, label); toggles.append(l); return c; };
     const arc = check('Arc layout', FAST.layout === 'arc', on => { FAST.layout = on ? 'arc' : 'column'; });
     check('Gesture trace', true, on => { trace(on); });
-    check('Swipe zone', true, on => { on ? n.frame.setAttribute('swipe-zone', zs.value) : n.frame.setAttribute('swipe-zone', 'off'); redraw(); });
+    check('Hold beside the handle', true, on => { on ? n.frame.setAttribute('swipe-zone', zs.value) : n.frame.setAttribute('swipe-zone', 'off'); redraw(); });
     const reset = outer.createElement('button');
     reset.type = 'button'; reset.className = 'x3-secondary'; reset.textContent = 'Reset knobs'; reset.style.minBlockSize = '2.75rem';
-    reset.addEventListener('click', () => { zs.value = String(zDefault()); zoneSet(); Object.assign(FAST, DEFAULTS); Object.assign(TH, TH_DEFAULTS); rows.forEach(f => f()); arc.checked = FAST.layout === 'arc'; }, {signal});
+    reset.addEventListener('click', () => { zs.value = '0'; zoneSet(); Object.assign(FAST, DEFAULTS); Object.assign(TH, TH_DEFAULTS); rows.forEach(f => f()); arc.checked = FAST.layout === 'arc'; }, {signal});
     toggles.append(reset);
     knobs.append(toggles);
     const {narrate} = explain(container);
     const steps = (...items) => Object.assign(document.createElement('ol'), {className: 'demo-hint', innerHTML: items.map(i => `<li>${i}</li>`).join('')}); // the lab keeps its full checklist
     container.append(steps(
-      'From inside the green ring, <b>swipe diagonally toward the nook, then up</b> for the quick items. Slide to Speed and <b>let go</b>: its options replace the row. Tap one.',
+      '<b>Press and hold on or beside the dot</b> until the quick items open (a phone vibrates), then slide. Slide to Speed and <b>let go</b>: its options replace the row. Tap one.',
       '<b>Slide to Speed, then swipe up</b>: its options appear at your finger. Keep sliding up to move through them; let go to pick. Moving back down past where they began cancels everything.',
-      '<b>Swipe up on Groups</b>, the first slot, for the groups; <b>slide inward</b> from one for its items, and let go on one to run it. <b>Move nook</b> (hold, then drag) to try every spot.',
-      'Start a swipe on the <b>sideways row</b> or the <b>carousel</b> inside the ring: they get it, not the nook (the readout says why). Swipe up on <b>Volume</b> (a gauge); let go on <b>Sleep timer</b> (a panel) and <b>Chapter</b> (a list). Change the knobs and try again.',
+      '<b>Swipe up on Groups</b>, the first slot, for the groups; <b>slide inward</b> from one for its items, and let go on one to run it. <b>Move nook</b> (tap the nook, then the gear) to try every spot.',
+      '<b>Move before it opens</b>: the page scrolls, the nook does nothing (the readout says why). Swipe up on <b>Volume</b> (a gauge); let go on <b>Sleep timer</b> (a panel) and <b>Chapter</b> (a list). Change the knobs and try again.',
       'Desktop: click in the phone, <b>hold Alt</b> and press 1 (Speed) or 2 (Volume, then ← →, let go of Alt).'));
     const say = narrate();
     say('On a real phone: run `bun run dev -- --host` and open this card at the address it prints. No touch screen? Drag with the mouse.');
     const doc = phone.contentDocument, win = phone.contentWindow;
-    zs.value = String(zDefault()); // the default radius for this phone
-    zonePaint();
     doc.documentElement.style.colorScheme = 'light dark';
     doc.body.innerHTML = PAGE;
     const ui = installOnDevice(doc, {app: 'nook-lab'}), {commands} = ui, preferences = sessionScope(ui), toaster = toast.install(ui), n = nook.install(ui, {toast: toaster});
@@ -145,18 +142,10 @@ export default driver => {
       if (d.x != null) path.push([d.x, d.y]);
       cv.width = win.innerWidth; cv.height = win.innerHeight;
       ctx.lineWidth = 2; ctx.strokeStyle = '#e0457b'; ctx.beginPath(); path.forEach(([x, y], i) => (i ? ctx.lineTo(x, y) : ctx.moveTo(x, y))); ctx.stroke();
-      // from the press: the cone toward the nook (a swipe within it, then away, opens the quick row)
-      const mk = n.frame.handle?.firstChild?.getBoundingClientRect();
-      if (path.length && mk) {
-        const [px, py] = path[0], sx = Math.sign(mk.left + mk.width / 2 - px) || 1, sy = Math.sign(mk.top + mk.height / 2 - py) || 1;
-        ctx.save(); ctx.lineWidth = 1; ctx.setLineDash([6, 6]); ctx.strokeStyle = '#2b7de9';
-        for (const t of [TH.lo, TH.hi].map(d => d * Math.PI / 180)) { ctx.beginPath(); ctx.moveTo(px, py); ctx.lineTo(px + sx * 220 * Math.cos(t), py + sy * 220 * Math.sin(t)); ctx.stroke(); }
-        ctx.restore();
-      }
-      if (zoneOn()) { // the swipe zone around the handle's mark, and where the press that began in it started
-        const h = n.frame.handle?.firstChild?.getBoundingClientRect(), r = Number(n.frame.getAttribute('swipe-zone')) || zDefault();
-        if (h) { ctx.save(); ctx.setLineDash([2, 6]); ctx.lineWidth = 2; ctx.strokeStyle = '#1a8f4c'; ctx.beginPath(); ctx.arc(h.left + h.width / 2, h.top + h.height / 2, r, 0, 7); ctx.stroke(); ctx.restore(); }
-        if (zone && zone.x0 != null) { ctx.save(); ctx.strokeStyle = /void|scroll|yield/.test(zone.zone) ? '#c0392b' : '#1a8f4c'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(zone.x0 - 8, zone.y0); ctx.lineTo(zone.x0 + 8, zone.y0); ctx.moveTo(zone.x0, zone.y0 - 8); ctx.lineTo(zone.x0, zone.y0 + 8); ctx.stroke(); ctx.restore(); }
+      if (zoneOn()) { // the hold radius around the handle's mark, and where the press that began in it started
+        const h = n.frame.handle?.firstChild?.getBoundingClientRect(), r = Number(n.frame.getAttribute('swipe-zone')) || 0;
+        if (h && r) { ctx.save(); ctx.setLineDash([2, 6]); ctx.lineWidth = 2; ctx.strokeStyle = '#1a8f4c'; ctx.beginPath(); ctx.arc(h.left + h.width / 2, h.top + h.height / 2, r, 0, 7); ctx.stroke(); ctx.restore(); }
+        if (zone && zone.x0 != null) { ctx.save(); ctx.strokeStyle = /moved|scroll|owned|multi/.test(zone.zone) ? '#c0392b' : '#1a8f4c'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(zone.x0 - 8, zone.y0); ctx.lineTo(zone.x0 + 8, zone.y0); ctx.moveTo(zone.x0, zone.y0 - 8); ctx.lineTo(zone.x0, zone.y0 + 8); ctx.stroke(); ctx.restore(); }
       }
       if (d.open) at = {x: d.x, y: d.y, level: d.open}; // where the last level opened
       if (at?.level) { ctx.save(); ctx.strokeStyle = '#1a8f4c'; ctx.fillStyle = '#1a8f4c'; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(at.x, at.y, 10, 0, 7); ctx.stroke(); ctx.font = '12px system-ui'; ctx.fillText(at.level, at.x + 14, at.y - 8); ctx.restore(); }
@@ -164,13 +153,13 @@ export default driver => {
         ctx.strokeStyle = '#2b7de9'; ctx.beginPath(); ctx.arc(at.x, at.y, FAST.dead, 0, 7); ctx.stroke();
         for (let k = 0; k < 6; k++) { const y = at.y - FAST.dead - k * FAST.travel; ctx.beginPath(); ctx.moveTo(at.x - 30, y); ctx.lineTo(at.x + 30, y); ctx.stroke(); }
       }
-      const lock = LOCK[n.frame.prefs.sensitivity] ?? LOCK.normal, num = (v, of, unit) => `${v ?? '–'}${unit} of ${of}${unit}`;
+      const hold = TH.hold + (HOLD[n.frame.prefs.sensitivity] ?? 0);
       readout.textContent = [
         `phase ${d.phase}${d.level ? ` · level ${d.level}` : ''} · slot ${d.slot >= 0 ? d.slot + 1 : '–'}${d.end ? ` · END ${d.end}` : ''}`,
-        `moved ${num(d.dist, lock, ' px')} to lock · angle ${d.angle ?? '–'}° from horizontal (${TH.lo}° to ${TH.hi}° toward the nook starts it; then ${lock} px away from it: the quick row) · ${d.ms ?? '–'} ms (hold ${TH.hold} ms)`,
+        `moved ${d.dist ?? '–'} px (past ${TH.slop} px before the hold is not the nook's) · ${d.ms ?? '–'} ms (hold ${hold} ms)`,
         `up ${Math.round(d.lift ?? 0)} px on the slot (the next opens past ${TH.turn} px) · back ${TH.back} px past a level's start cancels`,
         `${d.target != null ? `target ${d.target} ` : ''}${d.value != null ? `value ${d.value}` : ''}`,
-        zoneOn() ? `zone ${zone ? `${zone.zone}${zone.why ? ` (${zone.why})` : ''}${zone.angle != null ? ` at ${zone.angle}°` : ''} · page scroll ${zone.blocked ? 'HELD' : 'free'}` : 'idle'}` : 'zone off',
+        zoneOn() ? `zone ${zone ? `${zone.zone}` : 'idle'}` : 'zone off',
       ].join('\n');
     };
     const redraw = () => { if (n.frame.trace) draw({phase: 'idle'}); };
@@ -180,7 +169,7 @@ export default driver => {
     trace(true);
     paint();
     const feed = doc.getElementById('feed');
-    feed.innerHTML = Array.from({length: 40}, (_, i) => `<p>Line ${i + 1}: scroll this list with a swipe that starts near the nook, or one that starts on it.</p>`).join('');
+    feed.innerHTML = Array.from({length: 40}, (_, i) => `<p>Line ${i + 1}: scroll this list with a swipe that starts near the nook.</p>`).join('');
     for (const id of ['row', 'carousel']) doc.getElementById(id).innerHTML = Array.from({length: 8}, (_, i) => `<span>${id === 'row' ? 'Clip' : 'Card'} ${i + 1}</span>`).join('');
     win.setTimeout(redraw, 300); // the zone's ring, once the handle is laid out
     n.frame.setPref({hinted: true}); // the lab skips the first-run hint

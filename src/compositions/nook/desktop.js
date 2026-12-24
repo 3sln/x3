@@ -323,7 +323,7 @@ export default function attach(nook) {
       // a mouse or pen drags the nook to move it: past DRAG px a press-and-move starts the move (no hold; a plain click
       // still opens the menu). When the touch layer (mobile.js) is attached it takes every pointer, mouse included, so this stands aside.
       h.addEventListener('pointerdown', e => {
-        if (e.pointerType === 'touch' || 'gestures' in h.dataset || e.button !== 0 || e.isPrimary === false || drag) return;
+        if (e.pointerType === 'touch' || nook.zoneMouse || e.button !== 0 || e.isPrimary === false || drag) return;
         const x0 = e.clientX, y0 = e.clientY, id = e.pointerId, g = new ui.win.AbortController(), on = (t, type, fn) => t.addEventListener(type, fn, {capture: true, signal: g.signal});
         let mv = null, ix = null, last = null;
         drag = g;

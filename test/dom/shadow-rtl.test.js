@@ -492,7 +492,7 @@ for (const mode of MODES) {
       expect(errors).to.deep.equal([]);
     });
 
-    it('nook-touch: a swipe toward the nook and away crosses the seek bar without moving it, and runs the slot', async () => {
+    it('nook-touch: a hold, then a slide, crosses the seek bar without moving it, and runs the slot', async () => {
       for (const k of Object.keys(localStorage)) if (k.startsWith('x3:')) localStorage.removeItem(k);
       m = await mount(nookTouch, mode);
       const phone = m.$('iframe'), w = phone.contentWindow, d = phone.contentDocument;
@@ -506,7 +506,7 @@ for (const mode of MODES) {
       const time = () => d.querySelector('#time').textContent, before = time();
       const TOUCH = !navigator.userAgent.includes('Firefox');
       const go = async (type, x, y) => { await executeServerCommand(TOUCH ? 'touch' : 'mouse', {type, id: 1, x: Math.round(x), y: Math.round(y)}); await frames(2); };
-      // toward the nook and away; slot 2 (Back 15 s) comes after Groups and slot 1; the path crosses the seek bar
+      // held; slot 2 (Back 15 s) comes after Groups and slot 1; the path crosses the seek bar
       const at = await enter(go, {x: x0, y: y0});
       expect(f.root.querySelectorAll('.ml .s > *').length, 'the strip').to.be.greaterThan(3);
       const s1 = f.root.querySelectorAll('.ml .s > *')[2].getBoundingClientRect();
@@ -580,20 +580,19 @@ for (const mode of MODES) {
       const was = {...FAST}, wasTH = {...TH};
       try {
         const outs = [...m.container.querySelectorAll('.knobs .knob output')];
-        expect(outs.length).to.equal(18); // the 17 thresholds and the swipe zone's radius
-        expect(outs[0].textContent).to.equal('96 px');
-        expect(outs[1].textContent).to.equal('40 px');
+        expect(outs.length).to.equal(19); // the 18 thresholds and the hold radius
+        expect(outs[0].textContent).to.equal(`${TH.hold} ms`);
+        expect(outs[1].textContent).to.equal('96 px');
         // the readout starts as a line of help and becomes the trace once the handle is laid out (a timer in the lab):
         // wait for the trace rather than race it
         const readout = m.container.querySelector('.readout');
-        expect(await until(() => readout.textContent.includes(' to lock')), 'the trace readout').to.equal(true);
-        expect(readout.textContent).to.contain('20° to 65° toward the nook');
+        expect(await until(() => readout.textContent.includes('before the hold')), 'the trace readout').to.equal(true);
         expect(readout.textContent).to.contain(`hold ${TH.hold} ms`);
-        const slider = m.container.querySelector('.knobs .knob input');
+        const slider = m.container.querySelectorAll('.knobs .knob input')[1];
         slider.value = '120';
         slider.dispatchEvent(new Event('input', {bubbles: true}));
         expect(TH.clear).to.equal(120);
-        expect(outs[0].textContent).to.equal('120 px');
+        expect(outs[1].textContent).to.equal('120 px');
       } finally { Object.assign(FAST, was); Object.assign(TH, wasTH); }
     });
 
@@ -757,7 +756,7 @@ for (const mode of MODES) {
       m.host.style.cssText += ';right:auto;width:300px'; // a pane too small for the phone at full size
       await frames(4);
       const sliders = [...m.container.querySelectorAll('.knobs input[type=range]')];
-      expect(sliders).to.have.length(18);
+      expect(sliders).to.have.length(19);
       for (const s of sliders) {
         const name = s.labels?.[0]?.textContent;
         expect(name, 'a label that names the slider').to.not.equal(undefined);
@@ -766,8 +765,8 @@ for (const mode of MODES) {
         expect(s.getAttribute('aria-valuetext'), name).to.match(/\d/);
         expect(s.getBoundingClientRect().height, `${name}: touch height`).to.be.at.least(43.5);
       }
-      expect(sliders[0].labels[0].textContent).to.equal('Rows, clear of the finger');
-      expect(sliders[0].getAttribute('aria-valuetext')).to.equal('96 px');
+      expect(sliders[0].labels[0].textContent).to.equal('Hold before it opens');
+      expect(sliders[0].getAttribute('aria-valuetext')).to.equal('320 ms');
       // the readout keeps one height from the first touch (the phone must not resize under a finger)
       const readout = m.$('.readout'), phone = m.$('iframe'), f = phone.contentDocument.querySelector('x3-nook-frame');
       const h0 = readout.getBoundingClientRect().height, p0 = phone.getBoundingClientRect().height;

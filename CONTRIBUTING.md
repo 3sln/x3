@@ -134,7 +134,7 @@ Prefixes and naming are in [Conventions](deck/conventions.md). Also:
 
 ## Nook lab
 
-The nook lab is a bench for the nook's fast paths: a phone with one quick item of each shape and, inside the swipe zone, a sideways-scrolling row and a `touch-action: pan-y` carousel, every threshold as a knob beside it (each shows its value; they edit `TH` and `FAST` live), and a trace of what the gesture recogniser decided. The phone is shown whole at a real size (390 by 844 to start); the width presets (320, 390, 430) and **Rotate** change it, and **Open full size** shows it at 1:1 (Escape closes).
+The nook lab is a bench for the nook's fast paths: a phone with one quick item of each shape and, beside the nook, a sideways-scrolling row and a `touch-action: pan-y` carousel, every threshold as a knob beside it (each shows its value; they edit `TH` and `FAST` live), and a trace of what the gesture recogniser decided. The phone is shown whole at a real size (390 by 844 to start); the width presets (320, 390, 430) and **Rotate** change it, and **Open full size** shows it at 1:1 (Escape closes).
 
 It is a maintainer tool, not a deck card: it is a plain page, `deck/dev/nook-lab.html`, which mounts `deck/demos/nook-lab.js` through a small stand-in for the deck-demo driver (`deck/dev/nook-lab.js`). The deck config leaves `dev/**` and the demo out of both the card list and `bun run build`.
 
@@ -164,12 +164,12 @@ The gesture's own knobs are keys of `TH` from `@3sln/x3/nook/touch`; the control
 
 | Knob | Key | Default | What it changes |
 |---|---|---|---|
+| Hold before it opens | `TH.hold` | 320 ms | how long a press stays still before the quick row opens (the person's Hold time adds or takes 60 ms). Keep it above 250 ms, where Android stops waiting for a back swipe at the edge, and below 400 ms, its own long press |
 | Rows, clear of the finger | `TH.clear` | 96 px | from the finger to the middle of a row (a quarter more where the row is below the finger, under the hand) |
-| Cone toward the nook | `TH.lo`, `TH.hi` | 20° to 65° | how far from horizontal the first stroke may be; the lab draws it from the press as dashed lines. No knob |
 | Up to the next level | `TH.turn` | 40 px | travel across a level, from where the finger came onto the slot, that opens the next level or a control; it must also be more across than along |
 | Back out to cancel | `TH.back` | 16 px | travel outward past where the current level began that cancels the whole gesture |
 | Slot size | `TH.slotW` | 56 px | one slot along a level; how many fit decides when the last is More… |
-| Swipe zone radius | `swipe-zone` | 45% of the short side, at most 200 px | how far from the handle a swipe may start; the checkbox sets `off` |
+| Hold radius | `swipe-zone` | as a tap | how far from the handle a hold counts; the checkbox sets `off` |
 | Dead zone | `dead` | 14 px | travel from where the options appeared that still picks nothing; letting go there cancels |
 | Travel per option | `travel` | 36 px | upward travel from one option to the next |
 | Drag off sideways | `off` | 140 px | sideways travel that cancels |
@@ -188,7 +188,7 @@ The gesture's own knobs are keys of `TH` from `@3sln/x3/nook/touch`; the control
 
 ### Reading the trace
 
-With **Gesture trace** on, the lab draws the finger's path in pink, the cone toward the nook from the press as dashed blue lines, and a green circle where the last level opened (and, once a control opens, a blue circle the size of its dead zone with one blue line per option of travel). The readout under the phone prints each step: the phase (`pressed`, `toward`, `level`, `void` when it is not the nook's, `dead` once moving back cancelled it), the level (`quick`, `groups`, `items`, `control`), the slot under the finger (1 is nearest where the level began) and how the gesture ended (`run`, `open`, `commit`, `cancel`, `menu`); then the measured values against the threshold that decides them: distance moved against the direction-lock distance, the angle against the cone, elapsed time against the hold time, and the travel across the level against the turn distance; then the option or value targeted, and what the zone decided. The trace detail carries the same numbers (`dist`, `angle`, `ms`, `lift`) and `open` when a level opens; its `slot` counts from 0.
+With **Gesture trace** on, the lab draws the finger's path in pink and a green circle where the last level opened (and, once a control opens, a blue circle the size of its dead zone with one blue line per option of travel). The readout under the phone prints each step: the phase (`pressed`, `level`, `void` when it moved before the hold, `dead` once moving back cancelled it), the level (`quick`, `groups`, `items`, `control`), the slot under the finger (1 is nearest where the level began) and how the gesture ended (`run`, `open`, `commit`, `cancel`, `menu`); then the measured values against the threshold that decides them: distance moved, elapsed time against the hold time, and the travel across the level against the turn distance; then the option or value targeted, and what the zone decided. The trace detail carries the same numbers (`dist`, `ms`, `lift`) and `open` when a level opens; its `slot` counts from 0.
 
 Any app can watch the same steps: set `frame.trace = true` and listen for `x3-nook-trace` on the frame.
 
@@ -215,33 +215,30 @@ bun run dev -- --host
 
 Use the address it prints on the phone (same Wi-Fi). Test on real **Android Chrome** and real **iOS Safari**; a desktop browser's touch emulation is not the same thing.
 
-### Nook handle, tap zone, swipe gesture and zone
+### Nook handle, touch area and gesture
 
-Open the [nook lab](#nook-lab) and the [nook touch demo](http://localhost:5173/?c=%2Fnook.md) on the phone, on the page itself and not in an emulator. The handle is the small dot at the edge (the default); the large round handle is under **Handle** in the nook options. The lab draws the swipe zone (a dotted ring around the handle), where each press started, what the zone decided (`claim`, `yield` with its reason, `void`, `scroll`, `tap`) and whether the page's scroll was held. Use the lab's **Swipe zone** checkbox and radius slider to compare with the handle-only behaviour, and move the nook (hold, then drag) to try each spot.
+Open the [nook lab](#nook-lab) and the [nook touch demo](http://localhost:5173/?c=%2Fnook.md) on the phone, on the page itself and not in an emulator. The handle is the small dot at the edge (the default); the large round handle is under **Handle** in the nook options. The lab draws where each press started and says what became of it (`claim`, `moved`, `scroll`, `tap`, `owned`). To move the nook: tap it, the gear, **Move nook**.
 
 For each browser, check all of these:
 
 1. **Tap a control beside the dot.** In the touch demo, tap the last tab (More), which runs under the dot at the bottom right. The tab runs; the nook does not open. Do the same on the seek bar and a book row near the dot at the other spots.
 2. **Tap the dot, and near it.** A tap on the dot opens the menu. So does a tap within about a thumb's width of it (the 44 px tap zone) on plain content, and nothing under it reacts. A tap farther away does nothing. Find the dot without looking for it: say whether it is too small to hit, or too easy to hit by accident while using the tab bar. At each corner, check the screen's rounded corner does not cut it (the dot sits where the safe area's edges meet; a cut dot means the browser reports no safe area there).
-3. **The first-run banner.** With a fresh app (Reset nook for this app), the banner "This is nook. Tap or swipe in to open." points at the dot. It goes for good after the nook is first opened (a tap, a swipe, the More tab) or after its ✕, and does not cover the tab bar.
-4. **Scrolls and drags near the dot.** A scroll or a slow drag that starts in the tap zone scrolls, and never opens the nook; a long press there does nothing.
+3. **The first-run banner.** With a fresh app (Reset nook for this app), the banner "This is nook. Tap to open." points at the dot. It goes for good after the nook is first opened (a tap, a hold, the More tab) or after its ✕, and does not cover the tab bar.
+4. **Scrolls and drags near the dot.** A scroll or a slow drag that starts in the tap zone scrolls, and never opens the nook.
 5. **Large handle.** Switch to the large handle in the nook options: the round button is back, and a tap beside it on plain content no longer opens the nook.
-6. **Swipe zone and handle taps (large handle).** Tap a control that sits inside the ring but not on the handle (a tab bar button). The control runs; the nook does not open. The visible quarter circle opens the menu.
-7. **Hidden handle.** Choose Hidden in the nook options: nothing shows, a tap where the dot was is the app's, the banner does not show, and a swipe in from that edge still opens the quick items.
-8. **Swipe in from the ring.** Start in the ring but off the handle and swipe toward the middle. The quick row fades in at your finger's height, running inward from it; letting go on an item runs it.
-9. **Turn, then in again.** Swipe in, then turn up (down at a top spot): the groups column appears where you turned and the row fades. Slide to a group, then inward: its items appear as a row at your finger and the column fades. Letting go runs the item under your finger. On a 320 px wide phone, a long group ends in **More…**, which opens the menu at that group.
-10. **A control from an item.** Swipe in to Speed (or a group's choice or range) and turn: its options open at your finger; slide through them and let go to pick.
-11. **One way only.** At each level, move back the way you came past where it began: everything fades and nothing runs, even if you slide forward again. Letting go before the first slot runs nothing. The caption always says what letting go does.
-12. **The page behind does not scroll or bounce** during a claimed swipe (the readout says `page scroll HELD`). Watch for the whole page rubber-banding on iOS and for pull-to-refresh on Android when swiping down from near the top edge.
-13. **Scrolling wins.** Start a swipe in inside the ring over the lab's sideways row: the row scrolls and no nook surface appears (`yield (scroll)`). Over the carousel: nothing of the nook (`yield (touch-action)`). Start over the vertical list and swipe up or down: the list scrolls (`void`), with no visible hitch or skipped first pixels. Pinch-zoom the page and swipe in: the page pans (`yield (zoom)`).
-14. **Slow starts.** Begin a swipe very slowly, then speed up in each direction (in, up, down, outward). A swipe the nook does not claim must still scroll.
-15. **The handle always works.** Start on the handle itself over the sideways row: the quick row opens. A diagonal swipe from the handle opens the menu on release; from the ring it does nothing.
-16. **Edge gestures.** Swipe in from the screen edge at the handle's corner. The system's own back gesture (Android gesture navigation, the iOS left-edge swipe) must still work, and the nook must not fight it.
-17. **Landscape and the middles.** Rotate, check the ring follows the handle and nothing under it is blocked on a notched phone. Move the nook to the bottom or top middle: there is no ring, a swipe starts only on the handle, goes in vertically, and turns sideways for the groups.
-18. **Hold on the handle.** Hold until the ring fills and let go (options); hold and drag (move the nook). Both are unchanged.
-19. **Outside the ring.** Swipes that start farther than the radius do nothing to the nook.
-20. **With a dialog open or the nook off,** swipes from the ring scroll the page as usual.
-21. **Reduced motion** (system setting): levels switch with no fade.
+6. **Press and hold.** Hold the dot, then just beside it on plain content: the quick row opens with a vibration (Android), well clear of your finger. Say whether the wait feels long, and whether it ever opens under a resting thumb. **Hold time** is in the nook options.
+7. **Hold on a control beside the dot.** Hold the last tab (More) at its middle: the nook does not open. Hold where the tab runs under the dot: it does, and the tab does not run when you let go.
+8. **Hidden handle.** Choose Hidden in the nook options: nothing shows, a tap where the dot was is the app's, the banner does not show, and a hold there opens the quick items.
+9. **Slide.** Letting go on an item runs it. Letting go without sliding does nothing.
+10. **Groups.** Slide to Groups and swipe up (down at a top spot): the groups column appears beside your finger and the row fades. Slide to a group, then inward: its items appear as a row. On a 320 px wide phone, a long group ends in **More…**, which opens the menu at that group. Letting go on Groups opens the menu.
+11. **A control from an item.** Slide to Speed and swipe up: its options open at your finger; slide through them and let go to pick.
+12. **One way only.** At each level, move back the way you came past where it began: everything fades and nothing runs, even if you slide forward again.
+13. **The page behind stays put** once the row is open: no scroll, no rubber-banding on iOS, no pull-to-refresh, no text selection, magnifier or long-press menu, over text, a link and an image.
+14. **Scrolling is untouched.** Start on or beside the dot and move at once, slowly and fast, in every direction: the page scrolls from the first pixel and the nook does nothing.
+15. **Edge gestures.** Swipe in from the screen edge across the dot: the system's back works. Hold the dot, then slide inward: the nook has it and back does not.
+16. **Landscape and the middles.** Rotate, and move the nook to each spot: the row runs toward the wider side, away from the edge the nook sits on.
+17. **Reduced motion** (system setting): levels switch with no fade.
+18. **With a dialog open or the nook off,** a hold where the dot was is the page's.
 
 Record the radius that felt right per phone (the readout prints it) with the report.
 

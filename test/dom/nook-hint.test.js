@@ -191,7 +191,7 @@ describe('nook first-run banner: gone for good', () => {
     expect(await until(() => p.hint()), 'back with the dot').to.equal(true);
   });
 
-  it('opened by a swipe', async () => {
+  it('opened by a hold', async () => {
     const p = await page({touch: true});
     p.ui.commands.register({name: 'h.play', label: 'Play', icon: 'play', quick: 9, run() {}});
     expect(await until(() => p.hint())).to.equal(true);
@@ -203,7 +203,7 @@ describe('nook first-run banner: gone for good', () => {
     const at = await enter(input, m);
     expect(await until(() => p.f.root.querySelector('.ml .s')), 'the quick row').to.equal(true);
     await input('up', at.x, at.y);
-    await found(p, 'a swipe');
+    await found(p, 'a hold');
   });
 });
 

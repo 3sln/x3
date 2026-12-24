@@ -444,7 +444,7 @@ describe('nook handle: hidden, through the preference', () => {
     const keys = p.ui.commands.get('nook.menu')?.display?.[0];
     expect(keys, 'nook.menu has keys').to.be.ok;
     expect(d(), 'the live keys').to.include(keys);
-    expect(d(), 'and the swipe').to.include('swipe diagonally toward where it sits');
+    expect(d(), 'and the hold').to.include('press and hold near where it sits');
   });
 
   it('the keys and the app\'s menu button still open the nook', async () => {
@@ -462,7 +462,7 @@ describe('nook handle: hidden, through the preference', () => {
     expect(await until(menuOpen), 'openMenu').to.equal(true);
   });
 
-  it('a swipe toward where it sits and away still opens the quick items', async () => {
+  it('a hold where it sits still opens the quick items', async () => {
     await rig();
     p.ui.commands.register({name: 'h.play', label: 'Play', icon: 'play', quick: 9, run() {}});
     await p.f.setPref({handle: 'hidden'});

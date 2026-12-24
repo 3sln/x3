@@ -9,7 +9,7 @@ export const DEFAULTS = {enabled: true, portrait: 'auto', landscape: 'auto', han
 
 /**
  * Define nook's preferences for the nook driver: returns `{defs: {key: def}, dispose()}`. Touch-only options
- * (swipe sensitivity, vibration) and the keyboard-only one (hints while holding a key) are defined only where
+ * (the hold time, vibration) and the keyboard-only one (hints while holding a key) are defined only where
  * they apply; `defs` holds them all. While the frame lets people turn the nook off, nook registers a `nook.toggle` command
  * that flips `nook.enabled` (so it can have a shortcut). The handle (`nook.handle`: small, large or hidden) is
  * the person's alone: the app does not choose it.
@@ -33,8 +33,8 @@ export function nookPreferences(ui, {fields: fl, keymap}) {
   for (const [t, type] of [[ui.bindings, 'change'], [commands, 'registry']]) t.addEventListener(type, rekey);
   rekey();
   const howTo = derive([keys, ui.i18n.cell(ui.doc.documentElement, t => (keys.getValue()
-    ? t('A small dot, a large round button, or none. With none, open the nook with {keys}, or swipe diagonally toward where it sits, then away.', {keys: keys.getValue()})
-    : t('A small dot, a large round button, or none. With none, swipe diagonally toward where it sits, then away, to open the nook.')), 'x3.nook')], (k, s) => s);
+    ? t('A small dot, a large round button, or none. With none, open the nook with {keys}, or press and hold near where it sits.', {keys: keys.getValue()})
+    : t('A small dot, a large round button, or none. With none, press and hold near where it sits to open the nook.')), 'x3.nook')], (k, s) => s);
   const list = [
     {id: 'enabled', type: 'toggle', label: group, description: C('Show the nook, a small handle at the edge of the screen'), when: optional}, // `nook.toggle` (below) flips it, only while the app lets people turn the nook off
     {id: 'portrait', type: 'choice', label: C('Position, portrait'), description: C('Where the nook sits while the screen is taller than wide'), options: spots('portrait')},
@@ -42,8 +42,8 @@ export function nookPreferences(ui, {fields: fl, keymap}) {
     {id: 'handle', type: 'choice', label: C('Handle'), description: howTo, options: opts([['small', 'Small'], ['large', 'Large'], ['hidden', 'Hidden']])},
     {id: 'view', type: 'choice', label: C('Menu layout'), description: C('The nook menu as a list with every name, or as a grid of icons'), options: opts([['list', 'List'], ['grid', 'Grid']])},
     {id: 'quick', type: 'nook.slots', label: C('Quick items')},
-    {id: 'sensitivity', touch: true, type: 'choice', label: C('Swipe sensitivity'), description: C('How far a swipe travels before it counts'),
-      options: opts([['gentle', 'Gentle'], ['normal', 'Normal'], ['quick', 'Quick']])},
+    {id: 'sensitivity', touch: true, type: 'choice', label: C('Hold time'), description: C('How long to press and hold near the nook before your quick items open'),
+      options: opts([['quick', 'Short'], ['normal', 'Normal'], ['gentle', 'Long']])},
     {id: 'haptics', touch: true, type: 'toggle', label: C('Vibration')},
     {id: 'holdHints', keys: true, type: 'toggle', label: C('Hints while holding a key'), default: keymap?.configure().holdHints !== false},
     {id: 'hinted', type: 'toggle', label: 'hinted', listed: false},

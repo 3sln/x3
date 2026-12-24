@@ -1,6 +1,6 @@
-// The nook gesture: diagonally toward the nook, then away from it opens the quick row clear of the finger; up on its first
+// The nook gesture: a press held still at the nook opens the quick row clear of the finger; up on its first
 // slot, Groups, opens the groups column, inward on one its items, and up on an item with a control that control; the level
-// before fades out; moving back outward cancels everything. Scroll always wins in the swipe zone. Chromium:
+// before fades out; moving back outward cancels everything. Anything that moves first is the page's. Chromium:
 // real touch (CDP), including real scrolls; Firefox: a real mouse (Playwright has no touch injection there) in a page
 // installed in touch mode, so the same gestures run except the scrolls themselves.
 import {expect} from 'chai';
@@ -63,10 +63,10 @@ const line = (e, X) => { const r = e.getBoundingClientRect(); return X ? r.top +
 const menuOpen = p => !!p.f.root.querySelector('x3-popover.menu')?.matches(':popover-open');
 /** Move from `a` by `n` steps of `d` ({x, y}), returning where the finger is. */
 async function slide(a, d, n) { let q = a; for (let i = 1; i <= n; i++) { q = {x: a.x + d.x * i, y: a.y + d.y * i}; await input('move', q.x, q.y); } return q; }
-/** The way from the mark the finger comes from: inward at a corner; at an edge middle, from above it or from its left. */
+/** Inward from the mark, the way a press lands beside it; at an edge middle the rows go up, or to the left of a finger right of the middle. */
 const side = spot => { const i = inward(spot); return {x: i.x || -1, y: i.y || -1}; };
-/** Toward the nook, then away: the quick row is open. */
-const begin = p => enter(input, mark(p), side(p.f.position));
+/** Held still: the quick row is open. */
+const begin = p => { const i = inward(p.f.position); return enter(input, mark(p), {x: i.x || 1, y: i.y || 1}, {x: i.x ? 0 : 6, y: i.y ? 0 : 6}); };
 
 describe('nook gesture: levels at the finger', () => {
   for (const spot of ['bottom-right', 'bottom-left', 'top-left', 'top-right', 'left-center', 'right-center', 'bottom-center', 'top-center']) {
@@ -141,8 +141,8 @@ describe('nook gesture: levels at the finger', () => {
   });
 
   it('moving back past where a level began cancels everything: nothing comes back and nothing runs', async () => {
-    const p = await rig();
-    let f = await slide(await begin(p), {x: -12, y: 0}, 4);
+    const p = await rig({zone: '100'}); // from far enough in to have room to go back
+    let f = await slide(await enter(input, mark(p), undefined, {x: 40, y: 40}), {x: -12, y: 0}, 4);
     f = await slide(f, {x: 0, y: -15}, 5);
     expect(lv(p, 'groups')).to.be.ok;
     f = await slide(f, {x: 0, y: 20}, 5); // back down past the turn
@@ -264,37 +264,38 @@ describe('nook gesture: levels at the finger', () => {
 });
 
 describe('nook gesture: the zone and the handle', () => {
-  it('the zone is on by default at a corner, with about 45% of the short side as its radius (200 px at most)', async () => {
-    const p = await rig({w: 390});
-    expect(p.f.handle.hasAttribute('data-zone')).to.equal(true);
-    const c = mark(p), r = Math.min(200, 0.45 * Math.min(390, H));
-    const go = async d => { // from `d` px inward along the diagonal, toward the mark and away
-      const k = d / Math.SQRT2, f = await enter(input, c, undefined, {x: k, y: k});
-      const got = lv(p, 'quick');
+  it('the area is the one a tap has: the dot, 44 px inward from the edges', async () => {
+    const p = await rig();
+    await p.f.setPref({handle: 'small'});
+    await frames(3);
+    const c = mark(p), go = async (x, y) => {
+      const f = await enter(input, c, undefined, {x, y}), got = lv(p, 'quick');
       await input('up', f.x, f.y);
       await sleep(80);
       return got;
     };
-    expect(await go(r - 8), 'just inside the radius').to.be.ok;
-    expect(await go(r + 12), 'just outside it').to.equal(null);
+    expect(await go(20, 20), 'inside it').to.be.ok;
+    expect(await go(50, 10), 'beside it').to.equal(null);
+    expect(await go(10, 50), 'above it').to.equal(null);
   });
 
-  it('`swipe-zone="off"` turns the swipe off', async () => {
+  it('`swipe-zone="off"` leaves only the handle', async () => {
     const p = await rig({zone: 'off'});
     expect(await until(() => !p.f.handle.hasAttribute('data-zone'))).to.equal(true);
-    const f = await slide(await begin(p), {x: -12, y: 0}, 4);
-    expect(lv(p, 'quick')).to.equal(null);
+    const f = await begin(p);
+    expect(lv(p, 'quick'), 'held on the handle').to.be.ok;
     await input('up', f.x, f.y);
   });
 
-  it('no swipe the system or the page uses starts it: in from the edge, along it, up, down, or away diagonally', async () => {
+  it('moving before the hold is up is the page\'s or the system\'s, whichever way it goes', async function () {
+    this.timeout(15000);
     const p = await rig();
     const c = mark(p);
-    for (const [x, y, dx, dy] of [[0, 0, -12, 0], [0, 0, -12, -12], [-60, -60, -12, 0], [-60, -60, 12, 0], [-60, -60, 0, 12], [-60, -60, 0, -12], [-60, -60, -12, -12], [-60, -60, 3, 12]]) {
+    for (const [x, y, dx, dy] of [[0, 0, -12, 0], [0, 0, -12, -12], [-20, -20, -12, 0], [-20, -20, 0, -12], [-20, -20, -12, -12], [-60, -60, 12, 12]]) {
       const s = {x: c.x + x, y: c.y + y};
       await input('down', s.x, s.y);
-      let f = await slide(s, {x: dx, y: dy}, 4);
-      f = await slide(f, {x: 0, y: -12}, 3);
+      const f = await slide(s, {x: dx, y: dy}, 4);
+      await sleep(TH.hold + 60);
       expect(lv(p, 'quick'), `${dx}, ${dy}`).to.equal(null);
       await input('up', f.x, f.y);
       await sleep(40);
@@ -303,67 +304,34 @@ describe('nook gesture: the zone and the handle', () => {
     expect(menuOpen(p)).to.equal(false);
     expect(p.ran).to.deep.equal([]);
   });
-});
 
-describe('nook gesture: scroll always wins in the zone', () => {
-  const place = (p, html, css) => {
-    const c = mark(p), d = p.doc.createElement('div');
-    d.style.cssText = `position:fixed;left:${c.x - 180}px;top:${c.y - 110}px;inline-size:170px;block-size:90px;z-index:1;${css}`;
-    d.innerHTML = html;
-    p.doc.body.append(d);
-    return d;
-  };
-  const yielded = p => p.traces.filter(t => t.zone === 'yield').map(t => t.why);
-
-  it('a swipe over a horizontally scrolling row scrolls it; no nook surface appears', async () => {
+  it('a hold that never slides runs nothing and opens no menu when it lifts', async () => {
     const p = await rig();
-    const d = place(p, '<div style="inline-size:900px;block-size:80px">wide</div>', 'overflow-x:auto;overflow-y:hidden');
-    d.scrollLeft = 300;
-    const r = d.getBoundingClientRect(), s = {x: r.left + 50, y: r.top + 15};
-    await input('down', s.x, s.y);
-    const f = await slide(s, {x: 12, y: 8}, 6);
-    expect(p.f.root.querySelector('.ml .s'), 'no nook surface').to.equal(null);
-    expect(yielded(p)).to.deep.equal(['scroll']);
-    if (TOUCH) expect(d.scrollLeft, 'the row scrolled').to.be.below(300);
-    await input('up', f.x, f.y);
+    await p.f.setPref({handle: 'small'});
+    await frames(3);
+    for (const from of [{x: 0, y: 0}, {x: 16, y: 16}]) {
+      const f = await enter(input, mark(p), undefined, from);
+      expect(lv(p, 'quick')).to.be.ok;
+      expect(p.f.root.querySelector('.ml .c').hidden, 'no caption yet').to.equal(true);
+      await input('up', f.x, f.y);
+      await sleep(200);
+      expect(shown(p)).to.deep.equal([]);
+      expect(menuOpen(p)).to.equal(false);
+    }
+    expect(p.ran).to.deep.equal([]);
   });
 
-  it('a swipe over a `touch-action: pan-y` carousel is the carousel\'s', async () => {
-    const p = await rig();
-    let moves = 0;
-    const d = place(p, 'carousel', 'touch-action:pan-y;background:#eee');
-    d.addEventListener('pointermove', () => moves++);
-    const r = d.getBoundingClientRect(), s = {x: r.left + 50, y: r.top + 15};
-    await input('down', s.x, s.y);
-    const f = await slide(s, {x: 12, y: 8}, 6);
-    expect(p.f.root.querySelector('.ml .s')).to.equal(null);
-    expect(yielded(p)).to.deep.equal(['touch-action']);
-    expect(moves, 'the carousel sees the moves').to.be.above(3);
+  it('it vibrates when the row opens (a real touch, once the page was used), unless vibration is off', async function () {
+    if (!TOUCH) this.skip();
+    const p = await rig(), got = [];
+    Object.defineProperty(p.win.navigator, 'vibrate', {value: ms => got.push(ms), configurable: true});
+    Object.defineProperty(p.win.navigator, 'userActivation', {value: {hasBeenActive: true}, configurable: true});
+    let f = await begin(p);
+    expect(got, 'one buzz').to.deep.equal([20]);
     await input('up', f.x, f.y);
-  });
-
-  it('in a horizontally scrolling page the page scrolls', async () => {
-    const p = await rig();
-    const wide = p.doc.createElement('div');
-    wide.style.cssText = 'inline-size:3000px;block-size:10px';
-    p.doc.body.append(wide);
-    p.win.scrollTo(400, 0);
-    await frames(2);
-    const c = mark(p), s = {x: c.x - 90, y: c.y - 70};
-    await input('down', s.x, s.y);
-    const f = await slide(s, {x: 12, y: 8}, 6);
-    expect(p.f.root.querySelector('.ml .s')).to.equal(null);
-    expect(yielded(p)).to.deep.equal(['page']);
-    if (TOUCH) expect(p.win.scrollX, 'the page scrolled').to.be.below(400);
-    await input('up', f.x, f.y);
-  });
-
-  it('a swipe over non-scrolling content in the zone opens the quick row', async () => {
-    const p = await rig();
-    place(p, 'still', 'background:#eee');
-    const f = await slide(await begin(p), {x: -12, y: 0}, 4);
-    expect(lv(p, 'quick')).to.be.ok;
-    expect(yielded(p)).to.deep.equal([]);
+    await p.f.setPref({haptics: false});
+    f = await begin(p);
+    expect(got).to.have.length(1);
     await input('up', f.x, f.y);
   });
 });

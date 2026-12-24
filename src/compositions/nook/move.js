@@ -2,10 +2,10 @@
 // outlined and the nearest one highlighted; the live handle stays where it is, dimmed, and a preview shows the
 // destination. Placing it stores the spot for this orientation; cancelling leaves everything as it was.
 //
-// Two ways in. `begin(nook, {ui})` is the controller: the touch layer drives it from a hold then drag (`at(x, y)`
-// picks the nearest spot to the finger, `commit()` on release, `cancel()` when the gesture is interrupted).
-// `open(nook, 'move', {ui})` is the keyboard and mouse way (Move nook in the nook's options): arrows move to the
-// spot lying that way, Tab cycles, Enter places it, Escape cancels; a click on an outline places it there.
+// Two ways in. `begin(nook, {ui})` is the controller: a mouse dragging the handle drives it (desktop.js; `at(x, y)`
+// picks the nearest spot to the pointer, `commit()` on release, `cancel()` when the drag is interrupted).
+// `open(nook, 'move', {ui})` is Move nook in the nook's options: a tap or a click on an outline places it there; arrows move to the
+// spot lying that way, Tab cycles, Enter places it, Escape cancels.
 import {sheet} from '../../core/sheet.js';
 import {NAMES, nearest, step, cycle} from './position.js';
 

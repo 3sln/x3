@@ -5146,6 +5146,11 @@ go-ahead.
   - **Learnt:** a touch whose pressed element leaves the page sends its `touchmove` to that element only, so the window's
     listener no longer held the scroll and Chromium cancelled the swipe (the first-run banner goes when the row opens).
     The zone listens on the element too, and a swipe may start on the banner.
+- [x] **P5.121 The quick row opens on a press and hold.** Maintainer request (2026-12-24): the diagonal of P5.120 still met
+  scrolling. A press held still at the nook opens the row, with a vibration, then drags (D660); a hold is the nook's or the
+  app's by the tap's own rule (D661); moving the nook is no longer a hold (D662).
+  - **Learnt:** the tour's `{search: true}` and `{options: true}` targets had found nothing since the menu's header became
+    its search field's row; they look there now.
 - [!] **P6.1 — storia** (SSR, publisher themes, player). Needs maintainer.
 
 - [!] **P6.2 — tomo** (tab bar + nook "More" cell, player). Needs maintainer.
@@ -8515,6 +8520,7 @@ tests and Firefox passed 1,927 with 25 skips. Both had zero failures.
 (Recorded in the P5.119 item block.)
 
 ### D655 — P5.120: the nook swipe begins toward the nook, then goes away from it
+**Superseded by D660** before release.
 **Decision**: (the maintainer's request, 2026-12-24) every nook swipe starts with a diagonal toward the nook (20° to 65° from horizontal, outward on both axes), then goes straight away from it for the swipe-sensitivity distance; that opens the quick row. Replaces D434's swipe in and D437's diagonal menu swipe from the handle; levels stay one way. Android's back is a swipe in from the edge and a scroll is near vertical, so neither starts it; a claimed swipe that leaves the cone goes back to the page. All eight spots work alike: rows are always horizontal, and at an edge middle the swipe goes back the way it came. The zone is therefore on at the top and bottom middles too. The handle itself has tap and hold only, and `swipe-zone="off"` turns the swipe off. The first-run banner says only "Tap to open"; the tour teaches the swipe. Budgets: with D659.
 **Alternatives**: also accepting a swipe straight up from the handle (no conflict with back, but not what was asked, and a second way to start).
 - [ ] **Signed off** (@raystubbs)
@@ -8537,6 +8543,22 @@ tests and Firefox passed 1,927 with 25 skips. Both had zero failures.
 ### D659 — P5.120: a caption is the name of the thing
 **Decision**: (the maintainer's request) no "Let go to…". The caption is what the finger is on and its value; an item with more to open adds "Swipe up for more" (or down, left, right). With nothing picked there is no caption; only the screen-reader status says "Let go to cancel". The same for moving the nook (the spot's name) and the drag controls. Budgets for D655-D659: nook 10.56 -> 10.58 KB, touch 7.96 -> 7.76, swipe zone 2.82 -> 2.85, desktop 6 -> 6.06, keyboard lists 4.64 -> 4.69, tour 4.22 -> 4.31, catalogues 9.35 -> 9.45.
 (Recorded in the P5.120 item block.)
+
+### D660 — P5.121: a press held still opens the quick row
+**Decision**: (the maintainer's request, 2026-12-24) the row opens after 320 ms without moving 10 px, on the handle or beside it, with a 20 ms vibration; then it drags as before (D656, D657, D659). Until then nothing of the page's is held up, so a scroll or a system swipe never waits for the nook. Replaces D655's diagonal at every spot. 320 ms sits between Android's 250 ms, after which a press at the edge is no longer a back swipe, and its 400 ms long press; if the platform's comes first, it starts ours. The page's scroll, text selection and long-press menu wait until the finger lifts. Letting go without sliding does nothing, so a resting thumb costs nothing. `nook.sensitivity` (a swipe's length) becomes **Hold time**: Short, Normal, Long (60 ms either way), the stored values unchanged. A mouse drags the handle to move the nook and never holds, except where it stands for a finger (touch mode). The tour draws the hold.
+**Alternatives**: a hold let go opens the menu (a resting thumb would open it).
+- [ ] **Signed off** (@raystubbs)
+(Recorded in the P5.121 item block.)
+
+### D661 — P5.121: a hold is the nook's by the same rule as a tap
+**Decision**: (the maintainer's request) one test, `mine` in `zone.js`, for both: in the dot's 44 px touch area, and nearer the dot than the app's control under it, each by its own size (D556). The hold's own radius (45% of the short side) and its list of elements that keep a sideways swipe are gone; a number in `swipe-zone` still widens the area, `off` leaves the handle. The first-run banner keeps its own presses.
+(Recorded in the P5.121 item block.)
+
+### D662 — P5.121: the nook is moved from its options
+**Decision**: (the maintainer's suggestion of another affordance) on touch, Move nook in the nook options is the way: tap the nook, the gear, Move nook, a spot. It is visible and rarely needed, and dragging the dot at once would start at the screen edge, as Android's back does. Hold for the options goes too (the gear opens them). The tour's last step shows where they are. A mouse still drags the handle. Budgets for D660-D662: touch 7.76 -> 7.08 KB, touch area (was swipe zone) 2.85 -> 2.38.
+**Alternatives**: hold longer to move (two holds to tell apart by time).
+- [ ] **Signed off** (@raystubbs)
+(Recorded in the P5.121 item block.)
 
 ---
 

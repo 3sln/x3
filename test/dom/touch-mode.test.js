@@ -241,7 +241,7 @@ describe('touch mode: the document behaves as touch', () => {
 });
 
 describe('touch mode: the nook', () => {
-  it('a mouse swipe toward the nook and away works like a touch, over a page that scrolls: the strip opens, no touch layer is attached by hand', async () => {
+  it('a mouse held at the nook works like a touch, over a page that scrolls: the strip opens, no touch layer is attached by hand', async () => {
     const p = await phone(390, 560, {input: 'touch', app: 'tm-nook'});
     made.push(() => p.dispose());
     const off = p.ui.commands.register([

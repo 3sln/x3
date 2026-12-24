@@ -299,7 +299,7 @@ describe('fast paths: tuning is data', () => {
     } finally { FAST.stripMax = was; }
   });
   it('TH stays the recogniser\'s own', () => {
-    expect([TH.lo, TH.hi, TH.clear, TH.turn, TH.back, TH.slotW]).to.deep.equal([20, 65, 96, 40, 16, 56]);
+    expect([TH.hold, TH.clear, TH.turn, TH.back, TH.slotW]).to.deep.equal([320, 96, 40, 16, 56]);
   });
 });
 

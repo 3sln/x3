@@ -27,13 +27,13 @@ import {norm as x3Norm, states as x3States, focus as x3Focus, kbd as x3Kbd, butt
 // corner point or on the line of a safe edge, so the viewport clips it to the quarter or half that shows; the element is a
 // 96px square around the same centre (its hit area: 48px or more of it is on screen), the circle is its ::before and the mark
 // sits in the middle of the visible part (`--mx`, `--my`). Hidden: the small dot's box, not drawn and with no tap zone (the
-// swipe zone, the keys, hold-Alt and `openMenu` still open the nook). Small (the default): a whole dot DOT px across, wholly inside the
-// safe area (`--x3-inset-*`, core's safe-area tokens), touching the safe edge a swipe in starts from (the side edge at the
+// hold zone, the keys, hold-Alt and `openMenu` still open the nook). Small (the default): a whole dot DOT px across, wholly inside the
+// safe area (`--x3-inset-*`, core's safe-area tokens), touching the safe edge (the side edge at the
 // corners and side middles, the top or bottom edge at those middles); a corner dot sits where the two safe edges meet. The
 // safe area is the only source of truth: nothing guesses where a rounded corner is. It is drawn as a small target: an
 // accent ring and centre (`--x3-nook-bg`, else `--x3-accent-graphic`) around a core in the page's background, with a ring of
 // the background outside it, so it stays apart from accent-coloured controls under it. The element is a TARGET px box centred on the dot (the target size), only the dot's drawn pixels take
-// presses, and the mark (hidden) is at its centre, where the hint's tail, the hold ring and the swipe zone measure from. A
+// presses, and the mark (hidden) is at its centre, where the hint's tail and the hold zone measure from. A
 // tap near it is the tap zone's (zone.js). They overlay the app. The move preview and the landing outlines use the same
 // shapes, a little bigger, on the same centres.
 export const DOT = 16;
@@ -521,7 +521,7 @@ function build(win, ui, D) {
       h.hidden = !shown;
       h.dataset.pos = spot;
       h.setAttribute('aria-label', T('Nook'));
-      this.#ov.dataset.handle = kind; // hidden: the small dot's box, not drawn, so the swipe zone, the menus and the hold strip still have a place to start from
+      this.#ov.dataset.handle = kind; // hidden: the small dot's box, not drawn, so the hold zone, the menus and the hold strip still have a place to start from
       // the dot's tap zone (zone.js, lazy): a tap near it on nothing of the app's opens the nook
       if (kind === 'small' && live && !this.#tap) { const g = this.#gen; this.#tap = import('./zone.js').then(m => (g === this.#gen && this.isConnected ? m.tap(this, ui) : null)); }
       live && ui.mq('(hover:hover)') ? this.#idleOn() : this.#idleOff();

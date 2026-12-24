@@ -1,6 +1,6 @@
 // Nook's own menu (lazy): what belongs to the nook, never to the app, and the app cannot add to it.
 // Keyboard shortcuts (the keymap editor, only when nook has the keymap driver, the app has bindings
-// and there is a keyboard-class pointer), quick items, the menu layout (list or grid), move nook, the handle (small, large or hidden), swipe sensitivity and vibration
+// and there is a keyboard-class pointer), quick items, the menu layout (list or grid), move nook, the handle (small, large or hidden), the hold time and vibration
 // (touch), hold-key hints (keyboard), off, and reset for this app. Each preference is a `nook.*` preference.
 import {fillMenu} from '../../core/menu.js';
 import {focusTo} from '../../core/focus.js';
@@ -37,7 +37,7 @@ export function open(nook, view, {ui, at, from, back}) {
     '-',
     nook.movable && {label: T('Move nook'), icon: 'move', run: () => nook.open('move')},
     {label: T('Handle'), icon: 'nook', items: pick('handle', [['small', T('Small')], ['large', T('Large')], ['hidden', T('Hidden')]])},
-    touch && {label: T('Swipe sensitivity'), icon: 'speed', items: pick('sensitivity', [['gentle', T('Gentle')], ['normal', T('Normal')], ['quick', T('Quick')]])},
+    touch && {label: T('Hold time'), icon: 'timer', items: pick('sensitivity', [['quick', T('Short')], ['normal', T('Normal')], ['gentle', T('Long')]])},
     touch && 'vibrate' in ui.win.navigator && flip('haptics', 'Vibration', p.haptics),
     km && !touchOnly && flip('holdHints', 'Hints while holding a key', p.holdHints ?? km.configure().holdHints),
     nook.drivers.tutorial && {label: T('Show the tour'), icon: 'help', run: () => nook.tour()},
@@ -47,7 +47,7 @@ export function open(nook, view, {ui, at, from, back}) {
       if (await ui.confirm({title: T('Reset nook for this app?'), body: T('Every nook preference for this app goes back to its default.'), confirm: T('Reset'), danger: true})) nook.reset();
     }},
   ].filter(Boolean));
-  for (const b of menu.querySelectorAll(':scope x3-menu>[aria-checked]')) b.setAttribute('role', 'menuitemradio'); // Menu layout, Handle, Swipe sensitivity: one of several (Vibration and Hints stay checkboxes)
+  for (const b of menu.querySelectorAll(':scope x3-menu>[aria-checked]')) b.setAttribute('role', 'menuitemradio'); // Menu layout, Handle, Hold time: one of several (Vibration and Hints stay checkboxes)
   // a sheet covers the rows under it: its sub-sheets open on a press only, never as the pointer travels down the list
   for (const type of ['pointerover', 'pointermove']) menu.addEventListener(type, e => { if (menu.presentation === 'sheet' && e.pointerType !== 'touch' && !e.buttons) e.stopImmediatePropagation(); }, true);
   menu.addEventListener('x3-close', e => { if (e.target === menu) menu.remove(); }); // not a Side/Button submenu's close, which bubbles here

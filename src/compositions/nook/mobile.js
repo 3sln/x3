@@ -1,13 +1,12 @@
 // Nook's touch layer (lazy; the frame loads it when the device has any coarse pointer and attaches it with
-// `nook.use(attach)`). One gesture, owned through `ui.gesture.drag` on the handle (or claimed by the swipe zone, zone.js),
+// `nook.use(attach)`). One gesture, owned through `ui.gesture.drag` on the handle (or claimed by the hold zone, zone.js),
 // so nothing under the finger reacts and the click that follows is swallowed. Described for the bottom-right spot; every
-// spot mirrors it (`axesOf`: the rows run along `I`, back the way the swipe came, and `V`, up here, is away from the nook).
+// spot mirrors it (`axesOf`: the rows run along `I`, inward, and `V`, up here, is away from the nook).
 //
 //   tap                         -> the menu (the frame's own click; screen readers get the same)
-//   hold until the ring fills,  -> nook options, on release only; hold, then drag: move the nook (move.js)
-//   swipe diagonally toward the -> level 1, the QUICK row: clear of the finger (TH.clear), running inward from it, one fixed
-//     nook, then straight away     slot (TH.slotW) per item by distance; let go runs the one the finger is level with.
-//     from it                      No system gesture starts that way: back is a swipe in from the edge, a scroll is vertical
+//   hold still on the handle or -> level 1, the QUICK row, with a vibration: clear of the finger (TH.clear), running inward from
+//     its touch area (TH.hold ms), it, one fixed slot (TH.slotW) per item by distance; let go runs the one the finger is level
+//     then drag                    with. Any move before that is the page's or the system's (a scroll, back): nothing is held
 //   up on its first slot,       -> level 2, the GROUPS column, beside the finger; the row fades out. Letting go on it: the menu
 //     Groups (TH.turn)
 //   then inward on a group      -> level 3, that group's ITEMS as a row; the column fades out. When they do not fit the
@@ -16,42 +15,35 @@
 //     one-field control
 //
 // One way only: moving back past where the current level began (TH.back) cancels the whole gesture, and so does
-// letting go with nothing picked. The caption (and a polite status) names what the finger is on.
+// letting go with nothing picked (a hold that never slides). The caption (and a polite status) names what the finger is on.
 //
 // Going up on a slot counts from where the finger came onto it, and must be more up than along, so a thumb's rising arc
-// across the row opens nothing. Slots depend only on distance, so a blind flick picks what a slow
-// drag does. Everything renders into `nook.root`, in a manual popover (top layer). With `nook.trace = true`, each step
+// across the row opens nothing. Slots depend only on distance, so a quick
+// slide picks what a slow one does. Moving the nook is in its options (move.js), not a gesture. Everything renders into `nook.root`, in a manual popover (top layer). With `nook.trace = true`, each step
 // fires `x3-nook-trace` on the frame (what the recogniser decided).
 import {sheet} from '../../core/sheet.js';
 import {paramsOf, read} from '../adaptive-fields/schema.js';
 import {provideFast} from '../adaptive-fields/fast.js';
-import {inwardOf, NAMES} from './position.js';
+import {inwardOf} from './position.js';
 
 /**
- * Recogniser thresholds in CSS px / ms. `lo`, `hi`: the cone (degrees from horizontal) of the diagonal toward the nook; `clear`: how far
+ * Recogniser thresholds in CSS px / ms. `hold`: how long a press stays still (within `slop`) before it is the nook's, longer than Android
+ * lets a back swipe rest at the edge and shorter than its own long press; `clear`: how far
  * a row keeps from the finger; `slotW`: one slot; `originR`: the start of a level before its first slot; `turn`: travel across a level
  * that opens the next; `back`: travel past a level's start that cancels. The drag controls' own are `FAST` in adaptive-fields.
  */
-export const TH = {slop: 10, lo: 20, hi: 65, clear: 96, originR: 26, slotW: 56, turn: 40, back: 16, hold: 450, hyst: 6};
-/** Direction-lock distance per swipe sensitivity (the user's pref). */
-export const LOCK = {gentle: 26, normal: 16, quick: 10};
+export const TH = {slop: 10, clear: 96, originR: 26, slotW: 56, turn: 40, back: 16, hold: 320, hyst: 6};
+/** What the person's hold time (`nook.sensitivity`) adds to `TH.hold`, in ms. */
+export const HOLD = {quick: -60, normal: 0, gentle: 60};
 
 /* ---- geometry (DOM-free) ---- */
 /**
- * The gesture's axes at `spot` for a swipe toward the nook that went `dx`, `dy`: `I`, the way the rows run, and `V`, away from the nook.
- * Each is inward from the spot's edge; at an edge middle, where one of them is free, it is back the way the swipe came.
+ * The gesture's axes at `spot` for a press at (x, y) in a `w` by `h` viewport: `I`, the way the rows run, and `V`, away from the nook.
+ * Each is inward from the spot's edge; at an edge middle, where one of them is free, it is toward the side with more room.
  */
-export function axesOf(spot, dx, dy) {
+export function axesOf(spot, x, y, w, h) {
   const i = inwardOf(spot);
-  return {I: {x: i.x || (dx > 0 ? -1 : 1), y: 0}, V: {x: 0, y: i.y || (dy > 0 ? -1 : 1)}};
-}
-/**
- * Whether a movement `dx`, `dy` is the diagonal toward the nook at `spot`: within the cone, and outward on both axes. `to` is the way from
- * the press to the handle's mark: at an edge middle the swipe goes toward it along the edge.
- */
-export function towardAt(spot, dx, dy, to = {x: dx, y: dy}, slack = 0) {
-  const i = inwardOf(spot), a = Math.atan2(Math.abs(dy), Math.abs(dx)) * 180 / Math.PI, ok = (d, n, t) => (n ? d * n < 0 : d * t >= 0 || Math.abs(t) < TH.originR);
-  return a >= TH.lo - slack && a <= TH.hi + slack && ok(dx, i.x, to.x) && ok(dy, i.y, to.y);
+  return {I: {x: i.x || (x > w / 2 ? -1 : 1), y: 0}, V: {x: 0, y: i.y || (y < h / 2 ? 1 : -1)}};
 }
 /**
  * The slot under a distance `d` from a level's start: -1 before the first slot or past the last by more than half a slot (or past
@@ -75,8 +67,6 @@ const CSS = `
 .handle[data-zone]{pointer-events:none}.handle[data-zone]::before{pointer-events:auto}
 .ml{position:fixed;inset:0;inline-size:auto;block-size:auto;max-inline-size:none;max-block-size:none;margin:0;padding:calc(var(--x3-inset-top) + var(--x3-app-inset-top,0px)) calc(var(--x3-inset-right) + var(--x3-app-inset-right,0px)) calc(var(--x3-inset-bottom) + var(--x3-app-inset-bottom,0px)) calc(var(--x3-inset-left) + var(--x3-app-inset-left,0px));border:0;background:none;overflow:visible;pointer-events:none;color:var(--x3-fg);font:var(--x3-text-sm)/1.3 var(--x3-font-ui)}
 .ml>*{position:fixed;box-sizing:border-box}
-.ml .rg{inline-size:52px;block-size:52px;margin:-26px 0 0 -26px;border-radius:50%;border:3px solid var(--x3-accent);box-shadow:0 0 0 1px var(--x3-surface-float);opacity:0;transform:scale(.6);transition:opacity var(--x3-duration-2),transform calc(var(--x3-motion-scale,1)*${TH.hold - 120}ms) linear 120ms}
-.ml .rg[data-on]{opacity:1;transform:none}.ml .rg[data-held]{border-width:7px}
 @keyframes x3nk-in{from{opacity:0}}
 .ml .s{--x3-strip-radius:28px;--x3-strip-pad:4px;direction:ltr;display:flex;block-size:56px;margin-block-start:-28px;padding:var(--x3-strip-pad);border-radius:var(--x3-strip-radius);background:var(--x3-surface-float);box-shadow:var(--x3-elevation-float),0 0 0 1px var(--x3-line);animation:x3nk-in var(--x3-duration-2) var(--x3-ease-standard);transition:opacity var(--x3-duration-2) var(--x3-ease-standard)}
 .ml .s[data-v]{flex-direction:column;block-size:auto;inline-size:56px;margin:0 0 0 -28px}
@@ -100,7 +90,6 @@ const CSS = `
 @media (forced-colors:active){
 .ml .s,.ml .c,.ml .x3f-o,.ml .x3f-call{border:1px solid CanvasText;background:Canvas;color:CanvasText;box-shadow:none}
 .ml .i[data-hot]{forced-color-adjust:none;background:Highlight;color:HighlightText}
-.ml .rg{border-color:Highlight;box-shadow:none}
 .ml .x3f-g{forced-color-adjust:none;background:Canvas;border:2px solid CanvasText;box-shadow:none}
 .ml .x3f-g::after{content:"";position:absolute;inset:auto 0 0;block-size:var(--v);background:Highlight}}
 `;
@@ -113,7 +102,7 @@ export default function attach(nook) {
   const ui = uiOf(nook), win = ui.win, doc = ui.doc, T = (s, p) => nook.t(s, p), fl = nook.fields;
   let layer = null;
   const offs = [];
-  // swipe sensitivity and vibration are preferences; a touch layer attached on a device without a touch screen adds them
+  // the hold time and vibration are preferences; a touch layer attached on a device without a touch screen adds them
   const S = ui.prefs, add = ['sensitivity', 'haptics'].filter(k => !S.field(`nook.${k}`)).map(k => nook.preferenceDefs[k]);
   if (add.length) offs.push(S.define(add));
 
@@ -198,7 +187,7 @@ export default function attach(nook) {
     handle(h) {
       let G = null, swallow = -Infinity;
       const now = () => win.performance.now();
-      const lockAt = () => LOCK[nook.prefs.sensitivity] ?? LOCK.normal;
+      const holdMs = () => TH.hold + (HOLD[nook.prefs.sensitivity] ?? 0);
 
       function end(cancelled) {
         const g = G;
@@ -210,26 +199,12 @@ export default function attach(nook) {
         const [ox, oy] = origin();
         if (Math.abs(ox - g.hx) > 1 || Math.abs(oy - g.hy) > 1) cancelled = true;
         if (g.phase === 'level') finish(g, cancelled);
-        else if (g.phase === 'move') {
-          const sig = g.ix.signal;
-          g.mvp.then(() => { if (g.mv) (cancelled || !live(sig) ? g.mv.cancel() : g.mv.commit()); });
-        } else if (g.phase !== 'pressed') trace(g, {end: 'cancel'});
+        else if (g.phase !== 'pressed') trace(g, {end: 'cancel'});
         hide();
         g.ix.end();
       }
-      // the mark's centre (the box around it is bigger than what is drawn): where the hold ring grows
+      // the mark's centre (the box around it is bigger than what is drawn)
       const origin = () => { const r = (h.firstChild ?? h).getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; };
-
-      /* ---- move ---- */
-      // Held, then dragged: the nook's spots are outlined and the nearest one to the finger is lit; release places it there.
-      function startMove(g) {
-        g.mvp = import('./move.js').then(m => {
-          if (g.phase !== 'move') return;
-          g.mv = m.begin(nook, {ui, caption: p => T(NAMES[p]), onTarget: () => tick(g, 5)});
-          g.mv.at(g.x, g.y);
-          say(g.mv.target && T(NAMES[g.mv.target]), 0);
-        });
-      }
 
       /* ---- the levels ---- */
       // an item that asks: a preference's value, or a command with params (a toggle flips, a 2-option choice too)
@@ -279,7 +254,7 @@ export default function attach(nook) {
         layer.insertBefore(e, g.cap);
         if (!X) keep(e, bx);
         g.lv = {k, s, ax, n, grp, slots, els, el: e, c, line, sd, lo, hi, slot: -1, edge: room, skip: gs.length};
-        tick(g, g.lv.k === 'quick' ? 6 : 12);
+        tick(g, k === 'quick' ? 20 : 12); // the hold took: the one to feel
         trace(g, {open: k});
         nook.dispatchEvent(new win.CustomEvent('x3-nook-open', {bubbles: true, composed: true, detail: {view: k}})); // 'quick', 'groups' or 'items'
       }
@@ -389,75 +364,54 @@ export default function attach(nook) {
         // its tap presentation opens beside the slot, on the row's far side
         if (r?.expand) present(r.expand, {x: L.c(L.slot), y: L.line + L.sd * 28}, nOf({x: 0, y: L.sd}));
       }
-      // It went toward the nook and then away from it: the quick row, from where the way back crossed `lk` px (a flick reported in
-      // one move picks by geometry too).
-      function start(g, up, lk) {
-        const k = lk / up;
+      // Held still long enough: the quick row, from the finger.
+      function start(g) {
+        if (G !== g || g.phase !== 'pressed') return;
         g.phase = 'level';
         g.cap = el('div', 'c', show());
-        g.lv = null;
-        level(g, 'quick', {x: g.ex + (g.x - g.ex) * k, y: g.ey + (g.y - g.ey) * k}, g.I, nook.quick(), {n: g.V});
+        Object.assign(g, axesOf(nook.position, g.x, g.y, win.innerWidth, win.innerHeight));
+        level(g, 'quick', {x: g.x, y: g.y}, g.I, nook.quick(), {n: g.V});
+        tell(g);
       }
 
       /* ---- the gesture ---- */
       const cb = {
         onDown(e) {
-          if (nook.handle !== h) return;
-          // a swipe from the zone (zone.js) starts where the finger went down, as one on the handle does; only the handle has the hold
-          const [hx, hy] = origin(), zn = !!e.zone, x0 = e.clientX, y0 = e.clientY, ix = nook.interaction();
-          G = {ix, ptype: e.pointerType, zn, x0, y0, hx, hy, x: x0, y: y0, phase: 'pressed'};
+          // a mouse drags the handle to move the nook (desktop.js); it holds only where it stands for a finger (touch mode; the tests)
+          if (nook.handle !== h || (e.pointerType === 'mouse' && !nook.zoneMouse)) return;
+          const [hx, hy] = origin(), x0 = e.clientX, y0 = e.clientY, ix = nook.interaction();
+          G = {ix, ptype: e.pointerType, x0, y0, hx, hy, x: x0, y: y0, phase: 'pressed'};
           const g = G;
           g.t0 = now();
           for (const p of nook.root.querySelectorAll('.nf:popover-open')) p.hidePopover(); // a new gesture replaces the options or panel the last one left
-          ui.tooltips?.hide(); // a touch on the nook never names it: the options hold is the long-press here (and no tooltip beside the gesture)
+          ui.tooltips?.hide(); // a touch on the nook never names it: the hold is the long-press here (and no tooltip beside the gesture)
           quiet();
           ix.signal.addEventListener('abort', () => { if (G === g) abort(); });
-          if (!zn) {
-            const ring = at(el('div', 'rg', show()), hx, hy);
-            win.requestAnimationFrame(() => ring.toggleAttribute('data-on', G === g && g.phase === 'pressed'));
-            g.holdT = win.setTimeout(() => { if (G === g && g.phase === 'pressed') { g.held = true; ring.toggleAttribute('data-held', true); tick(g, 12); say(T('Let go for nook options, or drag to move the nook'), 0); } }, TH.hold);
-          }
           trace(g, {});
+          if (e.zone) start(g); // the zone waited (zone.js)
+          else g.holdT = win.setTimeout(start, holdMs(), g);
         },
+        onStart: () => !!G,
         onMove(e) {
           const g = G;
-          if (!g) return false;
+          if (!g) return;
           g.x = e.clientX; g.y = e.clientY;
-          if (g.phase === 'pressed' && !g.moved) {
-            g.moved = true;
-            win.clearTimeout(g.holdT);
-            hide();
-            if (g.held && nook.movable) { g.phase = 'move'; startMove(g); } // held, then dragged: move the nook
-            else g.held = false; // past the slop before the ring filled: never a hold
-          }
-          if (g.phase === 'move') { g.mv?.at(g.x, g.y); return; }
-          const dx = g.x - g.x0, dy = g.y - g.y0, d = Math.hypot(dx, dy), lk = lockAt(), way = slack => towardAt(nook.position, dx, dy, {x: g.hx - g.x0, y: g.hy - g.y0}, slack);
-          if (g.phase === 'pressed' && d >= lk) {
-            g.phase = way() ? 'toward' : 'void';
-            Object.assign(g, axesOf(nook.position, dx, dy), {ex: g.x, ey: g.y});
-          } else if (g.phase === 'toward') {
-            const up = (g.y - g.ey) * g.V.y; // back from the nearest it came (ex, ey)
-            if (up <= 0) { g.ex = g.x; g.ey = g.y; if (!way(15)) g.phase = 'void'; }
-            else if (up >= lk && up * 1.5 > Math.abs(g.x - g.ex)) start(g, up, lk);
-          }
+          if (g.phase === 'pressed') { g.phase = 'void'; win.clearTimeout(g.holdT); } // moved before the hold: not the nook's
           if (g.phase === 'level') step(g);
           const L = g.lv;
-          trace(g, {lift: L ? liftOf(g) : 0, target: L?.ctl?.target, value: L?.ctl?.value,
-            dist: Math.round(d), angle: Math.round(Math.atan2(Math.abs(dy), Math.abs(dx)) * 180 / Math.PI), ms: Math.round(now() - g.t0)});
-          return g.phase !== 'void'; // not the nook's: the zone gives the touch back to the page
+          trace(g, {lift: L ? liftOf(g) : 0, target: L?.ctl?.target, value: L?.ctl?.value, dist: Math.round(Math.hypot(g.x - g.x0, g.y - g.y0)), ms: Math.round(now() - g.t0)});
         },
         onEnd() { end(false); }, // core's claim swallows this release's click
         onCancel() { end(true); },
-        onTap() {
-          const g = G;
-          end(true); // not a swipe: the frame's click opens the menu, unless this was a hold
-          if (g?.held && live(g.ix.signal)) { swallow = now(); nook.open('options'); }
+        onTap() { // the frame's click opens the menu, unless this was a hold that never slid
+          if (G?.phase === 'level') swallow = now();
+          end(true);
         },
       };
       const drag = ui.gesture.drag(h, {threshold: TH.slop, ...cb});
-      const abort = () => { drag.abort(); zn?.abort(); }; // a swipe from the zone is ended the same way
-      // The swipe zone (zone.js, lazy): on by default (`swipe-zone="off"` turns it off, a number sets its radius), as a swipe toward the nook
-      // starts away from the handle. The handle's hit area then shrinks to what it shows (`data-zone`), so a tap beside it reaches the app.
+      const abort = () => { drag.abort(); zn?.abort(); }; // a hold in the zone is ended the same way
+      // The hold zone (zone.js, lazy): on by default (`swipe-zone="off"` leaves only the handle, a number sets a radius). The handle's hit
+      // area then shrinks to what it shows (`data-zone`), and zone.js decides whose a press beside it is.
       let zn = null, zp = null, off = false;
       const zoneSync = () => {
         const on = !off && nook.getAttribute('swipe-zone') !== 'off';
@@ -465,18 +419,18 @@ export default function attach(nook) {
         if (!on) { zn?.dispose(); zn = null; } else if (!zn && !zp) {
           zp = import('./zone.js').then(m => {
             zp = null;
-            if (!off && h.hasAttribute('data-zone') && !zn) zn = m.zone(nook, {win, h, origin, busy: () => !!G, cb, classify: (dx, dy, to) => towardAt(nook.position, dx, dy, to)});
+            if (!off && h.hasAttribute('data-zone') && !zn) zn = m.zone(nook, {win, h, busy: () => !!G, cb, hold: holdMs});
           });
         }
       };
       nook.addEventListener('x3-nook-change', zoneSync);
       zoneSync();
-      // The click after a hold is ours; so is the touch long-press contextmenu (options open on release, not on the timer).
+      // The click after a hold is ours; so is the platform's long press, which starts ours when it comes sooner.
       const click = e => { if (now() - swallow < 600) { swallow = -Infinity; e.preventDefault(); } };
-      const menu = e => { if (G && G.ptype !== 'mouse') { e.preventDefault(); e.stopImmediatePropagation(); } };
+      const menu = e => { if (G && G.ptype !== 'mouse') { start(G); e.preventDefault(); e.stopImmediatePropagation(); } };
       h.addEventListener('click', click, true);
       h.addEventListener('contextmenu', menu, true);
-      h.dataset.gestures = ''; // this layer takes every pointer here (the keyboard layer's mouse drag stands aside)
+      h.dataset.gestures = ''; // the touch layer is on
       // a resize or rotation mid-swipe: the nook has moved, so letting go runs nothing
       const resized = () => { if (G) abort(); };
       win.addEventListener('resize', resized);

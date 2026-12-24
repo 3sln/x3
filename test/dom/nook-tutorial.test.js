@@ -358,12 +358,12 @@ describe('nook tour: the steps', function () {
 
   it('the medium decides the steps, by input capability: touch gets the swipes, desktop the shortcuts', async () => {
     const t = await rig({kind: 'touch'});
-    expect(t.nook.drivers.tutorial.steps(t.f).map(s => s.id)).to.deep.equal(['tap', 'menu', 'across', 'turn', 'hold']);
+    expect(t.nook.drivers.tutorial.steps(t.f).map(s => s.id)).to.deep.equal(['tap', 'menu', 'across', 'turn', 'options']);
     const d = await rig({kind: 'desktop'});
     expect(d.nook.drivers.tutorial.steps(d.f).map(s => s.id)).to.deep.equal(['tap', 'menu', 'across', 'down', 'digits', 'find', 'move']);
     await t.f.setPref({handle: 'hidden'});
     await d.f.setPref({handle: 'hidden'});
-    expect(t.nook.drivers.tutorial.steps(t.f).map(s => s.id), 'a hidden handle: no tap or hold').to.deep.equal(['menu', 'across', 'turn']);
+    expect(t.nook.drivers.tutorial.steps(t.f).map(s => s.id), 'a hidden handle: no tap').to.deep.equal(['menu', 'across', 'turn', 'options']);
     expect(d.nook.drivers.tutorial.steps(d.f).map(s => s.id), 'a hidden handle: no click').to.deep.equal(['menu', 'across', 'down', 'digits', 'find', 'move']);
     await t.f.setPref({handle: undefined});
     await d.f.setPref({handle: undefined});
@@ -374,7 +374,7 @@ describe('nook tour: the steps', function () {
     expect(t.text()).to.match(/^Tap the nook/);
   });
 
-  it('touch: every step moves on by doing it: a tap opens the menu, a swipe toward the nook and away the quick row, up on Groups the groups, a hold the options', async () => {
+  it('touch: every step moves on by doing it: a tap opens the menu, a hold the quick row, up on Groups the groups', async () => {
     const r = await rig({kind: 'touch', touchLayer: true});
     await r.f.setPref({hinted: true});
     const done = r.f.tour();
@@ -384,7 +384,6 @@ describe('nook tour: the steps', function () {
     expect(r.q('.x3tour-finger'), 'a finger shows only on a gesture step').to.equal(null);
     const m = centre(r.f.handle.firstElementChild);
     // Real input crosses the runner between press and release or the first move.
-    // The explicit hold at the end uses the production duration.
     const shortPress = async (point, next, dx = 0) => {
       const hold = TH.hold;
       TH.hold = 60_000;
@@ -397,7 +396,7 @@ describe('nook tour: the steps', function () {
     expect(await until(() => /^Your quick items are on top/.test(r.text())), 'a tap opened the menu and the step moved on').to.equal(true);
     expect(r.q('[part=next]').textContent).to.equal('Got it');
     r.click('next');
-    expect(await until(() => /^Swipe diagonally toward/.test(r.text()))).to.equal(true);
+    expect(await until(() => /^Press and hold near/.test(r.text()))).to.equal(true);
     expect(r.menu().open).to.equal(false);
     await until(() => r.q('.x3tour-finger'));
     expect(r.q('.x3tour-finger'), 'the finger path loops').to.not.equal(null);
@@ -408,23 +407,21 @@ describe('nook tour: the steps', function () {
     btn.addEventListener('click', () => clicks++);
     await executeServerCommand('mouse', {type: 'click', x: 60, y: 40});
     expect(clicks, 'the tour blocks the app outside the hole').to.equal(0);
-    // the swipe for real: the step moves on as soon as the quick row opens, while the finger is still down
+    // the hold for real: the step moves on as soon as the quick row opens, while the finger is still down
     let at = await enter(input, p);
-    expect(await until(() => /^Do that again/.test(r.text())), 'the quick row opened and the step moved on').to.equal(true);
+    expect(await until(() => /^Hold again/.test(r.text())), 'the quick row opened and the step moved on').to.equal(true);
     await input('up', at.x, at.y);
     // again, onto Groups and up: the groups open and the step moves on (letting go on one opens the menu, which the next step shuts)
     await sleep(300);
     at = await enter(input, p);
     await input('move', at.x - 48, at.y);
     for (let i = 1; i <= 5; i++) await input('move', at.x - 48, at.y - i * 14);
-    expect(await until(() => /^Hold the nook/.test(r.text())), 'the groups opened and the step moved on').to.equal(true);
+    expect(await until(() => /^The nook options are here/.test(r.text())), 'the groups opened and the step moved on').to.equal(true);
     await input('up', at.x - 48, at.y - 5 * 14);
     await sleep(400);
     expect(r.f.trace, 'the tour never needs the gesture trace').to.equal(undefined);
-    // hold the handle until the ring fills, then let go: the nook options open and the tour is done
-    await input('down', m.x, m.y);
-    expect(await until(() => r.f.root.querySelector('.ml .rg[data-held]')), 'the hold ring filled').to.equal(true);
-    await input('up', m.x, m.y);
+    expect(r.menu().open, 'the menu is open at its options button').to.equal(true);
+    r.click('next');
     expect(await done).to.equal('done');
   });
 });
@@ -506,10 +503,10 @@ describe('nook tour: trial round 1', function () {
     expect(await until(r.showing)).to.equal(true);
     await frames(3);
     const m = centre(r.f.handle.firstElementChild);
-    expect(r.callout().getBoundingClientRect().bottom, 'clear of the handle and the swipe from it').to.be.below(m.y - 120);
+    expect(r.callout().getBoundingClientRect().bottom, 'clear of the handle and the row above the finger').to.be.below(m.y - 120);
     r.doc.documentElement.style.fontSize = '200%';
-    for (const id of ['across', 'hold']) {
-      if (id !== 'across') { r.f.tour(id); await until(() => r.showing() && /^Hold/.test(r.text())); }
+    for (const id of ['across', 'turn']) {
+      if (id !== 'across') { r.f.tour(id); await until(() => r.showing() && /^Hold again/.test(r.text())); }
       await frames(4);
       const c = r.callout().getBoundingClientRect(), line = r.q('.x3tour-line'), x = r.q('[part=end]').getBoundingClientRect();
       expect(c.left >= -1 && c.right <= 321 && c.top >= -1 && c.bottom <= 641, `${id}: on screen`).to.equal(true);

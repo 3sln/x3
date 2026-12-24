@@ -41,6 +41,7 @@ export function tutorial(options = {}) {
     const show = (...names) => names.flatMap(combos).map(c => showKeys(c, frame)).join(' / ');
     const allow = (...names) => { const list = names.flatMap(combos); return e => MODIFIER.test(e.key) || list.some(c => { try { return matches(c, e, env); } catch { return false; } }); };
     const menu = () => frame.root.querySelector('x3-popover.menu');
+    const bar = () => menu()?.querySelector('.pk > div')?.shadowRoot?.querySelector('.bar'); // the menu's header is its search field's row
     const menuOpen = () => !!menu()?.open;
     const mark = () => { const h = frame.handle, r = (h?.firstElementChild ?? h)?.getBoundingClientRect(); return r && {x: r.left + r.width / 2, y: r.top + r.height / 2}; };
     const part = el => el?.shadowRoot?.querySelector('[part=surface]') ?? el;
@@ -53,31 +54,31 @@ export function tutorial(options = {}) {
       if (t.quick) return () => menu()?.querySelectorAll('.qr .tile')[t.quick - 1];
       if (t.group) return () => [...(menu()?.querySelectorAll('.groups .gs') ?? [])].find(s => s.firstChild.textContent === t.group);
       if (t.menu) return () => part(menu());
-      if (t.search) return () => menu()?.querySelector('.find');
-      if (t.options) return () => menu()?.querySelector('.opt');
+      if (t.search) return bar;
+      if (t.options) return () => bar()?.querySelector('.opt');
       return () => frame.handle;
     };
-    /** A rectangle around the handle's mark as far as a swipe may start from it (the swipe zone, unless `off`). */
+    /** A rectangle around the handle's mark as far as a hold may be from it (its box, or the radius in `swipe-zone`). */
     const reach = () => {
       const c = mark(), h = frame.handle?.getBoundingClientRect(), v = frame.getAttribute('swipe-zone');
       if (!c || !h) return null;
-      const z = v === 'off' ? 0 : parseFloat(v) || Math.min(200, 0.45 * Math.min(win.innerWidth, win.innerHeight)); // zone.js `radiusFor`
+      const z = parseFloat(v) || 0;
       return {rect: z ? {left: c.x - z, top: c.y - z, right: c.x + z, bottom: c.y + z} : h};
     };
-    /** A point of the swipe, from the mark: `from` (where it starts), `away` (after the turn at the nook), `groups` (on up from Groups). */
-    const PATH = {from: [90, 90], away: [0, 130], groups: [80, 190]};
+    /** A point of the gesture, from the mark: `press` (where the finger holds), `over` (slid onto Groups), `slide` (along the row), `groups` (on up from Groups). */
+    const PATH = {press: [8, 8], over: [62, 8], slide: [150, 8], groups: [62, 90]};
     const along = kind => () => {
       const c = mark();
       if (!c) return null;
       const i = inwardOf(frame.position), sx = i.x || (c.x < win.innerWidth / 2 ? 1 : -1), sy = i.y || (c.y < win.innerHeight / 2 ? 1 : -1), [x, y] = PATH[kind];
       return {x: Math.max(8, Math.min(win.innerWidth - 8, c.x + sx * x)), y: Math.max(8, Math.min(win.innerHeight - 8, c.y + sy * y))};
     };
-    /** The swipe drawn: a finger going toward the nook, then an arrow away from it (and one more to open the groups). */
-    const toward = {from: along('from'), to: mark}, away = {type: 'arrow', from: mark, to: along('away')};
+    /** The gesture drawn: a finger that slides from where it held. */
+    const slide = to => ({from: along('press'), to: along(to)});
 
-    /** The room a swipe uses (its path and the row drawn clear of the finger): the callout stays out of it. */
-    const swipeBox = kind => () => {
-      const c = mark(), f = along('from')(), e = along(kind)();
+    /** The room the gesture uses (its path and the row drawn clear of the finger): the callout stays out of it. */
+    const holdBox = kind => () => {
+      const c = mark(), f = along('press')(), e = along(kind)();
       return c && f && e && {rect: {left: Math.min(c.x, f.x, e.x) - 120, top: Math.min(c.y, f.y, e.y) - 120, right: Math.max(c.x, f.x, e.x) + 120, bottom: Math.max(c.y, f.y, e.y) + 120}};
     };
     const listOpen = () => !!frame.root.querySelector('.kn:popover-open');
@@ -115,9 +116,9 @@ export function tutorial(options = {}) {
     const defaults = m => (m === 'touch' ? [
       {id: 'tap', target: {handle: true}, far: {handle: true}, text: () => T('Tap the nook to open the menu.'), listen: opened('menu')},
       {id: 'menu', target: {menu: true}, far: {handle: true}, placement: 'top', text: () => T('Your quick items are on top, everything else is in groups.'), advance: 'next'},
-      {id: 'across', target: reach, gesture: toward, annotations: [away], far: {handle: true}, avoid: [swipeBox('away')], text: () => T('Swipe diagonally toward the nook, then straight away from it, for your quick items.'), listen: opened('quick')},
-      {id: 'turn', target: reach, gesture: toward, annotations: [away, {type: 'arrow', from: along('away'), to: along('groups')}], far: {handle: true}, avoid: [swipeBox('groups')], text: () => T('Do that again, slide to Groups, then keep swiping away from the nook to open it.'), listen: opened('groups')},
-      {id: 'hold', target: reach, gesture: true, far: {handle: true}, text: () => T('Hold the nook for its options. Hold and drag to move it.'), listen: sig => Promise.race([opened('options')(sig), moved(sig)])},
+      {id: 'across', target: reach, gesture: slide('slide'), far: {handle: true}, avoid: [holdBox('slide')], text: () => T('Press and hold near the nook, then slide to a quick item.'), listen: opened('quick')},
+      {id: 'turn', target: reach, gesture: slide('over'), annotations: [{type: 'arrow', from: along('over'), to: along('groups')}], far: {handle: true}, avoid: [holdBox('groups')], text: () => T('Hold again, slide to Groups, then swipe away from the nook to open it.'), listen: opened('groups')},
+      {id: 'options', target: {menu: true}, annotations: [{type: 'ring', target: aim({options: true})}], far: {handle: true}, placement: 'top', text: () => T('The nook options are here: move the nook, or change how it works.'), advance: 'next'},
     ] : [
       {id: 'tap', target: {handle: true}, keys: allow('nook.menu'), text: () => T('Click the nook, or press {keys}, to open the menu.', {keys: show('nook.menu')}), listen: opened('menu')},
       {id: 'menu', target: {menu: true}, placement: 'left', text: () => T('Arrow keys move, typing searches, Escape closes.'), advance: 'next'},
@@ -129,8 +130,8 @@ export function tutorial(options = {}) {
     ]);
     /** The nook steps now: the built-in ones for the medium, then the app's (or what the app's `steps(defaults)` returns). */
     function list() {
-      // a hidden handle (`nook.handle`) cannot be pressed or held: its built-in tap and hold steps are left out (the menu step opens the menu itself)
-      const m = pick(ui), hid = frame.prefs?.handle === 'hidden', base = defaults(m).filter(s => !(hid && (s.id === 'tap' || s.id === 'hold'))).map(s => ({...s, medium: m}));
+      // a hidden handle (`nook.handle`) cannot be pressed: its built-in tap step is left out (the menu step opens the menu itself)
+      const m = pick(ui), hid = frame.prefs?.handle === 'hidden', base = defaults(m).filter(s => !(hid && s.id === 'tap')).map(s => ({...s, medium: m}));
       const mine = typeof options.steps === 'function' ? options.steps(base, {frame, medium: m}) : [...base, ...(options.steps ?? [])];
       const all = mine.flatMap(s => s);
       for (const {step, after, before} of extra) {
@@ -148,7 +149,7 @@ export function tutorial(options = {}) {
         cap: px => menu()?.style.setProperty('--x3nk-cap', `${Math.round(px)}px`)} : {}), ...rest, ...(listen ? {advance: listen} : {}), avoid: [...(rest.avoid ?? []), surfaces], target: t, ...(far ? {far: aim(far)} : {}), annotations: ann.length ? ann : undefined,
         async before(ctx) {
           if (inMenu) { if (!menuOpen()) await frame.open('menu'); } else {
-            // a step that is not about the menu keeps it shut: a swipe that let go on a group opens it a moment after the step began
+            // a step that is not about the menu keeps it shut: a finger that let go on a group opens it a moment after the step began
             frame.close();
             if (!listen?.menu) frame.addEventListener('x3-nook-open', e => e.detail?.view === 'menu' && win.setTimeout(() => frame.close()), {signal: ctx.signal});
           }
