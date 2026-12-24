@@ -1608,8 +1608,19 @@ describe('preferences and fields demos: trial round 2 (P5.34)', () => {
     expect(f.bottom, 'the frame is partly under the fold').to.be.above(innerHeight);
     expect(f.top + r.bottom * sc, 'the trigger itself is visible').to.be.below(innerHeight);
     const y0 = scrollY;
-    await tap({getBoundingClientRect: () => ({left: f.left + r.left * sc, top: f.top + r.top * sc, width: r.width * sc, height: r.height * sc})});
-    expect(await until(() => sel.open, 2000), 'the first tap opened it').to.equal(true);
+    // the trigger where it is on the page now (through the device's scale), once it has held still for two frames
+    const where = () => { const t = trig.getBoundingClientRect(), fb = fr(), s = k(); return {left: fb.left + t.left * s, top: fb.top + t.top * s, width: t.width * s, height: t.height * s}; };
+    let was = '', still = 0;
+    for (const t0 = performance.now(); still < 2 && performance.now() - t0 < 2000;) { await frame(); const now = JSON.stringify(where()); still = now === was ? still + 1 : 0; was = now; }
+    expect(still, 'the trigger holds still').to.equal(2);
+    const seen = [], log = e => seen.push(`${e.type}:${e.composedPath()[0]?.className || e.composedPath()[0]?.localName}`);
+    for (const t of ['pointerdown', 'pointerup', 'click']) a.doc.addEventListener(t, log, {capture: true});
+    const aim = where();
+    await tap({getBoundingClientRect: where});
+    const opened = await until(() => sel.open, 2000);
+    // a miss: where the trigger was aimed at and is now, the page's scroll, what got the press and what is under the point
+    const why = () => { const now = where(), px = aim.left + Math.min(aim.width / 2, 12), py = aim.top + aim.height / 2; return JSON.stringify({aim: [aim.left, aim.top].map(Math.round), now: [now.left, now.top].map(Math.round), scale: [sc, k()], scrollY: [y0, scrollY], innerScroll: a.doc.scrollingElement.scrollTop, under: document.elementFromPoint(px, py)?.localName, events: seen}); };
+    expect(opened, `the first tap opened it ${opened ? '' : why()}`).to.equal(true);
     await sleep(500);
     const pop = sel.shadowRoot.querySelector('x3-popover'), pr = pop.getBoundingClientRect(), f2 = fr();
     expect(f2.top + pr.bottom * sc, 'the popup is whole on screen').to.be.at.most(innerHeight + 1);
