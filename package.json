@@ -1,6 +1,6 @@
 {
   "name": "@3sln/x3",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "type": "module",
   "description": "Design system, styling runtime and custom elements for 3sln apps.",
   "license": "MIT",

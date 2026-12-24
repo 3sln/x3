@@ -11,8 +11,8 @@ Rules for every contributor, human or agent:
   `D###` in DEVLOG, and continue. Big decisions get a sign-off box
   (`- [ ] **Signed off** (@raystubbs)`), never pre-ticked. Only pivotal
   decisions block: mark the item `[!]` with "needs maintainer". Pivotal means:
-  making the repo public or publishing to npm (the repo stays **private**
-  until the maintainer has seen the deck demo), any change to another repo
+  releasing (a new `version` in `package.json` on `main` publishes to npm by
+  itself; the repo is public), any change to another repo
   (moving the storia player source out of storia, deprecating the standalone
   nook repo, migrating an app), and licence changes.
 * **The deck is the documentation.** Cards in `deck/` are canonical and must

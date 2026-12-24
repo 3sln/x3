@@ -17,8 +17,8 @@ decisions do not block work, but they must be written down. Sign-off boxes are
 the maintainer's (@raystubbs) and are never pre-ticked.
 
 **What blocks.** Nothing but pivotal decisions, marked `[!] needs maintainer`:
-making the repo public or publishing to npm (private until the maintainer has
-seen the deck demo), changes to other repos (moving the storia player source,
+releasing (a new `version` in `package.json` on `main` publishes to npm by
+itself; the repo is public since 2026-12-24), changes to other repos (moving the storia player source,
 deprecating the standalone nook repo, migrating apps), licence changes.
 Everything else: decide, record, continue. Working rules: `AGENTS.md`.
 
@@ -1829,14 +1829,14 @@ Plan: `.claude/coord/briefs/audiobook-plan.md` (local).
     3.00/3, toolbar 3.08/3.1, media 4.08/4.2, search 3.41/6. `bun run build` ok (31 cards).
   - Found upstream: none.
 - [!] **P5.2 — Deck demo review with the maintainer.** Needs maintainer.
-- [!] **P5.3 — Make 3sln/ui public; publish `@3sln/ui`, `@3sln/audiobook`.**
-  Needs maintainer, after P5.2.
+- [x] **P5.3 — Make 3sln/x3 public; publish `@3sln/x3`.** Done by the maintainer, 2026-12-24 (`@3sln/audiobook` moved
+  to 3sln/wme). 0.1.0 is commit 4b8ebb3, published by hand.
 - [ ] **P5.3b — Publish CI.** Maintainer request (2026-12-24): publish `@3sln/x3` to npm when its version changes, by
   trusted publishing; the first publish by hand (D649). *Done when* the workflow has published a version.
   - **Built:** `.github/workflows/test.yml` (lint, sizes, Node, Bun; Chromium and Firefox as parallel jobs) and
     `publish.yml`; `packages/x3` is no longer `private`, is 0.1.0, and has its own README and LICENSE (npm packs neither
     from the repo root). Steps: "Releasing" in CONTRIBUTING.md.
-  - **Left:** the maintainer's first publish and the trusted publisher on npmjs.com, then a release through the workflow.
+  - **Left:** 0.1.1 is the first release through the workflow; tick this when it is on npm.
 - [x] **P5.3c — One package at the root.** Maintainer request (2026-12-24): no monorepo for one package (D650).
   `src`, `test`, `scripts`, `LICENSES` and the configs moved up unchanged; every script runs from the root.
   - **Siblings to update (not touched):** plume (`packages/plume.studio/build.js`, `check/browser.js`), wme (AGENTS.md,
@@ -8475,7 +8475,7 @@ tests and Firefox passed 1,927 with 25 skips. Both had zero failures.
 (Recorded in the P5.118 item block.)
 
 ### D649 — P5.3b: a version bump on main publishes to npm
-**Decision**: (the maintainer's request, 2026-12-24) a push to main that changes `version` in `packages/x3/package.json` publishes `@3sln/x3` by npm trusted publishing (`.github/workflows/publish.yml`), after `test.yml` passes. Whether a version is new is asked of npm, not of the parent commit: a bump in the middle of a push counts, and a failed run can be repeated. The tag and GitHub release are made after the publish. No provenance while the repository is private. The first version is 0.1.0, published by hand.
+**Decision**: (the maintainer's request, 2026-12-24) a push to main that changes `version` in `packages/x3/package.json` publishes `@3sln/x3` by npm trusted publishing (`.github/workflows/publish.yml`), after `test.yml` passes. Whether a version is new is asked of npm, not of the parent commit: a bump in the middle of a push counts, and a failed run can be repeated. The tag and GitHub release are made after the publish. npm adds provenance, since the repository is public. The first version, 0.1.0, was published by hand.
 **Alternatives**: dodo's flow (the bump drafts a GitHub release, and publishing the draft publishes the package): a second manual step, where dodo's own 0.2.0 still waits.
 (Recorded in the P5.3b item block.)
 

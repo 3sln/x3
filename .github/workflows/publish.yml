@@ -89,8 +89,7 @@ jobs:
           node-version: 24
           package-manager-cache: false
 
-      # No --provenance: it needs a public repository. Once this one is public,
-      # npm adds provenance to trusted publishes by itself.
+      # No --provenance: npm adds it to trusted publishes from a public repository.
       - name: Publish
         env:
           VERSION: ${{ needs.version.outputs.version }}
