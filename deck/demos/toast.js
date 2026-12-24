@@ -2,7 +2,8 @@ import {adopt} from './adopt.js';
 import * as toast from '@3sln/x3/toast';
 
 // A notes list: Save confirms with a toast that leaves by itself, Delete removes the note at once and
-// offers Undo instead of asking first, and a failed save keeps its error up with a Retry action.
+// offers Undo instead of asking first, and a failed save keeps its error up with a Retry action. With Slow, Save says
+// Saving… first and updates that toast; dismiss it meanwhile and the result comes as a new one.
 export default driver => {
   driver.panel('Notes', (container, signal) => {
     const ui = adopt(container), toaster = toast.install(ui);
@@ -20,7 +21,8 @@ export default driver => {
         <ul id="notes" aria-label="Notes"></ul>
         <textarea id="body" rows="2" aria-label="New note">Pick up the dry cleaning</textarea>
         <div class="row"><button class="x3-primary" id="save">Save</button>
-          <label><input type="checkbox" id="offline"> Offline</label></div>
+          <label><input type="checkbox" id="offline"> Offline</label>
+          <label><input type="checkbox" id="slow"> Slow</label></div>
       </div>`;
     container.append(app);
     const $ = s => app.querySelector(s);
@@ -42,14 +44,19 @@ export default driver => {
       }});
     }
     function save() {
+      if (!$('#slow').checked) return finish((...a) => toaster.show(...a));
+      const saving = toaster.show('Saving…', {timeout: 0});
+      setTimeout(() => { if (!signal.aborted) finish(saving.update); }, 2500);
+    }
+    function finish(say) {
       if ($('#offline').checked) {
-        toaster.show('Could not save: you are offline', {kind: 'error', timeout: 0, action: {label: 'Retry', run: save}});
+        say('Could not save: you are offline', {kind: 'error', timeout: 0, action: {label: 'Retry', run: save}});
         return;
       }
       notes.unshift($('#body').value.trim() || 'Untitled note');
       $('#body').value = '';
       paint();
-      toaster.show('Note saved', {kind: 'success'});
+      say('Note saved', {kind: 'success'});
     }
     $('#save').addEventListener('click', save, {signal});
     paint();

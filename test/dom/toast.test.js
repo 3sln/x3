@@ -1,5 +1,5 @@
 import {expect} from 'chai';
-import {executeServerCommand} from '@web/test-runner-commands';
+import {executeServerCommand, sendKeys} from '@web/test-runner-commands';
 import {install} from '../../src/core/install.js';
 import {i18n} from '../../src/core/i18n.js';
 import {anchors} from '../../src/internal/anchors.js';
@@ -114,7 +114,166 @@ describe('@3sln/x3/toast', () => {
     expect(toaster.region.shadowRoot.querySelector('.list').getAttribute('aria-label')).to.equal('Notificaciones');
   });
 
-  it('times out by default (longer with an action), 0 persists with a labelled dismiss button', async () => {
+  it('every toast ends in an ✕ that dismisses it at once: plain, with an action (which does not run), with Undo', async () => {
+    let ran = 0, closed = 0;
+    const onClose = () => closed++;
+    toaster.show('Plain', {onClose});
+    toaster.show('Action', {action: {label: 'View', run: () => ran++}, onClose});
+    toaster.show('Undo', {undo: () => ran++, onClose});
+    await until(() => texts().length === 3);
+    for (const el of items()) {
+      const x = [...el.querySelectorAll('button')].at(-1);
+      expect(x, 'last in the toast').to.equal(el.lastElementChild);
+      expect(x.getAttribute('aria-label')).to.equal('Dismiss');
+      x.click();
+    }
+    expect(await until(() => items().length === 0)).to.equal(true);
+    expect(closed).to.equal(3);
+    expect(ran, 'dismissing is not the action').to.equal(0);
+  });
+
+  describe('update', () => {
+    const buttons = el => [...el.querySelectorAll('button')].map(b => b.textContent || b.getAttribute('aria-label'));
+
+    it('changes the toast in place while it shows: words, kind, action and its own time', async () => {
+      let ran = 0, closed = 0;
+      const h = toaster.show('Saving…', {timeout: 0, onClose: () => closed++});
+      await until(() => texts().length === 1);
+      const el = items()[0];
+      h.update('Could not save', {kind: 'error', timeout: 0, action: {label: 'Retry', run: () => ran++}});
+      expect(items()).to.deep.equal([el]);
+      expect(texts()).to.deep.equal(['Could not save']);
+      expect(el.dataset.kind).to.equal('error');
+      expect(buttons(el)).to.deep.equal(['Retry', 'Dismiss']);
+      h.update('Saved', {timeout: 60});
+      expect(items()).to.deep.equal([el]);
+      expect(buttons(el), 'the action was the old state’s').to.deep.equal(['Dismiss']);
+      expect(closed, 'the same toast all along').to.equal(0);
+      expect(await until(() => items().length === 0), 'the new state times out').to.equal(true);
+      expect(closed).to.equal(1);
+      expect(ran).to.equal(0);
+    });
+
+    it('once dismissed, the next state is a new toast, and later ones change that one', async () => {
+      const h = toaster.show('Saving…', {timeout: 0});
+      await until(() => texts().length === 1);
+      const first = items()[0];
+      first.querySelector('button').click();
+      expect(await until(() => !first.isConnected)).to.equal(true);
+      h.update('Almost there', {timeout: 0});
+      expect(await until(() => texts().length === 1)).to.equal(true);
+      const second = items()[0];
+      expect(second).to.not.equal(first);
+      h.update('Saved', {timeout: 0});
+      expect(items()).to.deep.equal([second]);
+      expect(texts()).to.deep.equal(['Saved']);
+      h();
+      expect(items().length, 'the handle dismisses the one that shows').to.equal(0);
+    });
+
+    it('a toast that timed out comes back too, also while it is still fading', async () => {
+      const h = toaster.show('Saving…', {timeout: 0});
+      await until(() => texts().length === 1);
+      h();
+      h.update('Saved', {timeout: 0});
+      expect(await until(() => texts().length === 1)).to.equal(true);
+      await sleep(300);
+      expect(texts(), 'the fading one does not take it along').to.deep.equal(['Saved']);
+      expect(toaster.region.matches(':popover-open')).to.equal(true);
+    });
+
+    it('focus on an action the new state lacks moves to the ✕; Undo comes and goes with Mod+Z', async () => {
+      let undone = 0;
+      const h = toaster.show('Deleted', {timeout: 0, undo: () => undone++});
+      await until(() => texts().length === 1);
+      const [undo, x] = items()[0].querySelectorAll('button');
+      undo.focus();
+      h.update('Deleted for good', {timeout: 0});
+      expect(toaster.region.shadowRoot.activeElement).to.equal(x);
+      await sendKeys({press: 'Control+z'});
+      await sendKeys({press: 'Meta+z'});
+      expect(undone, 'nothing left to undo').to.equal(0);
+      h.update('Moved', {timeout: 0, undo: () => undone++});
+      items()[0].querySelector('button').click();
+      expect(undone).to.equal(1);
+    });
+  });
+
+  describe('long text', () => {
+    const long = 'The connection dropped while the note was on its way. '.repeat(6);
+    const rects = el => { const [msg, ...bs] = el.children; return [el, msg, ...bs].map(e => e.getBoundingClientRect()); };
+
+    it('becomes a box: the text at full width, the action and the ✕ in a row beneath; short text stays one row', async () => {
+      for (const dir of ['ltr', 'rtl']) {
+        document.documentElement.dir = dir;
+        cleanups.push(() => document.documentElement.removeAttribute('dir'));
+        toaster.show(long, {timeout: 0, action: {label: 'Retry', run() {}}});
+        toaster.show('Short', {timeout: 0, action: {label: 'Retry', run() {}}});
+        await until(() => texts().length === 2);
+        await frames(4);
+        const [box, row] = items();
+        const [t, msg, act, x] = rects(box);
+        const start = r => dir === 'rtl' ? t.right - r.right : r.left - t.left, end = r => dir === 'rtl' ? r.left - t.left : t.right - r.right;
+        expect(x.top, `${dir}: the ✕ beneath the text`).to.be.at.least(msg.bottom - 1);
+        expect(end(x), `${dir}: the ✕ last, at the end`).to.be.below(12);
+        expect(end(act), `${dir}: the action before it`).to.be.at.least(end(x) + x.width);
+        expect(act.top + act.height / 2, `${dir}: in one row`).to.be.closeTo(x.top + x.height / 2, 2);
+        expect(end(msg), `${dir}: no margin beside the text`).to.be.below(12);
+        expect(act.top, `${dir}: the action beneath the text`).to.be.at.least(msg.bottom - 1);
+        expect(start(msg), `${dir}: the text's room at the start`).to.be.closeTo(16, 1);
+        const [, m2, a2, x2] = rects(row);
+        const mid = r => r.top + r.height / 2;
+        expect(mid(a2)).to.be.closeTo(mid(m2), 2);
+        expect(mid(x2)).to.be.closeTo(mid(m2), 2);
+        toaster.clear();
+        await until(() => items().length === 0);
+        await sleep(200);
+      }
+    });
+
+    it('follows an update both ways', async () => {
+      const h = toaster.show('Saving…', {timeout: 0});
+      await until(() => texts().length === 1);
+      await frames(4);
+      const height = () => items()[0].getBoundingClientRect().height, one = height();
+      h.update(long, {timeout: 0});
+      await frames(4);
+      const [t, msg, x] = rects(items()[0]);
+      expect(t.height).to.be.greaterThan(one * 1.5);
+      expect(x.top).to.be.at.least(msg.bottom - 1);
+      h.update('Saved', {timeout: 0});
+      await frames(4);
+      expect(height()).to.be.closeTo(one, 1);
+    });
+
+    it('even an endless message keeps its ✕ and action on screen', async () => {
+      toaster.show(long.repeat(20), {timeout: 0, action: {label: 'Retry', run() {}}});
+      await until(() => texts().length === 1);
+      await frames(4);
+      for (const b of items()[0].querySelectorAll('button')) {
+        const r = b.getBoundingClientRect();
+        expect(r.top).to.be.at.least(0);
+        expect(r.bottom).to.be.at.most(innerHeight);
+      }
+    });
+  });
+
+  it('F6 reaches the ✕ of a toast with no action, and focus goes back when it is dismissed', async () => {
+    const b = document.createElement('button');
+    document.body.append(b);
+    made.push(b);
+    b.focus();
+    toaster.show('Plain');
+    await until(() => texts().length === 1);
+    await sendKeys({press: 'F6'});
+    const x = items()[0].querySelector('button');
+    expect(await until(() => toaster.region.shadowRoot.activeElement === x), 'the ✕ has focus').to.equal(true);
+    await sendKeys({press: 'Enter'});
+    expect(await until(() => items().length === 0)).to.equal(true);
+    expect(document.activeElement).to.equal(b);
+  });
+
+  it('times out by default (longer with an action), 0 persists until dismissed', async () => {
     toaster.show('Quick', {timeout: 60});
     toaster.show('Sticky', {timeout: 0});
     await until(() => texts().length === 2);

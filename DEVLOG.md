@@ -1831,12 +1831,12 @@ Plan: `.claude/coord/briefs/audiobook-plan.md` (local).
 - [!] **P5.2 — Deck demo review with the maintainer.** Needs maintainer.
 - [x] **P5.3 — Make 3sln/x3 public; publish `@3sln/x3`.** Done by the maintainer, 2026-12-24 (`@3sln/audiobook` moved
   to 3sln/wme). 0.1.0 is commit 4b8ebb3, published by hand.
-- [ ] **P5.3b — Publish CI.** Maintainer request (2026-12-24): publish `@3sln/x3` to npm when its version changes, by
+- [x] **P5.3b — Publish CI.** Maintainer request (2026-12-24): publish `@3sln/x3` to npm when its version changes, by
   trusted publishing; the first publish by hand (D649). *Done when* the workflow has published a version.
   - **Built:** `.github/workflows/test.yml` (lint, sizes, Node, Bun; Chromium and Firefox as parallel jobs) and
     `publish.yml`; `packages/x3` is no longer `private`, is 0.1.0, and has its own README and LICENSE (npm packs neither
     from the repo root). Steps: "Releasing" in CONTRIBUTING.md.
-  - **Left:** 0.1.1 is the first release through the workflow; tick this when it is on npm.
+  - **Done:** 0.1.1 is the first release through the workflow (commit e627349), with provenance.
 - [x] **P5.3c — One package at the root.** Maintainer request (2026-12-24): no monorepo for one package (D650).
   `src`, `test`, `scripts`, `LICENSES` and the configs moved up unchanged; every script runs from the root.
   - **Siblings to update (not touched):** plume (`packages/plume.studio/build.js`, `check/browser.js`), wme (AGENTS.md,
@@ -5136,6 +5136,10 @@ go-ahead.
   - **Decision (D648):**  budget: `@3sln/x3/feedback` form and capture toolbar 11.14 -> 11.22 KB (11,214 B, about +80: the edit count and the merge). **Alternatives:** making the form read-only until the account's draft loads (a visible state for what is usually a few milliseconds, and `busy` already means a send or a pick); the loaded draft replacing the early edits (what lost them).
   - **Gates:** `bun run lint` ok; `bun run size` ok; `bun run build` ok (42 cards); node 455 passed, Bun 455 passed; DOM Chromium 2259 passed, 0 failed; Firefox 2231 passed, 0 failed, 25 skipped (79 files each), exit 0, with other agents' DOM suites on the machine (load average about 150). The first full run, before the `app-context-flags` fix, had that one Firefox failure and nothing else.
   - **Not done:** WebKit (unavailable locally). The same window exists on a focus or an open (`sync()`): an edit made while another tab's newer draft loads is replaced by it; left as is (that path shows another tab's change on purpose).
+- [x] **P5.119 Every toast can be dismissed.** Maintainer request (2026-12-24): an ✕ at the end of every toast, not a
+  worded button, so a toast never forces itself over other UI (D652). `update()` on
+  what `show()` returns: in place while the toast shows, a new toast once it was dismissed (D653). Long text
+  makes the toast a box (D654). `toast.md` updated; tests in `toast.test.js`.
 - [!] **P6.1 — storia** (SSR, publisher themes, player). Needs maintainer.
 
 - [!] **P6.2 — tomo** (tab bar + nook "More" cell, player). Needs maintainer.
@@ -8488,6 +8492,21 @@ tests and Firefox passed 1,927 with 25 skips. Both had zero failures.
 **Decision**: `x3-lock` hides the page's overflow, and `scrollbar-gutter: stable` comes only with `x3-bar`, set when the page had a scrollbar as the lock began. Before, a page that did not scroll gained an empty strip (15 px in Chromium on Linux) when a dialog or sheet opened: it shifted, and sheets stopped short of the edge. macOS never showed it: its scrollbars float. Budgets: core 47.75 -> 47.81 KB (47,801 B), `@3sln/x3/ssr` 30.51 -> 30.52 KB (30,518 B), page kit 16.59 -> 16.63 KB (16,623 B).
 **Alternatives**: no gutter at all (a page that scrolls shifts); hiding scrollbars in the tests (hides the bug).
 (Recorded in the P5.3d item block.)
+
+### D652 — P5.119: every toast has an ✕
+**Decision**: (the maintainer's request, 2026-12-24) every toast ends in the ✕ named "Dismiss" that only toasts with `timeout: 0` had, so none can keep covering other UI. It never runs the action. F6 moves focus to the newest toast's action, or to its ✕ when it has none (F6 did nothing for those). Budgets: with D653.
+**Alternatives**: a worded Dismiss button (competes with Undo); swipe only (nobody sees it, and it needs touch).
+(Recorded in the P5.119 item block.)
+
+### D653 — P5.119: a toast can be updated; a dismissed one comes back with its next state
+**Decision**: (the maintainer's request, 2026-12-24) the function `show()` returns has `update(message, options)`, for work whose toast changes (Saving… to Saved). While the toast shows it changes in place; once it is gone, dismissed or timed out, the new state is a new toast, which later updates and the handle then act on. Options are the new state's own; only `onClose` is kept while the same toast shows. After the toaster's `dispose()` an update does nothing. Budgets: with D654.
+**Alternatives**: an `id` option on `show` (the app must invent and keep ids); respecting the dismissal (the person never learns that the save failed).
+(Recorded in the P5.119 item block.)
+
+### D654 — P5.119: a toast with long text is a box
+**Decision**: (the maintainer's request, 2026-12-24) when a toast's text needs more than two lines beside its buttons, it becomes a box: the text at full width, the action and the ✕ in one row beneath it, at the end. Measured on the row layout, on show, on an update and when the room changes, so it follows the window, the language and the text size, and cannot flip back and forth. The text scrolls past half the window's height, so the ✕ stays on screen. The order is the row's: the action, then the ✕. Also fixed: in right-to-left text the wide padding was at the wrong end. Budgets for D652-D654: `@3sln/x3/toast` 3.62 -> 3.88 KB (3,872 B), page kit 16.63 -> 16.9 KB (16,897 B).
+**Alternatives**: the ✕ in the top corner (tried: it leaves an empty margin beside all of the text); a character count (wrong for every width and script); an option (every caller would have to guess).
+(Recorded in the P5.119 item block.)
 
 ---
 
