@@ -352,14 +352,17 @@ describe('select: touch', () => {
       await executeServerCommand('touch', {type: 'down', id: 1, x, y});
       for (let i = 1; i <= 8; i++) await executeServerCommand('touch', {type: 'move', id: 1, x, y: y - i * 25});
       await executeServerCommand('touch', {type: 'up', id: 1, x, y: y - 200});
+      // the flick glides on after the finger lifts, for longer on Linux: a tap on a gliding list only stops it
+      let last = -1;
       await sleep(150);
+      for (let i = 0; i < 40 && surface.scrollTop !== last; i++) { last = surface.scrollTop; await sleep(100); }
       expect(surface.scrollTop, 'the list scrolled').to.be.greaterThan(40);
       expect(el.open, 'a scroll chose nothing and did not close').to.equal(true);
       expect(ev).to.deep.equal([]);
     }
     const s = surface.getBoundingClientRect(), shown = rows(el).find(r => { const b = r.getBoundingClientRect(); return r.getAttribute('aria-selected') === 'false' && b.top > s.top + 40 && b.bottom < s.bottom - 10; });
     await tap(shown ?? rows(el)[2]);
-    expect(await until(() => !el.open)).to.equal(true);
+    expect(await until(() => !el.open), 'a tap on a row chooses and closes').to.equal(true);
     expect(ev).to.deep.equal(['input', 'change']);
   });
 });

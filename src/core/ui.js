@@ -90,8 +90,14 @@ function build(doc, options, extend) {
     import('./touch-mode.js').then(m => ui.disposed || disposers.push(m.fingers(doc))); // lazy: only a phone demo or a kiosk
   }
   // While a modal or a sheet is open the page behind it does not scroll (a swipe on the scrim moves nothing).
-  ui.layers.addEventListener('change', () => doc.documentElement.classList.toggle('x3-lock', ui.layers.all.some(e => e.modal || e.el.presentation === 'sheet')));
-  disposers.push(() => doc.documentElement.classList.remove('x3-lock'));
+  // Its scrollbar's room stays (nothing shifts), but only if it had one: a page that did not scroll must not gain a strip.
+  const lock = doc.documentElement.classList;
+  ui.layers.addEventListener('change', () => {
+    const on = ui.layers.all.some(e => e.modal || e.el.presentation === 'sheet');
+    if (on && !lock.contains('x3-lock')) lock.toggle('x3-bar', win.innerWidth > doc.documentElement.clientWidth);
+    lock.toggle('x3-lock', on);
+  });
+  disposers.push(() => lock.remove('x3-lock', 'x3-bar'));
 
   for (const f of options.fonts ?? []) {
     try { const face = new win.FontFace(f.family, f.src, f.descriptors); doc.fonts.add(face); face.load().catch(() => {}); } catch { /* bad font: skip */ }

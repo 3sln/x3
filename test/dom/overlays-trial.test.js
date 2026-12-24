@@ -351,6 +351,25 @@ describe('trial: scroll lock (phone-scroll-behind-scrim)', () => {
     await frames();
     expect(document.documentElement.classList.contains('x3-lock'), 'an anchored popover does not lock').to.equal(false);
   });
+
+  it('the scroll lock never moves the page: it keeps room for a scrollbar only where there was one', async () => {
+    const root = document.documentElement, tall = document.createElement('div');
+    for (const height of ['0px', '300vh']) {
+      tall.style.height = height;
+      document.body.append(tall);
+      const width = root.clientWidth, bar = innerWidth > width; // no bar on macOS, whose scrollbars float over the page
+      const d = document.createElement('dialog');
+      document.body.append(d);
+      ui.dialog(d).show({presentation: 'dialog'});
+      await until(() => root.classList.contains('x3-lock'));
+      expect(getComputedStyle(root).scrollbarGutter, `${height}: room kept`).to.equal(bar ? 'stable' : 'auto');
+      expect(document.body.getBoundingClientRect().width, `${height}: the page keeps its width`).to.be.closeTo(width - 2 * parseFloat(getComputedStyle(document.body).marginLeft), 1);
+      d.close();
+      await until(() => !root.classList.contains('x3-lock'));
+      d.remove();
+      tall.remove();
+    }
+  });
 });
 
 describe('trial: dialogs and confirm (D4, D9, phone-dialog-actions-not-thumb, design-dark-secondary-on-modal)', () => {

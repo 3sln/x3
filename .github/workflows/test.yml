@@ -50,7 +50,7 @@ jobs:
         run: bun run size
 
   dom:
-    name: DOM (${{ matrix.browser }})
+    name: DOM (${{ matrix.browser }}, ${{ matrix.half }}/2)
     runs-on: ubuntu-latest
     timeout-minutes: 45
     strategy:
@@ -59,6 +59,7 @@ jobs:
         browser:
           - chromium
           - firefox
+        half: [1, 2]
     steps:
       - uses: actions/checkout@v6
 
@@ -75,7 +76,30 @@ jobs:
       - name: Install the browser
         run: bunx playwright install --with-deps ${{ matrix.browser }}
 
+      # Text decides many sizes the tests check. The runner's default sans is much
+      # wider than the system fonts x3 is used with; Inter is close to them.
+      - name: Use Inter as the system font
+        run: |
+          sudo apt-get install -y --no-install-recommends fonts-inter
+          mkdir -p ~/.config/fontconfig
+          cat > ~/.config/fontconfig/fonts.conf <<'XML'
+          <?xml version="1.0"?>
+          <!DOCTYPE fontconfig SYSTEM "fonts.dtd">
+          <fontconfig>
+            <match target="pattern"><test name="family"><string>sans-serif</string></test><edit name="family" mode="prepend" binding="strong"><string>Inter</string></edit></match>
+            <match target="pattern"><test name="family"><string>system-ui</string></test><edit name="family" mode="prepend" binding="strong"><string>Inter</string></edit></match>
+          </fontconfig>
+          XML
+          fc-cache -f
+          fc-match sans-serif
+          fc-match system-ui
+
       - name: Test
         env:
           X3_BROWSER: ${{ matrix.browser }}
-        run: bun run test:dom
+          HALF: ${{ matrix.half }}
+        run: |
+          # By size, alternating, so the halves take about as long.
+          # shellcheck disable=SC2012
+          mapfile -t files < <(ls -S test/dom/*.test.js | awk -v half="$HALF" 'NR % 2 == half % 2')
+          bunx web-test-runner --files "${files[@]}"
