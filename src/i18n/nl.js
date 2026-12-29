@@ -14,6 +14,8 @@ export default {
     Close: 'Sluiten',
     Commands: 'Opdrachten',
     Dismiss: 'Negeren',
+    'Show {#} more': {one: 'Nog {#} tonen', other: 'Nog {#} tonen'},
+    'Show less': 'Minder tonen',
     General: 'Algemeen',
     Menu: 'Menu',
     More: 'Meer',

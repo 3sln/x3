@@ -10,7 +10,7 @@ import {cell, constant, isCell} from '../../internal/cells.js';
 import {sheet} from '../../core/sheet.js';
 import {focusTo} from '../../core/focus.js';
 import {shellCss} from './css.js';
-import {navList, head, esc} from './markup.js';
+import {navList, head, esc, badge} from './markup.js';
 
 export {shellCss};
 /** The shell sheet (the shell, its navigation and header, and `.x3-tabs`): `shell(node)` is the copy for that node's document. */
@@ -210,6 +210,12 @@ function define(win) {
       for (const a of this.#nav.querySelectorAll('a[data-name]')) {
         const s = ui.commands.get(a.dataset.name);
         if (s?.current) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current');
+        const n = badge(s?.badge); // in place: a count that changes never rebuilds the links
+        if (n !== (a.badge ?? '')) {
+          a.badge = n;
+          for (const el of a.querySelectorAll('.x3-shell-badge,.x3-sr-only')) el.remove();
+          a.insertAdjacentHTML('beforeend', n);
+        }
         if (s && !s.enabled) a.setAttribute('aria-disabled', 'true'); else a.removeAttribute('aria-disabled');
       }
     }

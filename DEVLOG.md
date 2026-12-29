@@ -5151,6 +5151,19 @@ go-ahead.
   app's by the tap's own rule (D661); moving the nook is no longer a hold (D662).
   - **Learnt:** the tour's `{search: true}` and `{options: true}` targets had found nothing since the menu's header became
     its search field's row; they look there now.
+- [x] **P5.122 Toasts stack.** Maintainer request (2026-12-29): several toasts are a pile with the newest in front and one
+  control that opens the full list, a grip on touch and a button with a mouse (D663); each toast gets its whole time in
+  front (D664). `toast.md` updated; tests in `toast.test.js`.
+  - **Learnt:** Chromium delivers no real `pointerenter` to a capturing listener on a shadow root (Firefox does), so hovering
+    stopped pausing a toast; a synthetic event in the test hid it. The listeners are on the toasts, and a test uses a real mouse.
+- [x] **P5.123 Miser's feedback, first part.** Found by Miser on 0.1.3 (`FEEDBACK.md`, 2026-12-29). Dialogs: a sheet stops
+  below the top with the keyboard open, `auto` follows the window while open, the height glides to the content's, `returnFocus`
+  (D665). Toasts over a sheet go to the top (D666). A `badge` on a command, shown by the shell; `.x3-row-text`; the icons
+  `camera`, `zoom-in`, `zoom-out` (D667). Tests: `dialog-follow.test.js`, `overlays`, `shell` and `row-menu`.
+- [ ] **P5.124 Views inside a surface.** Maintainer's direction (2026-12-29): a custom element with a slot per view and an
+  attribute that names the current one, and apart from it a navigation stack modelled on Flutter's Navigator. History (URLs,
+  `window.history`) stays out of both: the stack reports what changed and can be told what to show, and a bridge is its own thing. Then, from the same
+  feedback: a dialog helper for content the app renders, the shell's page changes, a pager, a zoomable viewer.
 - [!] **P6.1 — storia** (SSR, publisher themes, player). Needs maintainer.
 
 - [!] **P6.2 — tomo** (tab bar + nook "More" cell, player). Needs maintainer.
@@ -8559,6 +8572,30 @@ tests and Firefox passed 1,927 with 25 skips. Both had zero failures.
 **Alternatives**: hold longer to move (two holds to tell apart by time).
 - [ ] **Signed off** (@raystubbs)
 (Recorded in the P5.121 item block.)
+
+### D663 — P5.122: several toasts are a pile that opens into a list
+**Decision**: (the maintainer's request, 2026-12-29) with two or more toasts the newest is in front at its own size, and the top edges of up to two older ones show behind it, 8 px apart and narrower. One control sits above them: "Show 2 more" / "Show less" for a mouse; for a finger (coarse pointer or touch mode) a grip with a 44 px target and the same words as its name. A tap or click opens and closes the list; so does a 12 px drag, away from the edge the toasts sit at to open, back to close. Clicking an edge behind opens it too. Escape on the control or a press outside closes it. The list has every toast at one width, newest at the bottom, and scrolls past 70% of the window's height. The ones behind are not focusable or read. A new toast never covers one with focus (the list opens), and an update to one behind brings it to the front, since its news would not be seen. The keyboard dismissing in the list goes to the next toast. The cap on toasts goes from 4 to 20: the list is meant to be full. Budgets for D663 and D664: `@3sln/x3/toast` 3.88 -> 5.47 KB (5,454 B), page kit 16.9 -> 18.43 KB (18,422 B). New strings "Show {#} more" (as in pick) and "Show less" in every catalogue, "Show less" not checked by native speakers.
+**Alternatives**: opening on hover (it moves what the mouse is about to press); a drag on the whole toast (its text may scroll).
+(Recorded in the P5.122 item block.)
+
+### D664 — P5.122: a toast's time counts only in front
+**Decision**: (the maintainer's request, 2026-12-29) only the front toast's clock runs. A covered one keeps what it had left and runs on when it is in front again, with a grace of 2 s or its own time if that is shorter. All clocks wait while the list is open, the mouse is on a toast or its control, or focus is in a toast. So a toast that stays until dismissed holds the ones behind it. Before, a toast covered at once could time out unseen.
+(Recorded in the P5.122 item block.)
+
+### D665 — P5.123: an open dialog follows its window, its content and the keyboard
+**Decision**: all of it is in the lazy `dialog-sheet.js`, which every dialog now loads as it opens. (1) A sheet's height leaves out `--x3-keyboard-inset`, as the popover sheet's does, and the focused field scrolls into view when the keyboard moves. The usable area is what is above the keyboard, as in native sheets; behind the keyboard the backdrop has the sheet's colour, for popover sheets too, since browsers report the keyboard late and the dimmed page would show while it slides (a shadow would leave a gap under a sheet shorter than the keyboard). (2) With `presentation: 'auto'` a resize across the compact width changes `data-presentation` in place, so content, focus, scrolling and input stay; the grip comes and goes. (3) When a child of the dialog changes size, the dialog animates `block-size` from the height on screen to the new one, on by default, with 8 px as the least change; the margins keep a sheet's bottom edge and a dialog's centre still. Another width, window or keyboard is followed at once, and so is any change with reduced motion. Flex and grid dialogs are left alone: their parts are sized by the dialog's own height. (4) `returnFocus: () => element` is asked two frames after closing, only if focus was lost, so an app has time to render the result.
+**Alternatives**: a body wrapper to measure (dialogs are the app's own markup); an opt-in for the height (every app would want it).
+- [ ] **Signed off** (@raystubbs)
+(Recorded in the P5.123 item block.)
+
+### D666 — P5.123: a toast over a bottom sheet is at the top
+**Decision**: while the topmost modal is a dialog sheet, the default place for `status` is the top centre, under the safe area: a sheet's actions are at the bottom edge and an Undo toast must stay. It may cover a tall sheet's title for a moment, never its buttons.
+**Alternatives**: above the sheet's actions (x3 does not know which part of the content they are).
+(Recorded in the P5.123 item block.)
+
+### D667 — P5.123: badges, long row text, three icons
+**Decision**: `badge` is a command field like `label` (a cell or a constant): a number, or `{count, label}`, where `label` is read instead of the bare number. The shell shows it on the icon in the bar and the rail, and at the end of the line in the sidebar and in More; it updates in place. `ssr.shell()` takes it on a destination. The nook does not show it yet. `.x3-row-text` is a class, not a rule on every row's text: only the app knows which line is a name. `camera` is in the media shard, `zoom-in` and `zoom-out` in the actions one.
+(Recorded in the P5.123 item block.)
 
 ---
 

@@ -12,6 +12,8 @@ export default {
     Close: 'ปิด',
     Commands: 'คำสั่ง',
     Dismiss: 'ซ่อน',
+    'Show {#} more': {other: 'แสดงเพิ่มอีก {#} รายการ'},
+    'Show less': 'แสดงน้อยลง',
     General: 'ทั่วไป',
     Menu: 'เมนู',
     More: 'เพิ่มเติม',

@@ -12,6 +12,8 @@ export default {
     Close: 'Đóng',
     Commands: 'Lệnh',
     Dismiss: 'Ẩn',
+    'Show {#} more': {other: 'Hiện thêm {#}'},
+    'Show less': 'Ẩn bớt',
     General: 'Chung',
     Menu: 'Menu',
     More: 'Thêm',

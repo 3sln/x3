@@ -14,6 +14,8 @@ export default {
     Close: 'Fermer',
     Commands: 'Commandes',
     Dismiss: 'Ignorer',
+    'Show {#} more': {one: 'Afficher {#} de plus', many: 'Afficher {#} de plus', other: 'Afficher {#} de plus'},
+    'Show less': 'Afficher moins',
     General: 'Général',
     Menu: 'Menu',
     More: 'Plus',

@@ -12,6 +12,8 @@ export default {
     Close: 'Закрити',
     Commands: 'Команди',
     Dismiss: 'Приховати',
+    'Show {#} more': {one: 'Показати ще {#}', few: 'Показати ще {#}', many: 'Показати ще {#}', other: 'Показати ще {#}'},
+    'Show less': 'Показати менше',
     General: 'Загальні',
     Menu: 'Меню',
     More: 'Більше',

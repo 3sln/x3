@@ -274,8 +274,8 @@ describe('@3sln/x3/toast', () => {
   });
 
   it('times out by default (longer with an action), 0 persists until dismissed', async () => {
-    toaster.show('Quick', {timeout: 60});
     toaster.show('Sticky', {timeout: 0});
+    toaster.show('Quick', {timeout: 60});
     await until(() => texts().length === 2);
     expect(await until(() => texts().length === 1)).to.equal(true);
     expect(texts()).to.deep.equal(['Sticky']);
@@ -304,6 +304,23 @@ describe('@3sln/x3/toast', () => {
     expect(await until(() => items().length === 0, 3500)).to.equal(true);
   });
 
+  it('a real mouse on a toast, or on the control of a pile, pauses it', async () => {
+    toaster.show('Pausable', {timeout: 500});
+    await until(() => texts().length === 1);
+    await frames(3);
+    const over = async el => { const [x, y] = center(el); await executeServerCommand('mouse', {type: 'move', x, y}); };
+    await over(items()[0].querySelector('.msg'));
+    await sleep(900);
+    expect(items().length).to.equal(1);
+    toaster.show('Second', {timeout: 500});
+    await until(() => items().length === 2);
+    await over(toaster.region.shadowRoot.querySelector('.more span'));
+    await sleep(900);
+    expect(items().length).to.equal(2);
+    await executeServerCommand('mouse', {type: 'move', x: 1, y: 1});
+    expect(await until(() => items().length === 0, 3000)).to.equal(true);
+  });
+
   it('Escape inside a toast dismisses it; the returned function dismisses too', async () => {
     const off = toaster.show('One', {timeout: 0});
     toaster.show('Two', {timeout: 0});
@@ -314,14 +331,14 @@ describe('@3sln/x3/toast', () => {
     expect(await until(() => items().length === 0)).to.equal(true);
   });
 
-  it('kind is exposed for styling, and the number shown at once is capped', async () => {
+  it('kind is exposed for styling, and many are all kept', async () => {
     toaster.show('Bad', {kind: 'error', timeout: 0});
     await until(() => texts().length === 1);
     expect(items()[0].dataset.kind).to.equal('error');
     for (let i = 0; i < 8; i++) toaster.show(`n${i}`, {timeout: 0});
     await frames(3);
     await sleep(250);
-    expect(items().length).to.be.at.most(4);
+    expect(items().length).to.equal(9);
     expect(texts().at(-1)).to.equal('n7');
   });
 
@@ -406,6 +423,176 @@ describe('@3sln/x3/toast', () => {
       toaster.clear();
       expect(await until(() => !el.isConnected, 120)).to.equal(true);
       expect(performance.now() - t0).to.be.below(120);
+    });
+  });
+
+  describe('several at once', () => {
+    const more = () => toaster.region.shadowRoot.querySelector('.more');
+    const list = () => toaster.region.shadowRoot.querySelector('.list');
+    const open = () => list().classList.contains('open');
+    const show = async (n, o = {timeout: 0}) => {
+      const hs = Array.from({length: n}, (_, i) => toaster.show(`n${i + 1}`, o));
+      await until(() => items().length === n);
+      await settle();
+      return hs;
+    };
+    const settle = async () => { await frames(3); await Promise.all(toaster.region.shadowRoot.getAnimations({subtree: true}).map(a => a.finished.catch(() => {}))); await frames(2); };
+    const rect = el => el.getBoundingClientRect();
+    const front = () => items().filter(el => !el.classList.contains('off'));
+    const outside = () => document.body.dispatchEvent(new PointerEvent('pointerdown', {bubbles: true, composed: true}));
+
+    it('one toast has no control; more are a pile with the newest in front and the edges of two behind it', async () => {
+      await show(1);
+      expect(more().hidden).to.equal(true);
+      toaster.show('n2', {timeout: 0});
+      toaster.show('n3', {timeout: 0});
+      toaster.show('n4', {timeout: 0});
+      await until(() => items().length === 4);
+      await settle();
+      expect(front().map(el => el.querySelector('.msg').textContent)).to.deep.equal(['n4']);
+      const [d, c, b, a] = items().map(rect);
+      expect(b.top).to.be.closeTo(a.top - 8, 1);
+      expect(c.top).to.be.closeTo(a.top - 16, 1);
+      expect(b.width).to.be.below(a.width);
+      expect(c.width).to.be.below(b.width);
+      expect(b.bottom, 'nothing sticks out below').to.be.at.most(a.bottom + 1);
+      expect(getComputedStyle(items()[0]).opacity, 'the fourth is not drawn').to.equal('0');
+      expect(d.top).to.be.at.least(c.top - 9);
+      expect(getComputedStyle(items()[2].querySelector('button')).visibility, 'nothing behind can be focused').to.equal('hidden');
+      expect(more().getAttribute('aria-label')).to.equal('Show 3 more');
+      expect(rect(more()).bottom).to.be.at.most(c.top + 1);
+    });
+
+    it('the button opens the full list and closes it; so do Escape on it and a press outside', async () => {
+      await show(3);
+      more().click();
+      await settle();
+      expect(open()).to.equal(true);
+      expect(more().textContent).to.equal('Show less');
+      const rs = items().map(rect);
+      expect(rs[1].top).to.be.at.least(rs[0].bottom);
+      expect(rs[2].top).to.be.at.least(rs[1].bottom);
+      for (const r of rs) { expect(r.top).to.be.at.least(0); expect(r.bottom).to.be.at.most(innerHeight); }
+      more().click();
+      expect(open()).to.equal(false);
+      more().click();
+      outside();
+      expect(open()).to.equal(false);
+      more().focus();
+      await sendKeys({press: 'Enter'});
+      expect(open()).to.equal(true);
+      await sendKeys({press: 'Escape'});
+      expect(open()).to.equal(false);
+      expect(items().length, 'Escape there dismisses nothing').to.equal(3);
+    });
+
+    it('dragging the grip up opens the list, down closes it, and the click after the drag does nothing', async () => {
+      await show(3);
+      const drag = async dy => {
+        const r = rect(more()), x = r.left + r.width / 2, y = r.top + r.height / 2;
+        await executeServerCommand('mouse', {type: 'move', x, y});
+        await executeServerCommand('mouse', {type: 'down', x, y});
+        await executeServerCommand('mouse', {type: 'move', x, y: y + dy / 2});
+        await executeServerCommand('mouse', {type: 'move', x, y: y + dy});
+        await executeServerCommand('mouse', {type: 'up', x, y: y + dy});
+        await settle();
+      };
+      await drag(-60);
+      expect(open()).to.equal(true);
+      await drag(60);
+      expect(open()).to.equal(false);
+      await executeServerCommand('mouse', {type: 'move', x: 1, y: 1});
+    });
+
+    it('a finger on the grip: a tap and a drag', async function () {
+      if (!/Chrome/.test(navigator.userAgent)) this.skip(); // no touch injection elsewhere
+      await show(3);
+      const touch = async (...ys) => {
+        const r = rect(more()), x = r.left + r.width / 2, y = r.top + r.height / 2;
+        await executeServerCommand('touch', {type: 'down', id: 1, x, y});
+        for (const dy of ys) await executeServerCommand('touch', {type: 'move', id: 1, x, y: y + dy});
+        await executeServerCommand('touch', {type: 'up', id: 1});
+        await settle();
+      };
+      await touch();
+      expect(open(), 'tap').to.equal(true);
+      await touch(20, 50);
+      expect(open(), 'drag down').to.equal(false);
+      await touch(-20, -50);
+      expect(open(), 'drag up').to.equal(true);
+    });
+
+    it('each gets its whole time in front: the clock of a covered one waits', async () => {
+      const log = [], t0 = performance.now();
+      for (const n of ['a', 'b', 'c']) toaster.show(n, {timeout: 400, onClose: () => log.push([n, performance.now() - t0])});
+      expect(await until(() => log.length === 3, 3000)).to.equal(true);
+      expect(log.map(l => l[0]), 'the front one first').to.deep.equal(['c', 'b', 'a']);
+      expect(log[0][1]).to.be.at.least(390);
+      expect(log[1][1] - log[0][1]).to.be.at.least(390);
+      expect(log[2][1] - log[1][1]).to.be.at.least(390);
+    });
+
+    it('one that was already running keeps its time while covered', async () => {
+      let closed = false;
+      toaster.show('under', {timeout: 1000, onClose: () => { closed = true; }});
+      await until(() => items().length === 1);
+      const off = toaster.show('over', {timeout: 0});
+      await sleep(1300);
+      expect(closed).to.equal(false);
+      off();
+      await sleep(600);
+      expect(closed, 'back in front with a short grace').to.equal(false);
+      expect(await until(() => closed, 2500)).to.equal(true);
+    });
+
+    it('nothing times out while the list is open', async () => {
+      await show(2, {timeout: 300});
+      more().click();
+      await sleep(700);
+      expect(items().length).to.equal(2);
+    });
+
+    it('an update to one behind comes to the front; in the open list it stays in its place', async () => {
+      const [first] = await show(3);
+      first.update('Could not save', {timeout: 0});
+      expect(texts()).to.deep.equal(['n2', 'n3', 'Could not save']);
+      expect(front()).to.deep.equal([items()[2]]);
+      more().click();
+      first.update('Saved', {timeout: 0});
+      expect(texts()).to.deep.equal(['n2', 'n3', 'Saved']);
+      const [a] = items();
+      a.querySelector('button').click();
+      await until(() => items().length === 2);
+      expect(open(), 'dismissing one leaves the list open').to.equal(true);
+    });
+
+    it('a new toast never covers the one with focus, and the keyboard dismisses through the list, then goes back', async () => {
+      const b = document.createElement('button');
+      document.body.append(b);
+      made.push(b);
+      b.focus();
+      await show(1);
+      await sendKeys({press: 'F6'});
+      toaster.show('n2', {timeout: 0});
+      await until(() => items().length === 2);
+      expect(open()).to.equal(true);
+      await sendKeys({press: 'Enter'});
+      expect(texts()).to.deep.equal(['n2']);
+      expect(toaster.region.shadowRoot.activeElement).to.equal(items()[0].querySelector('button'));
+      expect(more().hidden).to.equal(true);
+      await sendKeys({press: 'Enter'});
+      expect(await until(() => items().length === 0)).to.equal(true);
+      expect(document.activeElement).to.equal(b);
+    });
+
+    it('a long list scrolls inside the window, from the newest', async () => {
+      await show(18);
+      more().click();
+      await settle();
+      expect(rect(more()).top).to.be.at.least(0);
+      expect(list().scrollHeight).to.be.above(list().clientHeight);
+      expect(rect(items().at(-1)).bottom).to.be.at.most(innerHeight);
+      expect(list().scrollTop).to.be.above(0);
     });
   });
 

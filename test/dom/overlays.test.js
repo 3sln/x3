@@ -228,6 +228,19 @@ describe('x3-popover', () => {
     expect(p.open).to.equal(false);
   });
 
+  it('a popover sheet carries on behind the keyboard', async () => {
+    const p = mk('<x3-popover presentation="sheet"><p>hi</p></x3-popover>');
+    const root = document.documentElement, was = root.style.getPropertyValue('--x3-keyboard-inset');
+    root.style.setProperty('--x3-keyboard-inset', '200px');
+    p.show();
+    await sleep(500);
+    const r = p.getBoundingClientRect(), at = y => executeServerCommand('pixel', {x: 200, y: Math.round(y)});
+    const behind = await at(innerHeight - 50), near = await at(innerHeight - 140) /* clear of the sheet's shadow */, inside = await at(r.bottom - 4);
+    root.style.setProperty('--x3-keyboard-inset', was);
+    expect(behind).to.deep.equal(inside);
+    expect(near, 'also for a sheet shorter than the keyboard').to.deep.equal(inside);
+  });
+
   it('a short sheet drag springs back', async function () {
     this.retries(2); // real mouse input: Firefox drops events when several pages run at once
     const {a, p} = setup('presentation="sheet"');
@@ -572,6 +585,40 @@ describe('ui.dialog and x3-dialog', () => {
     d.close();
     h.show({presentation: 'auto'});
     expect(d.dataset.presentation).to.equal(ui.env().compact ? 'sheet' : 'dialog');
+  });
+
+  it('a sheet stops below the top of the window with the keyboard open', async () => {
+    const d = mk('<dialog><h2>Entry</h2><div style="block-size:3000px"></div></dialog>');
+    ui.dialog(d).show({presentation: 'sheet'});
+    const root = document.documentElement, was = root.style.getPropertyValue('--x3-keyboard-inset');
+    root.style.setProperty('--x3-keyboard-inset', '200px');
+    await sleep(500);
+    const r = d.getBoundingClientRect();
+    // under it, where the keyboard slides, is the sheet's own colour, not the dimmed page
+    const at = y => executeServerCommand('pixel', {x: 200, y: Math.round(y)});
+    const behind = await at(innerHeight - 100), inside = await at(r.bottom - 100), above = await at(10);
+    root.style.setProperty('--x3-keyboard-inset', was);
+    expect(behind).to.deep.equal(inside);
+    expect(above).to.not.deep.equal(inside);
+    expect(r.top).to.be.closeTo(32, 1);
+    expect(r.bottom).to.be.closeTo(innerHeight - 200, 1);
+  });
+
+  it('returnFocus takes the focus when the opener is gone, and only then', async () => {
+    const opener = mk('<button>open</button>'), next = mk('<button>next</button>');
+    const d = mk('<dialog><button>in</button></dialog>');
+    const h = ui.dialog(d, {returnFocus: () => next});
+    opener.focus();
+    h.show();
+    await sleep(100);
+    d.close();
+    await sleep(100);
+    expect(document.activeElement).to.equal(opener);
+    h.show();
+    await sleep(100);
+    d.close('saved');
+    opener.remove();
+    expect(await until(() => document.activeElement === next)).to.equal(true);
   });
 
   it('the grip drags a sheet down to dismiss; the result is the empty returnValue', async function () {

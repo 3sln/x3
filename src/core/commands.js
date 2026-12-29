@@ -23,7 +23,7 @@ import {sheet} from './sheet.js';
 import {norm as x3Norm, kbd as x3Kbd} from './sheets.js';
 
 /** The fields that may be cells (`when` is one too, read on its own). */
-const STATE = ['label', 'description', 'icon', 'group', 'disabled', 'unavailable', 'current', 'href', 'whenLabel'];
+const STATE = ['label', 'description', 'icon', 'group', 'disabled', 'unavailable', 'current', 'href', 'badge', 'whenLabel'];
 /** What commands no longer carry (a value is a preference): register throws on these. */
 const GONE = ['kind', 'value', 'checked', 'options', 'min', 'max', 'step'];
 /** A params field's cells: a change repaints (a slider's default is often the current position). */
@@ -139,7 +139,7 @@ export function createCommands({flags = null, bindings = null, fields = createSc
       name, group: s.group ?? tx('General'), priority: d.priority ?? 0, order: rec.order,
       label: s.label, description: s.description, icon: s.icon,
       enabled: a.ok, unavailable: a.ok ? null : a.why, suspended: !!a.suspended, contextual: !!a.gated, loading: !!a.loading,
-      href: s.href, current: !!s.current,
+      href: s.href, current: !!s.current, badge: s.badge,
       // `quick`: true | rank | {rank, when}: `quickOn` is whether its context holds now (no `when`: always)
       quick: d.quick ?? false, quickRank: d.quick === true ? 0 : d.quick?.rank ?? (Number(d.quick) || 0), quickCtx: !!d.quick?.when, quickOn: !d.quick?.when || holds(d.quick.when), groupIcon: groups.get(s.group ?? 'General')?.icon, listed: d.listed !== false, params: d.params ?? null, ask: d.ask,
       keys: ks, display: displayOf(ks),

@@ -13,6 +13,8 @@ export default {
     Close: 'बंद करें',
     Commands: 'कमांड',
     Dismiss: 'खारिज करें',
+    'Show {#} more': {one: '{#} और दिखाएं', other: '{#} और दिखाएं'},
+    'Show less': 'कम दिखाएं',
     General: 'सामान्य',
     Menu: 'मेन्यू',
     More: 'ज़्यादा',

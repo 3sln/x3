@@ -11,6 +11,7 @@ export default {
   "book-open": () => import('./cat/book-open.js'),
   bookmark: () => import('./cat/bookmark.js'),
   calendar: () => import('./cat/calendar.js'),
+  camera: () => import('./cat/camera.js'),
   cast: () => import('./cat/cast.js'),
   check: () => import('./cat/check.js'),
   "chevron-down": () => import('./cat/chevron-down.js'),
@@ -97,4 +98,6 @@ export default {
   "volume-x": () => import('./cat/volume-x.js'),
   "wifi-off": () => import('./cat/wifi-off.js'),
   x: () => import('./cat/x.js'),
+  "zoom-in": () => import('./cat/zoom-in.js'),
+  "zoom-out": () => import('./cat/zoom-out.js'),
 };

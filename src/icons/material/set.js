@@ -5,8 +5,8 @@ export default {
   shards: {
   core: {keys: ["close","back","more","more-vertical","chevron-down","chevron-up","chevron-left","chevron-right","check","add","search","menu","help","error","warning","info"], file: 'material/core.js', load: () => import('./core.js')},
   nav: {keys: ["forward","home","discover","library","inspector","expand","collapse","external","go-to","link","layers"], file: 'material/nav.js', load: () => import('./nav.js')},
-  actions: {keys: ["remove","edit","delete","copy","share","download","upload","settings","filter","sort","refresh","undo","redo","drag","move","flag","cloud","cloud-download"], file: 'material/actions.js', load: () => import('./actions.js')},
-  media: {keys: ["play","pause","skip-back","skip-forward","replay","forward-skip","volume","mute","record","stop","headphones","mic","speed","timer","chapters","waveform","cast"], file: 'material/media.js', load: () => import('./media.js')},
+  actions: {keys: ["remove","edit","delete","copy","share","download","upload","settings","filter","sort","refresh","undo","redo","drag","move","flag","cloud","cloud-download","zoom-in","zoom-out"], file: 'material/actions.js', load: () => import('./actions.js')},
+  media: {keys: ["play","pause","skip-back","skip-forward","replay","forward-skip","volume","mute","record","stop","headphones","mic","speed","timer","chapters","waveform","cast","camera"], file: 'material/media.js', load: () => import('./media.js')},
   content: {keys: ["book","bookmark","list","file","folder","image","text","bold","italic","heading","quote","code","annotate","highlight"], file: 'material/content.js', load: () => import('./content.js')},
   status: {keys: ["success","lock","unlock","show","hide","star","heart","bell","bell-dot","offline"], file: 'material/status.js', load: () => import('./status.js')},
   system: {keys: ["user","users","study","light","dark","system","keyboard","command","calendar","clock"], file: 'material/system.js', load: () => import('./system.js')},
@@ -94,6 +94,7 @@ export default {
   open_with: () => import('./cat/open_with.js'),
   pause: () => import('./cat/pause.js'),
   person: () => import('./cat/person.js'),
+  photo_camera: () => import('./cat/photo_camera.js'),
   play_arrow: () => import('./cat/play_arrow.js'),
   queue_music: () => import('./cat/queue_music.js'),
   redo: () => import('./cat/redo.js'),
@@ -129,6 +130,8 @@ export default {
   volume_up: () => import('./cat/volume_up.js'),
   warning: () => import('./cat/warning.js'),
   wifi_off: () => import('./cat/wifi_off.js'),
+  zoom_in: () => import('./cat/zoom_in.js'),
+  zoom_out: () => import('./cat/zoom_out.js'),
 },
   catalogueDir: 'material/cat/',
 };

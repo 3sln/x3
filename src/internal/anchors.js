@@ -63,7 +63,11 @@ function create(ui) {
       const pl = p.placement;
       return {id: p.id, rect, placement: typeof pl === 'string' ? pl : pl?.[shape] ?? pl?.column ?? 'top-center', offset: p.offset ?? 8};
     }
-    return (DEFAULTS[purpose] ?? DEFAULTS.status)(ui.place.visibleRect(ui.win));
+    const v = ui.place.visibleRect(ui.win);
+    // over a bottom sheet the bottom edge is the sheet's actions: a message goes to the top
+    if (purpose === 'status' && ui.layers.topModal?.container?.dataset?.presentation === 'sheet')
+      return {id: 'viewport', rect: {x: v.x + v.w / 2, y: v.y}, placement: 'bottom-center', offset: 12 + (parseFloat(ui.win.getComputedStyle(ui.doc.documentElement).getPropertyValue('--x3-inset-top')) || 0)};
+    return (DEFAULTS[purpose] ?? DEFAULTS.status)(v);
   }
 
   return Object.assign(target, {

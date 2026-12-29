@@ -49,6 +49,12 @@ The shell draws the page header itself, just before `main`, so `main` holds only
 
 The destinations are the commands with an `href`, the same ones the nook lists in its menu, so one list drives both. Each is a link: `current` (a cell) marks the page you are on with `aria-current="page"`, and a click runs the command's `run` (your router), or follows the `href` when it has none. A click with a modifier key, or a middle click, is the browser's (a new tab). Pass `nav` to choose other commands: `shell.install(ui, {nav: s => s.group === 'Go to'})`.
 
+A destination can show a count: give the command a `badge`, a number or `{count, label}`, constant or a cell. `label` says what is counted for people who can't see the badge. Zero shows nothing, and above 99 it is "99+".
+
+```js
+{name: 'go.review', label: 'Review', icon: 'check', href: '/review', badge: derive(pending, n => ({count: n, label: `${n} to review`}))}
+```
+
 ## Layout
 
 The shell lays itself out by its own width (a container query), never by the device:

@@ -213,8 +213,9 @@ const SURFACES = () => base(`:where(.x3-toast){padding:var(--x3-space-2) var(--x
   :where(dialog)::backdrop{background:var(--x3-scrim);opacity:0;transition:opacity var(--x3-duration-3),overlay var(--x3-duration-3) allow-discrete,display var(--x3-duration-3) allow-discrete;}
   :where(dialog[open])::backdrop{opacity:1}
   @starting-style{:where(dialog[open])::backdrop{opacity:0}}
-  :where(dialog[data-presentation=sheet]){margin:auto 0 var(--x3-keyboard-inset);inline-size:100%;max-inline-size:none;
+  :where(dialog[data-presentation=sheet]){margin:auto 0 var(--x3-keyboard-inset);inline-size:100%;max-inline-size:none;max-block-size:calc(100dvh - var(--x3-keyboard-inset) - 2rem);
     border-radius:var(--x3-radius-sheet) var(--x3-radius-sheet) 0 0;padding:var(--x3-space-4) var(--x3-space-4) calc(var(--x3-space-4) + var(--x3-inset-bottom));}
+  :where(dialog[data-presentation=sheet])::backdrop{background:linear-gradient(var(--x3-surface-float),var(--x3-surface-float)) bottom/100% var(--x3-keyboard-inset) no-repeat var(--x3-scrim);}
   :where(dialog[data-presentation=sheet]){translate:0 calc(var(--x3-motion-scale) * 100%)}
   :where(dialog[data-presentation=sheet][open]){translate:0 0}
   @starting-style{:where(dialog[data-presentation=sheet][open]){translate:0 calc(var(--x3-motion-scale) * 100%)}}

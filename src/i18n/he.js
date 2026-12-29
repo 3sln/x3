@@ -14,6 +14,8 @@ export default {
     "Close": "סגירה",
     "Commands": "פקודות",
     "Dismiss": "הסתרה",
+    "Show {#} more": {one: "הצגת פריט אחד נוסף", two: "הצגת {#} פריטים נוספים", other: "הצגת {#} פריטים נוספים"},
+    "Show less": "הצגת פחות",
     "General": "כללי",
     "Menu": "תפריט",
     "More": "עוד",

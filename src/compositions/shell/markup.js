@@ -5,9 +5,19 @@
 export const esc = v => String(v ?? '').replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
 const at = (name, v) => (v == null || v === false ? '' : v === true ? ` ${name}` : ` ${name}="${esc(v)}"`);
 
-/** One destination link: `{href, label, icon, current, name}` (`name`, the command's, is `data-command` for the client). */
+/**
+ * A destination's count: `badge` is a number or a short text, or `{count, label}` (`label` says what is counted, for assistive
+ * technology: "3 to review"). None, 0 and '' show nothing; above 99 it is "99+".
+ */
+export function badge(b) {
+  const o = b && typeof b === 'object' ? b : {count: b}, n = o.count;
+  if (!n) return '';
+  return `<b class="x3-shell-badge"${o.label ? ' aria-hidden="true"' : ''}>${esc(n > 99 ? '99+' : n)}</b>${o.label ? `<i class="x3-sr-only">, ${esc(o.label)}</i>` : ''}`;
+}
+
+/** One destination link: `{href, label, icon, current, name, badge}` (`name`, the command's, is `data-command` for the client). */
 const link = (d, icon, attrs = '') => `<a href="${esc(d.href)}"${at('aria-current', d.current ? 'page' : null)}${at('data-name', d.name)}${attrs}>`
-  + `${d.icon ? icon(d.icon) : ''}<span>${esc(d.label)}</span></a>`;
+  + `${d.icon ? icon(d.icon) : ''}<span>${esc(d.label)}</span>${badge(d.badge)}</a>`;
 
 /**
  * The `<ul>` of destinations. Its last item is either `menu` (`{label}`: a More button that opens the nook's menu, for the

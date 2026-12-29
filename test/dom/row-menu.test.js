@@ -56,6 +56,16 @@ async function page({input, html = ROWS(), dir} = {}) {
 }
 const opacity = (p, el) => p.win.getComputedStyle(el).opacity;
 
+it('.x3-row-text keeps long text to two lines', async () => {
+  const {row} = await import('../../src/core/row-menu.js');
+  const host = document.createElement('div');
+  host.attachShadow({mode: 'open'}).innerHTML = `<div style="inline-size:200px;line-height:20px"><strong class="x3-row-text">${'Household Goods and Garden Furniture '.repeat(9)}</strong></div>`;
+  host.shadowRoot.adoptedStyleSheets = [row(host.shadowRoot)];
+  document.body.append(host);
+  expect(host.shadowRoot.querySelector('strong').getBoundingClientRect().height).to.be.closeTo(40, 1);
+  host.remove();
+});
+
 describe('row menu: "⋯"', () => {
   it('is named from its row ("More actions for Ada Lovelace") and says it opens a menu; an own aria-label is kept', async () => {
     const p = await page({html: ROWS().replace('class="x3-quiet x3-round x3-row-more">', 'class="x3-quiet x3-round x3-row-more" aria-label="Options">')});

@@ -10,8 +10,8 @@ export const CORE = ['close', 'back', 'more', 'more-vertical', 'chevron-down', '
 /** Lazy shards: 10 to 25 icons each (D038), one static import() per shard. */
 export const GROUPS = {
   nav: ['forward', 'home', 'discover', 'library', 'inspector', 'expand', 'collapse', 'external', 'go-to', 'link', 'layers'],
-  actions: ['remove', 'edit', 'delete', 'copy', 'share', 'download', 'upload', 'settings', 'filter', 'sort', 'refresh', 'undo', 'redo', 'drag', 'move', 'flag', 'cloud', 'cloud-download'],
-  media: ['play', 'pause', 'skip-back', 'skip-forward', 'replay', 'forward-skip', 'volume', 'mute', 'record', 'stop', 'headphones', 'mic', 'speed', 'timer', 'chapters', 'waveform', 'cast'],
+  actions: ['remove', 'edit', 'delete', 'copy', 'share', 'download', 'upload', 'settings', 'filter', 'sort', 'refresh', 'undo', 'redo', 'drag', 'move', 'flag', 'cloud', 'cloud-download', 'zoom-in', 'zoom-out'],
+  media: ['play', 'pause', 'skip-back', 'skip-forward', 'replay', 'forward-skip', 'volume', 'mute', 'record', 'stop', 'headphones', 'mic', 'speed', 'timer', 'chapters', 'waveform', 'cast', 'camera'],
   content: ['book', 'bookmark', 'list', 'file', 'folder', 'image', 'text', 'bold', 'italic', 'heading', 'quote', 'code', 'annotate', 'highlight'],
   status: ['success', 'lock', 'unlock', 'show', 'hide', 'star', 'heart', 'bell', 'bell-dot', 'offline'],
   system: ['user', 'users', 'study', 'light', 'dark', 'system', 'keyboard', 'command', 'calendar', 'clock'],
@@ -34,6 +34,7 @@ export const LUCIDE = {
   bell: 'bell', 'bell-dot': 'bell-dot', offline: 'wifi-off', cloud: 'cloud', 'cloud-download': 'cloud-download', user: 'user',
   users: 'users', home: 'house', discover: 'compass', layers: 'layers', study: 'graduation-cap', light: 'sun', dark: 'moon',
   system: 'monitor', keyboard: 'keyboard', command: 'command', calendar: 'calendar', clock: 'clock', flag: 'flag', inspector: 'panel-right',
+  camera: 'camera', 'zoom-in': 'zoom-in', 'zoom-out': 'zoom-out',
 };
 
 /** semantic key -> Material Symbols (Rounded) icon name */
@@ -53,6 +54,7 @@ export const MATERIAL = {
   offline: 'wifi_off', cloud: 'cloud', 'cloud-download': 'cloud_download', user: 'person', users: 'group', home: 'home', discover: 'explore',
   layers: 'layers', study: 'school', light: 'light_mode', dark: 'dark_mode', system: 'desktop_windows', keyboard: 'keyboard',
   command: 'keyboard_command_key', calendar: 'calendar_today', clock: 'schedule', flag: 'flag', inspector: 'right_panel_open',
+  camera: 'photo_camera', 'zoom-in': 'zoom_in', 'zoom-out': 'zoom_out',
 };
 
 /**

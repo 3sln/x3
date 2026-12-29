@@ -48,6 +48,8 @@ export const source = {
   dismiss: tr('Dismiss'),
   undo: tr('Undo'),
   notifications: tr('Notifications'),
+  showMore: tr('Show {#} more', {count: 2}),
+  showLess: tr('Show less'),
   search: tr('Search'),
   noResults: tr('No results'),
   more: tr('More'),

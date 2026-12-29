@@ -12,6 +12,8 @@ export default {
     Close: '關閉',
     Commands: '指令',
     Dismiss: '忽略',
+    'Show {#} more': {other: '再顯示 {#} 個'},
+    'Show less': '收合',
     General: '一般',
     Menu: '選單',
     More: '更多',

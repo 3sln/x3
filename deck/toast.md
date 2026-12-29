@@ -30,6 +30,19 @@ toaster.show('Deleted 3 items', {undo: () => restore()});
 
 `message` and `label` are strings or `tr => string`. `toaster.clear()` dismisses them all.
 
+## Several at once
+
+Toasts stack. The newest is in front, and the edges of the ones behind it show above it. A control on top of the stack opens the full list:
+
+- With a finger, a grip: drag it up or tap it. Drag it down, or tap it again, to close the list.
+- With a mouse, a button: **Show 2 more**, then **Show less**.
+
+Escape on the control or a press outside also closes the list.
+
+Every toast gets its full time in front. While another toast covers it, its clock waits, then runs on when it is back in front. All clocks wait while the list is open. A toast with `timeout: 0` in front holds the ones behind it until it goes.
+
+## Dismissing and long text
+
 Every toast ends in an **✕** that dismisses it at once, so it never keeps covering something the user needs.
 
 Text that needs more than two lines beside the buttons turns the toast into a box: the text at full width, the action and the ✕ in a row beneath it. It happens by itself, from the room there is. Still keep messages short: a toast is read in passing.
@@ -55,12 +68,12 @@ try {
 }
 ```
 
-While the toast shows, it changes in place. If the user has dismissed it, or it timed out, the new state appears as a new toast, so they still learn how it ended. The options are the new state's own: an action or `timeout` is not carried over. Only `onClose` is kept while the same toast shows, unless you pass another.
+While the toast shows, it changes in place, and comes to the front if another covers it. If the user has dismissed it, or it timed out, the new state appears as a new toast, so they still learn how it ended. The options are the new state's own: an action or `timeout` is not carried over. Only `onClose` is kept while the same toast shows, unless you pass another.
 
 Update when the state changes, not on every step of a progress count: each update would bring back a toast the user had dismissed.
 
 ## Gotchas
 
-- While a toast shows, **F6** moves focus to its action, or to the ✕ when it has none; Escape there dismisses it. **Mod+Z** (outside text fields) runs the newest Undo. When the toast goes, focus returns to where it was before it entered the toast.
-- While a modal is open, toasts show inside it so they stay clickable.
+- While a toast shows, **F6** moves focus to its action, or to the ✕ when it has none; Escape there dismisses it. **Mod+Z** (outside text fields) runs the newest Undo, also when its toast is behind another. Shift+Tab from the front toast reaches the control that opens the list. A new toast never covers one that has focus: the list opens instead. When the toast goes, focus returns to where it was before it entered the toast.
+- While a modal is open, toasts show inside it so they stay clickable. Over a bottom sheet they show at the top of the screen, clear of the sheet's buttons.
 - App chrome such as the [nook](./?c=%2Fnook.md) can move toasts beside it on narrow screens, so Undo appears under the thumb that just acted. To place them under a view's own header, install with `anchor: () => element`.

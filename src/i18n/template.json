@@ -18,6 +18,11 @@
     "OK": null,
     "Search": null,
     "Show data": null,
+    "Show less": null,
+    "Show {#} more": {
+      "one": null,
+      "other": null
+    },
     "Skip to content": null,
     "Top hit": null,
     "Undo": null,

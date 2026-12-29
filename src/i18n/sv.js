@@ -14,6 +14,8 @@ export default {
     Close: 'Stäng',
     Commands: 'Kommandon',
     Dismiss: 'Ignorera',
+    'Show {#} more': {one: 'Visa {#} till', other: 'Visa {#} till'},
+    'Show less': 'Visa färre',
     General: 'Allmänt',
     Menu: 'Meny',
     More: 'Mer',

@@ -13,6 +13,8 @@ export default {
     Close: '닫기',
     Commands: '명령',
     Dismiss: '닫기',
+    'Show {#} more': {other: '{#}개 더 보기'},
+    'Show less': '간단히 보기',
     General: '일반',
     Menu: '메뉴',
     More: '더 보기',

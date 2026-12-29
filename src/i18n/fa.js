@@ -13,6 +13,8 @@ export default {
     Close: 'بستن',
     Commands: 'فرمان‌ها',
     Dismiss: 'رد کردن',
+    'Show {#} more': {one: 'نمایش {#} مورد دیگر', other: 'نمایش {#} مورد دیگر'},
+    'Show less': 'نمایش کمتر',
     General: 'عمومی',
     Menu: 'منو',
     More: 'بیشتر',

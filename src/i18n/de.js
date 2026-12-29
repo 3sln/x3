@@ -13,6 +13,8 @@ export default {
     Close: 'Schließen',
     Commands: 'Befehle',
     Dismiss: 'Ausblenden',
+    'Show {#} more': {one: '{#} weiteres anzeigen', other: '{#} weitere anzeigen'},
+    'Show less': 'Weniger anzeigen',
     General: 'Allgemein',
     Menu: 'Menü',
     More: 'Mehr',

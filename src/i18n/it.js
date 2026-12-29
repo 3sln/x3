@@ -13,6 +13,8 @@ export default {
     Close: 'Chiudi',
     Commands: 'Comandi',
     Dismiss: 'Ignora',
+    'Show {#} more': {one: 'Mostra {#} in più', many: 'Mostra {#} in più', other: 'Mostra {#} in più'},
+    'Show less': 'Mostra meno',
     General: 'Generale',
     Menu: 'Menu',
     More: 'Altro',

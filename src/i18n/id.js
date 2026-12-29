@@ -13,6 +13,8 @@ export default {
     Close: 'Tutup',
     Commands: 'Perintah',
     Dismiss: 'Abaikan',
+    'Show {#} more': {other: 'Tampilkan {#} lainnya'},
+    'Show less': 'Tampilkan lebih sedikit',
     General: 'Umum',
     Menu: 'Menu',
     More: 'Lainnya',

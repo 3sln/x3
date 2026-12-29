@@ -14,6 +14,8 @@ export default {
     Close: '閉じる',
     Commands: 'コマンド',
     Dismiss: '閉じる',
+    'Show {#} more': {other: 'さらに {#} 件を表示'},
+    'Show less': '表示を減らす',
     General: '一般',
     Menu: 'メニュー',
     More: 'その他',

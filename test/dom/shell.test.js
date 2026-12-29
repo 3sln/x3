@@ -41,6 +41,30 @@ const DESTS = (ui, current = 'inbox', more = []) => ui.commands.register(['inbox
   href: `#${id}`, current: id === current, run() {},
 })));
 
+describe('shell: badges', () => {
+  it('a destination shows its command\'s count, changes in place, and says what is counted', async () => {
+    const p = await page({html: '<x3-shell><main>x</main></x3-shell>', width: 390});
+    const n = cell({count: 3, label: '3 to review'}), small = cell(120);
+    installShell(p.ui);
+    p.ui.commands.register([{name: 'go.review', label: 'Review', icon: 'check', href: '#r', badge: n, run() {}}, {name: 'go.all', label: 'All', icon: 'list', href: '#a', badge: small, run() {}}]);
+    expect(await until(() => p.$('.x3-shell-badge'))).to.equal(true);
+    const a = p.$('nav a[data-name="go.review"]'), badge = () => a.querySelector('.x3-shell-badge');
+    expect(badge().textContent).to.equal('3');
+    expect(badge().getAttribute('aria-hidden')).to.equal('true');
+    expect(a.textContent).to.include(', 3 to review');
+    expect(p.$('nav a[data-name="go.all"] .x3-shell-badge').textContent).to.equal('99+');
+    const i = p.r(a.querySelector('x3-icon')), b = p.r(badge()), l = p.r(a.querySelector('span'));
+    expect(b.left).to.be.within(i.left, i.right);
+    expect(b.bottom, 'clear of the label').to.be.at.most(l.top + 2);
+    n.setValue({count: 4, label: '4 to review'});
+    expect(await until(() => badge()?.textContent === '4')).to.equal(true);
+    expect(p.$('nav a[data-name="go.review"]'), 'the same link').to.equal(a);
+    n.setValue(0);
+    expect(await until(() => !badge())).to.equal(true);
+    expect(a.textContent.trim()).to.equal('Review');
+  });
+});
+
 describe('shell: layout by its own width', () => {
   it('a 390 px shell is a bottom bar, an 800 px one a rail, a 1,100 px one a sidebar, all in one window', async () => {
     const p = await page({width: 1300, html: ['w390', 'w800', 'w1100'].map(id => `<div style="inline-size:${id.slice(1)}px;block-size:420px;overflow:auto"><x3-shell id="${id}" style="min-block-size:420px"><main><p>Content</p></main></x3-shell></div>`).join('')});

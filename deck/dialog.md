@@ -34,6 +34,13 @@ if (result === 'save') rename(dlg.querySelector('input').value);
 
 - `show({presentation})`: `auto` (a sheet below 40rem), `dialog` or `sheet`. The choice is set as `data-presentation` on the `<dialog>` for your CSS.
 - `ui.dialog(el, {dirty: () => boolean})`: while `dirty()` is true, a press on the scrim does not close it; Escape and Cancel still do.
+- `ui.dialog(el, {returnFocus: () => element})`: what takes focus after closing when the control that opened it has gone, for example because saving removed its row. Focus otherwise returns to that control.
+
+## While it is open
+
+- With `auto`, the dialog follows the window: rotating a tablet or resizing the window turns a sheet into a centred dialog and back. Content, focus, scrolling and typed text stay.
+- When its content gets taller or shorter, the dialog glides to the new height; with reduced motion it changes at once. A dialog you lay out with `display: flex` or `grid` changes at once too.
+- The on-screen keyboard makes a sheet shorter, and the field being typed in stays in view.
 
 ## Asking a question
 

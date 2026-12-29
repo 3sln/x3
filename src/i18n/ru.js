@@ -12,6 +12,8 @@ export default {
     Close: 'Закрыть',
     Commands: 'Команды',
     Dismiss: 'Скрыть',
+    'Show {#} more': {one: 'Показать еще {#}', few: 'Показать еще {#}', many: 'Показать еще {#}', other: 'Показать еще {#}'},
+    'Show less': 'Показать меньше',
     General: 'Общие',
     Menu: 'Меню',
     More: 'Еще',

@@ -14,6 +14,8 @@ export default {
     Close: 'বন্ধ করুন',
     Commands: 'কমান্ড',
     Dismiss: 'খারিজ করুন',
+    'Show {#} more': {one: 'আরও {#}টি দেখান', other: 'আরও {#}টি দেখান'},
+    'Show less': 'কম দেখান',
     General: 'সাধারণ',
     Menu: 'মেনু',
     More: 'আরও',

@@ -31,6 +31,10 @@ ${L}{box-sizing:border-box;display:flex;flex-direction:column;align-items:center
 ${L}::-webkit-details-marker{display:none}
 ${L}>:where(span){max-inline-size:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 ${L}>${PILL}{--x3-icon-size:1.375rem;box-sizing:content-box;padding:.25rem 1rem;border-radius:var(--x3-radius-full)}
+${L}{position:relative}
+:where(.x3-shell-badge){position:absolute;inset-block-start:.125rem;inset-inline-start:calc(50% + .375rem);box-sizing:border-box;min-inline-size:1.125rem;padding-inline:.3125rem;border-radius:var(--x3-radius-full);
+  background:var(--x3-accent);color:var(--x3-accent-ink);font:var(--x3-weight-strong) .6875rem/1.125rem var(--x3-font-ui);text-align:center}
+:where(.x3-shell-overflow) ul :where(.x3-shell-badge){position:static;margin-inline-start:auto}
 ${N} :where([aria-current=page]){color:var(--x3-fg);font-weight:var(--x3-weight-strong)}
 ${N} :where([aria-current=page])>${PILL}{background:var(--x3-accent-soft);color:var(--x3-accent-soft-ink)}
 ${hover(`${L}:where(:hover){color:var(--x3-fg)}${L}:where(:hover)>${PILL}{background:var(--x3-state-hover)}${N} :where([aria-current=page]):where(:hover)>${PILL}{background:var(--x3-accent-soft)}`, sq)}
@@ -60,6 +64,7 @@ ${S}:where([data-nook=on])>:where(main){grid-area:2/1/4/3;padding-block-end:calc
   ${N}{inline-size:15rem}
   ${L}{flex-direction:row;justify-content:flex-start;gap:var(--x3-space-3);min-block-size:2.75rem;padding-inline:var(--x3-space-3);font-size:var(--x3-text-md);text-align:start}
   ${L}>${PILL}{--x3-icon-size:1.25rem;padding:0;background:none}
+  ${N} :where(.x3-shell-badge){position:static;margin-inline-start:auto}
   ${N} :where([aria-current=page]){background:var(--x3-accent-soft);color:var(--x3-accent-soft-ink)}
   ${hover(`${L}:where(:hover){background:var(--x3-state-hover)}${N} :where([aria-current=page]):where(:hover){background:var(--x3-accent-soft)}`, sq)}
 }
@@ -82,6 +87,7 @@ ${hover(':where(.x3-tabs)>:where([role=tab]):where(:hover){color:var(--x3-fg)}',
 @media (prefers-reduced-motion:no-preference){${L}>${PILL},${BTN}{transition:background-color var(--x3-duration-2) var(--x3-ease-standard)}}
 @media (forced-colors:active){
   ${N} :where([aria-current=page])>${PILL}{forced-color-adjust:none;background:Highlight;color:HighlightText}
+  :where(.x3-shell-badge){border:var(--x3-border) solid CanvasText}
   ${BTN}:where([aria-expanded=true]){outline:var(--x3-border) solid CanvasText}
   :where(.x3-tabs)>:where([aria-selected=true]){border-block-end-color:Highlight}
   :where(.x3-shell-overflow)>details>ul{border:var(--x3-border) solid CanvasText}
