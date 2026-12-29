@@ -22,6 +22,7 @@ export default {
       other: "إظهار {#} عنصر إضافي",
     },
     "Show less": "عرض أقل",
+    "Clear all": "مسح الكل",
     "General": "عام",
     "Menu": "القائمة",
     "More": "المزيد",

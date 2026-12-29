@@ -16,6 +16,7 @@ export default {
     Dismiss: 'Ignorera',
     'Show {#} more': {one: 'Visa {#} till', other: 'Visa {#} till'},
     'Show less': 'Visa färre',
+    'Clear all': 'Rensa alla',
     General: 'Allmänt',
     Menu: 'Meny',
     More: 'Mer',

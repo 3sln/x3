@@ -81,7 +81,7 @@ describe('composition drivers', () => {
   it('dispose() forgets the driver: the next install makes a new one, and new elements use it', async () => {
     const f = frame(), doc = f.contentDocument, ui = install(doc), {commands} = ui;
     const a = nook.install(ui);
-    doc.body.innerHTML = '<x3-nook-frame app="drv"></x3-nook-frame>';
+    doc.body.innerHTML = '<x3-nook-frame app="drv" always></x3-nook-frame>';
     const el = doc.querySelector('x3-nook-frame');
     expect(a.frame).to.equal(el);
     expect(commands.has('nook.options')).to.equal(true);
@@ -152,7 +152,7 @@ describe('the registries are core', () => {
     k.change('bare.hello', {keys: ['Alt+H']});
     expect(ui.bindings.keysOf('bare.hello')).to.deep.equal(['Alt+H']);
     // the toolbar binds data-command children to ui.commands
-    doc.body.innerHTML = '<x3-toolbar aria-label="T"><button data-command="bare.hello">Hi</button></x3-toolbar><x3-nook-frame app="bare"></x3-nook-frame>';
+    doc.body.innerHTML = '<x3-toolbar aria-label="T"><button data-command="bare.hello">Hi</button></x3-toolbar><x3-nook-frame app="bare" always></x3-nook-frame>';
     await sleep(0);
     expect(doc.querySelector('[data-command]').getAttribute('aria-keyshortcuts')).to.equal('Alt+H');
     // the nook shows ui.commands and keeps its options in ui.prefs

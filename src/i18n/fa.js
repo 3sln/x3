@@ -15,6 +15,7 @@ export default {
     Dismiss: 'رد کردن',
     'Show {#} more': {one: 'نمایش {#} مورد دیگر', other: 'نمایش {#} مورد دیگر'},
     'Show less': 'نمایش کمتر',
+    'Clear all': 'پاک کردن همه',
     General: 'عمومی',
     Menu: 'منو',
     More: 'بیشتر',

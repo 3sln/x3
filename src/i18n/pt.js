@@ -16,6 +16,7 @@ export default {
     Dismiss: 'Dispensar',
     'Show {#} more': {one: 'Mostrar mais {#}', many: 'Mostrar mais {#}', other: 'Mostrar mais {#}'},
     'Show less': 'Mostrar menos',
+    'Clear all': 'Limpar tudo',
     General: 'Geral',
     Menu: 'Menu',
     More: 'Mais',

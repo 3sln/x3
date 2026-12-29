@@ -49,7 +49,7 @@ async function rig({mac = false, layout = US, cmds = [], prefs = [], hand, body 
   drivers.set(fr, [nook, keymap]);
   ui.commands.register(cmds);
   ui.prefs.define(prefs);
-  doc.body.innerHTML = `<x3-nook-frame app="d"${optional ? ' optional' : ''}${hand ? ` hand="${hand}"` : ''}><main><button id="btn">A button</button>
+  doc.body.innerHTML = `<x3-nook-frame app="d"${optional ? ' default="on"' : ' always'}${hand ? ` hand="${hand}"` : ''}><main><button id="btn">A button</button>
     <input id="field"><div id="host"></div>${body}</main></x3-nook-frame>`;
   const f = doc.querySelector('x3-nook-frame');
   await f.setPref({handle: 'large'}); // presses on the large circle (nook-handle.test.js: the dot)

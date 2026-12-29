@@ -65,7 +65,7 @@ async function rig({attrs = {}, kind = 'desktop', steps, plain = false, cmds = [
     {name: 't.dark', label: 'Dark', icon: 'dark', group: 'Display', run: () => ran.push('dark')},
     ...cmds,
   ]);
-  const attrText = Object.entries({app, optional: '', hand: 'right', ...attrs}).map(([k, v]) => (v === null ? '' : ` ${k}="${v}"`)).join('');
+  const attrText = Object.entries({app, default: 'on', hand: 'right', ...attrs}).map(([k, v]) => (v === null ? '' : ` ${k}="${v}"`)).join('');
   doc.body.innerHTML = `<x3-nook-frame${attrText}><main style="block-size:100vh"><button id="app" type="button">App</button></main></x3-nook-frame>`;
   const f = doc.querySelector('x3-nook-frame');
   await until(() => f.handle);

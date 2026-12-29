@@ -41,6 +41,7 @@ async function page({w = 390, h = 560, hint, attr, dir = 'ltr', touch = false, t
   const mk = () => {
     const f = doc.createElement('x3-nook-frame');
     f.setAttribute('app', app);
+    f.setAttribute('always', '');
     if (attr) f.setAttribute('hint', attr);
     doc.body.append(f);
     return f;

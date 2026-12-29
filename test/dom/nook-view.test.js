@@ -56,6 +56,7 @@ const open = async ({grid = false} = {}) => {
   sample();
   const f = document.createElement('x3-nook-frame');
   f.setAttribute('app', 'view');
+  f.setAttribute('always', '');
   f.innerHTML = '<main><input id="field"></main>';
   document.body.append(f);
   made.push(f);

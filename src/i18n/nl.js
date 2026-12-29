@@ -16,6 +16,7 @@ export default {
     Dismiss: 'Negeren',
     'Show {#} more': {one: 'Nog {#} tonen', other: 'Nog {#} tonen'},
     'Show less': 'Minder tonen',
+    'Clear all': 'Alles wissen',
     General: 'Algemeen',
     Menu: 'Menu',
     More: 'Meer',

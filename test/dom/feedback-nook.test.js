@@ -25,6 +25,7 @@ function mount() {
   localStorage.setItem('x3:v1:app:fbnook:preferences:nook.view', '"grid"');
   const f = document.createElement('x3-nook-frame');
   f.setAttribute('app', 'fbnook');
+  f.setAttribute('always', '');
   f.innerHTML = '<main><p>app</p></main>';
   document.body.append(f);
   made.push(f);

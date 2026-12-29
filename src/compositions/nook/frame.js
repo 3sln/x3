@@ -146,7 +146,7 @@ function build(win, ui, D) {
   const adopt = r => { r.adoptedStyleSheets = [x3Norm(r), x3States(r), x3Focus(r), x3Kbd(r), x3Buttons(r), x3Switches(r), x3Fields(r), x3Hidden(r), x3Menu(r), NOOK_SHEET(r)]; };
 
   win.customElements.define('x3-nook-frame', class X3NookFrame extends win.HTMLElement {
-    static observedAttributes = ['app', 'default', 'optional', 'hand', 'blocked-portrait', 'blocked-landscape', 'swipe-zone', 'hint'];
+    static observedAttributes = ['app', 'default', 'always', 'hand', 'blocked-portrait', 'blocked-landscape', 'swipe-zone', 'hint'];
     #blocked = null; #int; #ov; #root; #handle; #prefs = null; #offs = []; #provide = null; #key = ''; #vp = null;
     #state = cell({mode: 'off', suspended: false, handle: false, prefs: {}, position: null});
     #susp = false; #ix = new Set(); #layers = []; #wired = new Map(); #surf = new Map(); #gen = 0; #idle = null; #hint = null; #says = 0; #tap = null;
@@ -166,17 +166,17 @@ function build(win, ui, D) {
     /** The app id: the `app` attribute, else `install(document, {app})`'s (the keymap's saved shortcuts are read for it). */
     get app() { return this.getAttribute('app') || ui.app || 'app'; }
     get prefs() { return {...this.#prefs}; }
-    get #mode() { return this.#prefs && (this.optional ? this.#prefs.enabled : true) ? 'on' : 'off'; }
+    get #mode() { return this.#prefs && (this.always || this.#prefs.enabled) ? 'on' : 'off'; }
     #modeCell = null;
     /** A cell of 'on' or 'off': whether the person has the nook on in this app (the `mode` of `state`). */
     get mode() { return this.#modeCell ??= derive([this.#state], s => s.mode); }
     /**
-     * Whether the app lets people turn the nook off (the `optional` attribute). By default the nook is essential: it is on, there is no
-     * off switch in its options, the preferences screen or search, and a remembered "off" is cleared. Allow it only when the app has
-     * another way to reach everything the nook offers.
+     * Whether the nook is always on (the `always` attribute), for an app with no other interface: there is no switch in its options, the
+     * preferences screen or search, and a remembered "off" is cleared. Without it people turn the nook on and off, and it starts off
+     * (`default="on"` starts it on).
      */
-    get optional() { return this.hasAttribute('optional'); }
-    set optional(v) { this.toggleAttribute('optional', !!v); }
+    get always() { return this.hasAttribute('always'); }
+    set always(v) { this.toggleAttribute('always', !!v); }
     get suspended() { return this.#susp; }
     /** A cell of {mode, suspended, handle (whether there is one), prefs, position}: commands that depend on the nook follow it. */
     get state() { return this.#state; }
@@ -395,8 +395,8 @@ function build(win, ui, D) {
       const s = ui.prefs;
       return Promise.all(Object.entries(patch).filter(([k]) => s.field(`nook.${k}`)).map(([k, v]) => s.set(`nook.${k}`, v)));
     }
-    /** Every nook preference back to its default. */
-    reset() { return Promise.all(Object.keys(DEFAULTS).filter(k => ui.prefs.field(`nook.${k}`)).map(k => ui.prefs.set(`nook.${k}`, undefined))); }
+    /** Every nook preference back to its default, except whether the nook is on: it stays where the person is using it. */
+    reset() { return Promise.all(Object.keys(DEFAULTS).filter(k => k !== 'enabled' && ui.prefs.field(`nook.${k}`)).map(k => ui.prefs.set(`nook.${k}`, undefined))); }
     /** See `scope()` in @3sln/x3/nook. */
     scope(name, defs, opts) { return scope(ui, name, defs, opts); }
 
@@ -416,7 +416,7 @@ function build(win, ui, D) {
       const off = derive([st, T('Nook is off'), T('Not while a dialog is open')], (s, no, modal) => (s.mode === 'off' ? no : s.suspended ? modal : false));
       // the options are preferences (nook.*): follow them, here and from other tabs or devices
       this.#defaults();
-      this.#offs.push(() => D?.onByDefault.setValue(true));
+      this.#offs.push(() => D?.onByDefault.setValue(DEFAULTS.enabled));
       for (const k of Object.keys(DEFAULTS)) this.#offs.push(ui.prefs.cell(`nook.${k}`).onDirty(() => this.#load()));
       this.#offs.push(...[
         {name: 'nook.menu', label: T('Open menu'), icon: 'nook', group, listed: false, overLayers: false, disabled: off, run: () => this.open('menu')},
@@ -471,15 +471,15 @@ function build(win, ui, D) {
 
     attributeChangedCallback() { if (this.#prefs) { this.#defaults(); this.#load(); } }
     #migrate() {
-      if (!this.optional && this.#prefs.enabled === false) this.setPref({enabled: undefined}); // an off nobody may choose: cleared
-      if (D) { D.optional.setValue(this.optional); for (const o of ['portrait', 'landscape']) D.blocked[o].setValue(this.#blockedIn(o).join(' ')); } // a remembered spot that is blocked or unknown is replaced by the allowed one nearest it (stored: it stays put if the block lifts)
+      if (this.always && this.#prefs.enabled === false && D?.onByDefault.getValue()) this.setPref({enabled: undefined}); // a stored off nobody may choose: cleared (not the default's own off, while the driver goes: that would never end)
+      if (D) { D.optional.setValue(!this.always); for (const o of ['portrait', 'landscape']) D.blocked[o].setValue(this.#blockedIn(o).join(' ')); } // a remembered spot that is blocked or unknown is replaced by the allowed one nearest it (stored: it stays put if the block lifts)
       const o = this.orientation, mine = this.#prefs[o];
       if (mine && mine !== 'auto' && this.#allowed(o).length && mine !== this.position) this.setPref({[o]: this.position});
     }
 
-    // `default="off"` (with `optional`) is the default of nook.enabled while it is connected (the driver's `onByDefault`
+    // `default="on"` (or `always`) is the default of nook.enabled while it is connected (the driver's `onByDefault`
     // cell). `hand` is the side of the default spot, the bottom corner on the person's side.
-    #defaults() { D?.onByDefault.setValue(this.getAttribute('default') !== 'off'); }
+    #defaults() { D?.onByDefault.setValue(this.always || this.getAttribute('default') === 'on'); }
 
     #load() {
       const s = ui.prefs, p = {};

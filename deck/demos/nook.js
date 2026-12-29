@@ -13,7 +13,7 @@ export default driver => {
   driver.panel('Reading app', (container, signal) => {
     const {frame: page, stage, bar} = deviceFrame(container, signal, {title: 'A small reading app with the nook'});
     const {hint} = explain(container);
-    container.append(hint('Tap or click the dot at the bottom corner; hold or right-click it to move it. <b>More</b> opens the same menu.'), bar, stage);
+    container.append(hint('Tap or click the dot at the bottom corner; press and hold it for the quick items. <b>More</b> opens the same menu.'), bar, stage);
     stage.layout();
     const doc = page.contentDocument;
     doc.documentElement.style.colorScheme = 'light dark';
@@ -37,7 +37,7 @@ export default driver => {
         .tabbar > *{flex:1;display:grid;place-items:center;min-block-size:3rem;padding:0;border:0;background:none;font:inherit;text-decoration:none;color:inherit;cursor:pointer}
         .tabbar [aria-current]{color:var(--x3-accent-text);font-weight:600}
       </style>
-      <x3-nook-frame app="nook-reading-demo" optional style="display:contents">
+      <x3-nook-frame app="nook-reading-demo" default="on" style="display:contents">
         <div class="appbar">Reading</div>
         <div class="rd">
           <input type="search" placeholder="Search your books" aria-label="Search your books">

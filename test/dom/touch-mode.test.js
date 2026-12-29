@@ -227,7 +227,7 @@ describe('touch mode: the document behaves as touch', () => {
       const p = await page(input);
       const toasts = installToast(p.ui);
       made.push(() => { toasts.clear(); toasts.dispose(); });
-      toasts.show('Saved', {timeout: 1200});
+      toasts.show('Saved', {timeout: 1200, action: {label: 'View', run() {}}});
       await until(() => p.doc.querySelector('x3-toasts')?.shadowRoot?.querySelector('.t') ?? p.doc.querySelector('.t'));
       const t = p.doc.querySelector('x3-toasts').shadowRoot.querySelector('.t');
       const c = p.at(t);

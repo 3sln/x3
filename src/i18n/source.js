@@ -50,6 +50,7 @@ export const source = {
   notifications: tr('Notifications'),
   showMore: tr('Show {#} more', {count: 2}),
   showLess: tr('Show less'),
+  clearAll: tr('Clear all'),
   search: tr('Search'),
   noResults: tr('No results'),
   more: tr('More'),

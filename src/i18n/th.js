@@ -14,6 +14,7 @@ export default {
     Dismiss: 'ซ่อน',
     'Show {#} more': {other: 'แสดงเพิ่มอีก {#} รายการ'},
     'Show less': 'แสดงน้อยลง',
+    'Clear all': 'ล้างทั้งหมด',
     General: 'ทั่วไป',
     Menu: 'เมนู',
     More: 'เพิ่มเติม',

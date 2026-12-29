@@ -14,6 +14,7 @@ export default {
     Dismiss: '忽略',
     'Show {#} more': {other: '再显示 {#} 项'},
     'Show less': '收起',
+    'Clear all': '全部清除',
     General: '通用',
     Menu: '菜单',
     More: '更多',

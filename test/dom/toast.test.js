@@ -114,7 +114,7 @@ describe('@3sln/x3/toast', () => {
     expect(toaster.region.shadowRoot.querySelector('.list').getAttribute('aria-label')).to.equal('Notificaciones');
   });
 
-  it('every toast ends in an ✕ that dismisses it at once: plain, with an action (which does not run), with Undo', async () => {
+  it('every toast of several ends in an ✕ that dismisses it at once: plain, with an action (which does not run), with Undo', async () => {
     let ran = 0, closed = 0;
     const onClose = () => closed++;
     toaster.show('Plain', {onClose});
@@ -130,6 +130,69 @@ describe('@3sln/x3/toast', () => {
     expect(await until(() => items().length === 0)).to.equal(true);
     expect(closed).to.equal(3);
     expect(ran, 'dismissing is not the action').to.equal(0);
+  });
+
+  describe('a toast that just passes', () => {
+    const x = el => el.querySelector('button:last-child'), shown = el => x(el).getBoundingClientRect().width > 0;
+    const one = async (m, o) => { const h = toaster.show(m, o); await until(() => texts().length === 1); await frames(3); return [items()[0], h]; };
+
+    it('alone, short and with nothing to press: no ✕, and a real click goes to what is under it', async () => {
+      const [el] = await one('Copied');
+      expect(shown(el)).to.equal(false);
+      const [cx, cy] = center(el), b = document.createElement('button');
+      b.style.cssText = `position:fixed;left:${cx - 60}px;top:${cy - 15}px;inline-size:120px;block-size:30px`;
+      let hits = 0;
+      b.onclick = () => hits++;
+      document.body.append(b);
+      made.push(b);
+      await executeServerCommand('mouse', {type: 'click', x: cx, y: cy});
+      await executeServerCommand('mouse', {type: 'move', x: 1, y: 1});
+      expect(hits).to.equal(1);
+    });
+
+    it('one that stays, has an action or is long has its ✕ and takes the pointer', async () => {
+      for (const [m, o] of [['Offline', {timeout: 0}], ['Reading time', {timeout: 8000}], ['Deleted', {undo() {}}], ['many words '.repeat(40), {}]]) {
+        const [el] = await one(m, o);
+        expect(shown(el), m.slice(0, 20)).to.equal(true);
+        expect(getComputedStyle(el).pointerEvents).to.equal('auto');
+        toaster.clear();
+        await until(() => items().length === 0);
+        await sleep(200);
+      }
+    });
+
+    it('a second toast gives both an ✕, and the one left keeps it; so does an update of one that had it', async () => {
+      const [el] = await one('First');
+      const h = toaster.show('Second');
+      await until(() => texts().length === 2);
+      expect(shown(items()[1])).to.equal(true);
+      h();
+      await until(() => items().length === 1);
+      await frames(2);
+      expect([items()[0] === el, shown(el)]).to.deep.equal([true, true]);
+      toaster.clear();
+      await sleep(200);
+      const [saving, s] = await one('Saving…', {timeout: 0});
+      s.update('Saved');
+      await frames(2);
+      expect(shown(saving)).to.equal(true);
+    });
+  });
+
+  it('Alt+X dismisses the newest and Alt+Shift+X all, from anywhere outside a text field; the keys go with the toasts', async () => {
+    const press = (shiftKey, on = document.body) => on.dispatchEvent(new KeyboardEvent('keydown', {key: shiftKey ? 'X' : 'x', code: 'KeyX', altKey: true, shiftKey, bubbles: true, cancelable: true, composed: true}));
+    for (const m of ['a', 'b', 'c']) toaster.show(m, {timeout: 0});
+    await until(() => texts().length === 3);
+    const field = document.createElement('input');
+    document.body.append(field);
+    made.push(field);
+    press(false, field);
+    expect(texts(), 'in a field it types').to.deep.equal(['a', 'b', 'c']);
+    press(false);
+    expect(texts()).to.deep.equal(['a', 'b']);
+    press(true);
+    expect(texts()).to.deep.equal([]);
+    expect(press(false), 'nothing to dismiss: the key is the page\'s').to.equal(true);
   });
 
   describe('update', () => {
@@ -294,7 +357,7 @@ describe('@3sln/x3/toast', () => {
   });
 
   it('hover and focus pause the timer', async () => {
-    toaster.show('Pausable', {timeout: 80});
+    toaster.show('Pausable', {timeout: 80, action: {label: 'View', run() {}}});
     await until(() => texts().length === 1);
     const el = items()[0];
     el.dispatchEvent(new PointerEvent('pointerenter'));
@@ -305,7 +368,7 @@ describe('@3sln/x3/toast', () => {
   });
 
   it('a real mouse on a toast, or on the control of a pile, pauses it', async () => {
-    toaster.show('Pausable', {timeout: 500});
+    toaster.show('Pausable', {timeout: 500, action: {label: 'View', run() {}}});
     await until(() => texts().length === 1);
     await frames(3);
     const over = async el => { const [x, y] = center(el); await executeServerCommand('mouse', {type: 'move', x, y}); };
@@ -486,6 +549,99 @@ describe('@3sln/x3/toast', () => {
       expect(items().length, 'Escape there dismisses nothing').to.equal(3);
     });
 
+    it('Clear all shows in the open list only, dismisses everything and gives focus back', async () => {
+      const b = document.createElement('button');
+      document.body.append(b);
+      made.push(b);
+      b.focus();
+      let closed = 0;
+      await show(3, {timeout: 0, onClose: () => closed++});
+      const all = toaster.region.shadowRoot.querySelector('.clear');
+      expect(all.hidden).to.equal(true);
+      more().focus();
+      more().click();
+      await settle();
+      expect([all.hidden, all.textContent]).to.deep.equal([false, 'Clear all']);
+      const r = rect(all), m = rect(more()), l = rect(list());
+      expect(r.left).to.be.at.least(m.right);
+      expect(r.right).to.be.closeTo(l.right, 1);
+      expect(m.left + m.width / 2, 'the control stays in the middle').to.be.closeTo(l.left + l.width / 2, 1);
+      all.focus();
+      all.click();
+      expect(await until(() => items().length === 0)).to.equal(true);
+      expect(closed).to.equal(3);
+      expect(document.activeElement).to.equal(b);
+      toaster.show('next', {timeout: 0});
+      await until(() => items().length === 1);
+      expect(all.hidden).to.equal(true);
+    });
+
+    describe('a finger\'s swipe', () => {
+      let phone, T;
+      beforeEach(async function () {
+        if (!/Chrome/.test(navigator.userAgent)) this.skip(); // no touch injection elsewhere
+        const fr = document.createElement('iframe');
+        fr.style.cssText = 'position:fixed;left:0;top:0;border:0;inline-size:390px;block-size:560px;z-index:99999;background:#fff';
+        fr.srcdoc = '<!doctype html><body></body>';
+        const loaded = new Promise(r => fr.addEventListener('load', r, {once: true}));
+        document.body.append(fr);
+        await loaded;
+        const u = install(fr.contentDocument, {input: 'touch', app: 'swipe'});
+        T = installToast(u);
+        phone = {fr, doc: fr.contentDocument, its: () => [...T.region.shadowRoot.querySelectorAll('.t:not(.out)')], txt: () => phone.its().map(e => e.querySelector('.msg').textContent)};
+        for (const m of ['a', 'b', 'c']) T.show(m, {timeout: 0});
+        await until(() => phone.its().length === 3);
+        await sleep(400); // the entrance, and the lazy swipe module
+      });
+      afterEach(async () => { T?.dispose(); T = null; await sleep(50); phone?.fr.remove(); phone = null; });
+      const swipe = async (el, dx, {hold = 0, seen, dy = 0} = {}) => {
+        const [x, y] = center(el), t = (type, d = 0) => executeServerCommand('touch', {type, id: 1, x: x + d, y: y + (d ? dy : 0)});
+        await t('down');
+        for (const k of [.25, .5, .75, 1]) await t('move', dx * k);
+        await sleep(hold || 40); // the last move is delivered with a frame
+        seen?.();
+        await executeServerCommand('touch', {type: 'up', id: 1});
+        await sleep(60);
+      };
+
+      it('right takes the front one, left takes them all with the whole pile following the finger', async () => {
+        const list = T.region.shadowRoot.querySelector('.list');
+        await swipe(phone.its().at(-1), 150, {seen: () => {
+          expect(phone.its().at(-1).style.translate).to.equal('150px');
+          expect(list.style.translate, 'only the front one moves').to.equal('');
+        }});
+        expect(phone.txt()).to.deep.equal(['a', 'b']);
+        await sleep(300);
+        await swipe(phone.its().at(-1), -150, {seen: () => expect(list.style.translate).to.equal('-150px')});
+        expect(phone.txt()).to.deep.equal([]);
+        await sleep(300);
+        T.show('new', {timeout: 0});
+        await until(() => phone.its().length === 1);
+        expect(list.style.translate, 'nothing is left over').to.equal('');
+      });
+
+      it('a short slow one springs back, and a tap on the ✕ is still a tap', async () => {
+        await swipe(phone.its().at(-1), -40, {hold: 300});
+        expect(phone.txt()).to.deep.equal(['a', 'b', 'c']);
+        await sleep(300);
+        const [x, y] = center(phone.its().at(-1).lastElementChild);
+        await executeServerCommand('touch', {type: 'down', id: 1, x, y});
+        await executeServerCommand('touch', {type: 'up', id: 1});
+        expect(await until(() => phone.its().length === 2)).to.equal(true);
+      });
+
+      it('in the open list it takes the one under the finger; in right-to-left text the sides swap', async () => {
+        T.region.shadowRoot.querySelector('.more').click();
+        await sleep(400);
+        await swipe(phone.its()[0], 150);
+        expect(phone.txt()).to.deep.equal(['b', 'c']);
+        phone.doc.documentElement.dir = 'rtl';
+        await sleep(300);
+        await swipe(phone.its()[1], -150);
+        expect(phone.txt()).to.deep.equal(['b']);
+      });
+    });
+
     it('dragging the grip up opens the list, down closes it, and the click after the drag does nothing', async () => {
       await show(3);
       const drag = async dy => {
@@ -593,6 +749,24 @@ describe('@3sln/x3/toast', () => {
       expect(list().scrollHeight).to.be.above(list().clientHeight);
       expect(rect(items().at(-1)).bottom).to.be.at.most(innerHeight);
       expect(list().scrollTop).to.be.above(0);
+      expect(rect(list()).height, 'a few at a time').to.be.at.most(320);
+      expect(list().offsetWidth, 'no scrollbar').to.equal(list().clientWidth);
+      const fades = () => ['up', 'down'].map(c => list().classList.contains(c));
+      expect(fades(), 'more above only').to.deep.equal([true, false]);
+      list().scrollTop = 100;
+      expect(await until(() => fades().join() === 'true,true'), 'more both ways').to.equal(true);
+      list().scrollTop = 0;
+      expect(await until(() => fades().join() === 'false,true'), 'more below only').to.equal(true);
+      more().click();
+      await settle();
+      expect(fades()).to.deep.equal([false, false]);
+    });
+
+    it('a list that fits has no fade', async () => {
+      await show(3);
+      more().click();
+      await settle();
+      expect(list().className).to.equal('list open');
     });
   });
 

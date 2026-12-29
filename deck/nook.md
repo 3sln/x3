@@ -1,13 +1,15 @@
 ---
 title: Nook
-summary: "A launcher button at the edge of the screen that opens everything the app can do or go to, the same in every 3sln app."
+summary: "An alternative, minimal interface people can turn on: one launcher at the edge of the screen in place of the app's navigation and page actions."
 tags: [composition]
 slug: nook
 ---
 
 # Nook
 
-The nook is a launcher button at the edge of the screen, like a floating action button, that opens everything the app can do or go to: its [commands](./?c=%2Fcommands.md), with a row of quick items and a search. It looks and works the same in every 3sln app, and people can move it wherever it is least in the way.
+The nook is an alternative interface for an app, for power users and people who want less on screen. It folds the app's navigation and page actions into one small launcher at the edge of the screen, which opens everything the app can do or go to: its [commands](./?c=%2Fcommands.md), with a row of quick items and a search. People turn it on in the app's preferences.
+
+It is not the interface to start with. Build the complete, discoverable one first, such as the [app shell](./?c=%2Fshell.md), and make sure everything can be done there. Most apps can add the nook later, and some never need it: it reads the same commands, so adding it changes nothing in the app's pages.
 
 <deck-demo id="x3-nook" src="/demos/nook.js" style="height: min(58rem, 92dvh); max-height: none"></deck-demo>
 
@@ -16,35 +18,36 @@ import {install} from '@3sln/x3';
 import * as toast from '@3sln/x3/toast';
 import * as keymap from '@3sln/x3/keymap';
 import * as appSearch from '@3sln/x3/app-search';
+import * as shell from '@3sln/x3/shell';
 import * as nook from '@3sln/x3/nook';
 
 const ui = install(document, {app: 'tomo'});
 const n = nook.install(ui, {toast: toast.install(ui), keymap: keymap.install(ui), search: appSearch.install(ui)});
+shell.install(ui, {nook: n});
 
 ui.commands.register([
-  {name: 'go.library', label: 'Library', icon: 'library', group: 'Go to', run: showLibrary},
+  {name: 'go.library', label: 'Library', icon: 'library', group: 'Go to', href: '/library', run: showLibrary},
   {name: 'player.toggle', label: 'Play', icon: 'play', group: 'Playback', quick: 90, run: toggle},
 ]);
-
-more.addEventListener('click', () => n.openMenu({anchor: more}));
 ```
 
 ```html
 <x3-nook-frame>
-  …the app…
-  <nav class="tabbar"><a href="/">Home</a> <a href="/library">Library</a> <button id="more">More</button></nav>
+  <x3-shell label="Sections"><main>…the page…</main></x3-shell>
 </x3-nook-frame>
 ```
 
+The nook starts off, and people turn it on. The choice is the preference `nook.enabled`: it shows in the [preferences screen](./?c=%2Fpreferences.md), and an app with a settings page of its own can set it with `ui.prefs.set('nook.enabled', true)`. While the nook is on, the shell hides its navigation and "⋯"; off, they are back.
+
 `<x3-nook-frame>` wraps the app. The nook overlays it, so nothing in the app makes room. The other drivers are optional: `toast` shows messages beside the nook, `keymap` adds key hints and the shortcut editor, and `search` makes the menu's search the [app search](./?c=%2Fapp-search.md) (or pass `palette` for a [command palette](./?c=%2Fcommand-palette.md)).
 
-Keep a menu button of the app's own, such as a "More" tab, that calls `openMenu`. The nook's handle is not a Tab stop, so that button is how screen-reader users reach the menu. It also works while the nook is off.
+The nook's handle is not a Tab stop. The app shell's "More" button opens the same menu while the nook is off. An app without the shell can call `n.openMenu({anchor: button})` from a button of its own, which works with the nook on or off and is how screen-reader users reach the menu.
 
-The frame's `mode` is a cell of `'on'` or `'off'`, and `state` a cell of `{mode, suspended, handle, prefs, position}`, so app UI can follow them (show the app's own tab bar while the nook is off). While focus is in the nook (its handle or one of its surfaces) the [app context flag](./?c=%2Fcommands.md) `nook.focused` holds, for `when` clauses:
+The frame's `mode` is a cell of `'on'` or `'off'`, and `state` a cell of `{mode, suspended, handle, prefs, position}`, so an app that draws its own navigation can hide it while the nook is on. While focus is in the nook (its handle or one of its surfaces) the [app context flag](./?c=%2Fcommands.md) `nook.focused` holds, for `when` clauses:
 
 ```js
 const frame = document.querySelector('x3-nook-frame');
-const tabs = derive([frame.mode], m => m === 'off'); // show the tab bar
+const tabs = derive([frame.mode], m => m === 'off'); // show the app's own navigation
 ui.bindings.bind({id: 'list.next', keys: 'j', when: not(ui.flags.cell('nook.focused')), run: next});
 ```
 
@@ -60,7 +63,8 @@ ui.bindings.bind({id: 'list.next', keys: 'j', when: not(ui.flags.cell('nook.focu
   <x3-nook-frame blocked-landscape="bottom-center bottom-left bottom-right">
   ```
 
-- **`optional`**: lets people turn the nook off. Without it the nook is always on. Add `default="off"` to start it off for people who haven't chosen. Use `optional` only when the app has another way to reach everything the nook offers, such as the [app shell](./?c=%2Fshell.md), which takes over the navigation and the page's actions while the nook is off.
+- **`default="on"`**: the nook starts on for people who haven't chosen. They can still turn it off.
+- **`always`**: the nook is always on and nobody can turn it off. Only for an app with no other interface.
 - **`swipe-zone`**: on touch, where a press and hold counts. By default it is where a tap opens the nook: the handle and what is within a thumb of it. A number makes it a circle of that radius in px; `off` leaves only the handle. Near the handle, a tap or a hold goes to whichever it is nearer to, each measured against its own size: one squarely on a small control stays the control's, while one near the handle over a row or another large control is the nook's.
 - **`app`**: the id its preferences and shortcuts are saved under. It defaults to the `app` given to `install(document, {app})`.
 
@@ -132,4 +136,4 @@ Nothing needs a gesture or a held key: a single tap or click opens the menu, whi
 - The handle trusts the safe area (`--x3-inset-*`, from `env(safe-area-inset-*)`). To emulate or override it, as a demo phone frame does, set `--x3-inset-top`, `-right`, `-bottom` and `-left` on the root.
 - To get the touch gestures on a device without a touch screen, such as a kiosk, install with `install(document, {input: 'touch'})`.
 
-See also: [Keymap](./?c=%2Fkeymap.md), [Mobile and desktop](./?c=%2Fmobile-desktop.md).
+See also: [App shell](./?c=%2Fshell.md), [Where actions go](./?c=%2Fwhere-actions-go.md), [Keymap](./?c=%2Fkeymap.md), [Mobile and desktop](./?c=%2Fmobile-desktop.md).

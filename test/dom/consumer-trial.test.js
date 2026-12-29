@@ -215,7 +215,7 @@ describe('consumer trial: the nook', () => {
     ]));
     const f = document.createElement('x3-nook-frame');
     f.setAttribute('app', 'consumer-trial');
-    if (optional) f.setAttribute('optional', '');
+    f.setAttribute(...(optional ? ['default', 'on'] : ['always', '']));
     f.innerHTML = '<main><a href="#inbox" id="row" style="position:fixed;left:20px;top:420px;width:240px;height:44px;display:block">Personal inbox</a></main>';
     document.body.append(f);
     frames$.push(f);

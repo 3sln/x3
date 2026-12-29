@@ -15,6 +15,7 @@ export default {
     Dismiss: 'Ignora',
     'Show {#} more': {one: 'Mostra {#} in più', many: 'Mostra {#} in più', other: 'Mostra {#} in più'},
     'Show less': 'Mostra meno',
+    'Clear all': 'Cancella tutto',
     General: 'Generale',
     Menu: 'Menu',
     More: 'Altro',

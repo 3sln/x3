@@ -25,7 +25,7 @@ x3-nook-frame{display:block}x3-shell{--x3-shell-page-max-inline-size:40rem}
 function app(doc, ui, signal, id) {
   doc.documentElement.style.colorScheme = 'light dark';
   const toaster = toast.install(ui), n = nook.install(ui, {toast: toaster}), sh = shell.install(ui, {nook: n});
-  doc.body.innerHTML = `<style>${CSS}</style><x3-nook-frame app="${id}" optional default="off"><x3-shell label="Sections"><main><div class="pg"></div></main></x3-shell></x3-nook-frame>`;
+  doc.body.innerHTML = `<style>${CSS}</style><x3-nook-frame app="${id}"><x3-shell label="Sections"><main><div class="pg"></div></main></x3-shell></x3-nook-frame>`;
   const at = cell('inbox'), body = doc.querySelector('.pg');
   let page = null;
   const go = name => {

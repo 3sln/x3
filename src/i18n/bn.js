@@ -16,6 +16,7 @@ export default {
     Dismiss: 'খারিজ করুন',
     'Show {#} more': {one: 'আরও {#}টি দেখান', other: 'আরও {#}টি দেখান'},
     'Show less': 'কম দেখান',
+    'Clear all': 'সব মুছুন',
     General: 'সাধারণ',
     Menu: 'মেনু',
     More: 'আরও',

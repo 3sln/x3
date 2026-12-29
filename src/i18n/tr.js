@@ -16,6 +16,7 @@ export default {
     Dismiss: 'Yok say',
     'Show {#} more': {one: '{#} tane daha göster', other: '{#} tane daha göster'},
     'Show less': 'Daha az göster',
+    'Clear all': 'Tümünü temizle',
     General: 'Genel',
     Menu: 'Menü',
     More: 'Daha fazla',

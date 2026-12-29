@@ -50,7 +50,7 @@ export default driver => {
         .dk .card button{justify-self:center}
         .dk footer{display:flex;align-items:center;padding-block-end:var(--x3-inset-bottom);justify-content:space-between;border-block-start:1px solid var(--x3-line);min-block-size:3rem;color:var(--x3-fg-muted)}
       </style>
-      <x3-nook-frame app="nook-desktop-demo" default="on">
+      <x3-nook-frame app="nook-desktop-demo" always>
         <div class="dk">
           <div class="row" id="decks" role="group" aria-label="Decks"></div>
           <div class="card" aria-live="polite"><span></span><small></small><button type="button" class="x3-primary" id="reveal" hidden>Show answer</button></div>

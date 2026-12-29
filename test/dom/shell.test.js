@@ -256,7 +256,7 @@ describe('shell: destinations from the registry', () => {
 describe('shell: page actions', () => {
   /** A shell inside an optional nook frame, with the nook on or off. */
   async function nooked({on = true, width = 1200} = {}) {
-    const p = await page({width, html: '<x3-nook-frame app="shell-test" optional><x3-shell><main><p>Inbox content</p></main></x3-shell></x3-nook-frame>'});
+    const p = await page({width, html: '<x3-nook-frame app="shell-test"><x3-shell><main><p>Inbox content</p></main></x3-shell></x3-nook-frame>'});
     const nook = installNook(p.ui), sh = installShell(p.ui, {nook});
     const f = p.$('x3-nook-frame');
     await f.setPref({hinted: true, enabled: on});
@@ -474,7 +474,7 @@ describe('shell: the page around it', () => {
     addEventListener('unhandledrejection', onErr);
     addEventListener('error', onErr);
     try {
-      const p = await page({html: '<x3-nook-frame app="shell-gone"><main>App</main></x3-nook-frame>'});
+      const p = await page({html: '<x3-nook-frame app="shell-gone" always><main>App</main></x3-nook-frame>'});
       installNook(p.ui);
       p.fr.remove(); // before the frame's lazy layers have loaded
       await sleep(300);

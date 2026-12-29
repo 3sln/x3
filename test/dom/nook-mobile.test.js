@@ -38,7 +38,7 @@ function mount({hand = 'right', quick = true} = {}) {
   const f = document.createElement('x3-nook-frame');
   f.setAttribute('app', 'm');
   f.zoneMouse = true; // Firefox swipes with the mouse
-  f.setAttribute('optional', '');
+  f.setAttribute('default', 'on');
   f.setAttribute('hand', hand);
   f.innerHTML = '<main style="block-size:100vh"><input id="field"></main>';
   document.body.append(f);
@@ -754,7 +754,7 @@ async function phoneRig({width = 390, height = 700, hand = 'right', touch = true
   const dc = u.prefs.cell('r.dark');
   dc.onDirty(() => { const v = dc.getValue(); if (v !== darkV.getValue()) { darkV.setValue(v); log.push(['dark', v]); } });
   localStorage.setItem('x3:v1:app:app:preferences:nook.hinted', 'true');
-  doc.body.innerHTML = `<x3-nook-frame app="p" optional hand="${hand}"><main style="block-size:100vh"></main></x3-nook-frame>`;
+  doc.body.innerHTML = `<x3-nook-frame app="p" default="on" hand="${hand}"><main style="block-size:100vh"></main></x3-nook-frame>`;
   const f = doc.querySelector('x3-nook-frame');
   expect(await until(() => !!f.handle), 'the nook is up').to.equal(true);
   await f.setPref({handle: 'large'});

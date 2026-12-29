@@ -5,7 +5,7 @@ import {prefItems} from './model.js';
 import {SPOTS, NAMES} from './position.js';
 
 /** Every nook preference and what it is until the person (or the frame's attributes) say otherwise. */
-export const DEFAULTS = {enabled: true, portrait: 'auto', landscape: 'auto', handle: 'small', sensitivity: 'normal', haptics: true, holdHints: undefined, hinted: false, toured: false, quick: null, view: 'list'};
+export const DEFAULTS = {enabled: false, portrait: 'auto', landscape: 'auto', handle: 'small', sensitivity: 'normal', haptics: true, holdHints: undefined, hinted: false, toured: false, quick: null, view: 'list'};
 
 /**
  * Define nook's preferences for the nook driver: returns `{defs: {key: def}, dispose()}`. Touch-only options
@@ -24,7 +24,7 @@ export function nookPreferences(ui, {fields: fl, keymap}) {
   const spots = o => derive([blocked[o], C('Automatic'), ...SPOTS[o].map(p => C(NAMES[p]))], (b, auto, ...labels) =>
     [{value: 'auto', label: auto}, ...SPOTS[o].map((p, i) => ({value: p, label: labels[i]})).filter(x => !b.split(' ').includes(x.value))]);
   const group = C('Nook'), optional = cell(false); // whether the app lets people turn the nook off (the frame sets it)
-  const onByDefault = cell(DEFAULTS.enabled); // `nook.enabled`'s default: false while the frame says `default="off"` (the frame sets it)
+  const onByDefault = cell(DEFAULTS.enabled); // `nook.enabled`'s default: true while the frame says `default="on"` or `always` (the frame sets it)
   // what can fill a quick slot: the commands and the preferences that ask for the nook (`quick`)
   const items = () => [...commands.list({all: true}), ...prefItems(preferences, g => commands.groupInfo(g)?.icon)];
   const offType = fl.type('nook.slots', slotsType(ui, items, [commands, preferences]));

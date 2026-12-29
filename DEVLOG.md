@@ -5164,6 +5164,12 @@ go-ahead.
   attribute that names the current one, and apart from it a navigation stack modelled on Flutter's Navigator. History (URLs,
   `window.history`) stays out of both: the stack reports what changed and can be told what to show, and a bridge is its own thing. Then, from the same
   feedback: a dialog helper for content the app renders, the shell's page changes, a pager, a zoomable viewer.
+- [x] **P5.125 The nook is an alternative interface.** Maintainer's direction (2026-12-29): the cards say so (D668). `<x3-nook-frame>` follows it:
+  off until turned on, `default="on"` to start on, `always` for no choice, `optional` removed (D669). Breaking, so 0.2.0: donki
+  (`^0.1.4`) and plume (`0.1.4`) use the plain frame and need `always`, or an interface of their own, when they upgrade.
+- [x] **P5.126 Toasts adapt.** Maintainer's request (2026-12-29): a toast that just passes has no ✕ and lets the pointer through
+  (D670); all of them can be cleared, by a button, a swipe or a key, and the front one by a swipe or a key (D671). `toast.md`
+  updated; tests in `toast.test.js` (real touch in Chromium; not tried on a phone).
 - [!] **P6.1 — storia** (SSR, publisher themes, player). Needs maintainer.
 
 - [!] **P6.2 — tomo** (tab bar + nook "More" cell, player). Needs maintainer.
@@ -6843,6 +6849,7 @@ page flow; accent overuse broke "one accent per screen".
 - [ ] **Signed off** (@raystubbs)
 
 ### D323 — P5.52: `optional` defaults to false: the nook is essential unless the app allows turning it …
+(Superseded by D668 and D669.)
 **Decision**: `optional` defaults to false: the nook is essential unless the app allows turning it off. **Why:** the maintainer's rule. No migration (re-baselined): a stored off is cleared.
 (Recorded in the P5.52 item block.)
 - [ ] **Signed off** (@raystubbs)
@@ -8518,6 +8525,7 @@ tests and Firefox passed 1,927 with 25 skips. Both had zero failures.
 (Recorded in the P5.3d item block.)
 
 ### D652 — P5.119: every toast has an ✕
+(Narrowed by D670.)
 **Decision**: (the maintainer's request, 2026-12-24) every toast ends in the ✕ named "Dismiss" that only toasts with `timeout: 0` had, so none can keep covering other UI. It never runs the action. F6 moves focus to the newest toast's action, or to its ✕ when it has none (F6 did nothing for those). Budgets: with D653.
 **Alternatives**: a worded Dismiss button (competes with Undo); swipe only (nobody sees it, and it needs touch).
 (Recorded in the P5.119 item block.)
@@ -8596,6 +8604,24 @@ tests and Firefox passed 1,927 with 25 skips. Both had zero failures.
 ### D667 — P5.123: badges, long row text, three icons
 **Decision**: `badge` is a command field like `label` (a cell or a constant): a number, or `{count, label}`, where `label` is read instead of the bare number. The shell shows it on the icon in the bar and the rail, and at the end of the line in the sidebar and in More; it updates in place. `ssr.shell()` takes it on a destination. The nook does not show it yet. `.x3-row-text` is a class, not a rule on every row's text: only the app knows which line is a name. `camera` is in the media shard, `zoom-in` and `zoom-out` in the actions one.
 (Recorded in the P5.123 item block.)
+
+### D668 — P5.125: the complete interface is the default, the nook an alternative people turn on
+**Decision**: (the maintainer, 2026-12-29) an app's default interface is the complete, discoverable one, such as the app shell. The nook is an alternative for power users and people who want a minimal screen: turned on in preferences, it folds the shell and the page's actions into one launcher. Not every app offers it, and most can add it later. Replaces D323's rule that the nook is essential. "Everything" on a phone is app search, not the nook's menu; no action may exist only in the nook.
+(Recorded in the P5.125 item block.)
+
+### D669 — P5.125: `<x3-nook-frame>` starts off; `always` replaces the lack of `optional`
+**Decision**: a plain frame is off until the person turns it on; `default="on"` starts it on; `always` takes the choice away; `optional` is gone. **Why:** the plain element should be what the cards recommend (D668), and the rare case should be the one that is spelled out. "Reset nook for this app" keeps the nook on: a reset that made it vanish would strand the person using it. Released as 0.2.0, since a plain frame changes behaviour. Learnt: a frame clears only a *stored* off; clearing the default's own off while its driver was being disposed looped for ever (found by `drivers.test.js` hanging in Firefox). **Alternatives:** keep `optional` as an ignored attribute (it would read as if it did something).
+(Recorded in the P5.125 item block.)
+
+### D670 — P5.126: a toast that just passes has no ✕ and is click-through
+**Decision**: (the maintainer's request, 2026-12-29) a toast that is alone, has no action, stays 5 s or less (the default time) and fits two lines has no ✕ and `pointer-events: none`, so it blocks nothing. Any other has its ✕, as D652 had for all. Once a toast has had its ✕ it keeps it, also when it is alone again or an update makes it short: an ✕ that went as it was pressed would let the press through to the page. The price: hovering does not pause a passing toast; F6 does (it gives it its ✕ and focus).
+(Recorded in the P5.126 item block.)
+
+### D671 — P5.126: clearing the front toast or all of them
+**Decision**: (the maintainer's request, 2026-12-29) "Clear all" sits beside "Show less" (or the grip) in the open list. A finger's swipe toward the end of the line (right in left-to-right text) takes the front toast, or the one under the finger in the open list; toward the start it takes all, and the whole pile moves with the finger so the difference shows before letting go. It takes 96 px, or a flick; less springs back. The swipe is a lazy module, loaded only where there is a touch screen. Keys: Alt+X the newest, Alt+Shift+X all, while a toast shows and outside text fields (Escape stays the view's own; Shift+Escape is Chrome's task manager). The ✕ stays on touch too: a swipe alone is not discoverable. New string "Clear all" in every catalogue, not checked by native speakers. Budgets: see `.size-limit.mjs`.
+
+Also (the maintainer, same day): the grip is a plain muted bar, not a bar in a dark pill, with a thin edge of the page's colour so it shows on busy content. The open list is at most 20rem or half the window, scrolls with no scrollbar, and fades out at an end with more beyond it: a mask rather than a painted shadow, which would show as a smudge on the page between the toasts.
+(Recorded in the P5.126 item block.)
 
 ---
 

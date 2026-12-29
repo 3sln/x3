@@ -15,6 +15,7 @@ export default {
     Dismiss: 'Abaikan',
     'Show {#} more': {other: 'Tampilkan {#} lainnya'},
     'Show less': 'Tampilkan lebih sedikit',
+    'Clear all': 'Hapus semua',
     General: 'Umum',
     Menu: 'Menu',
     More: 'Lainnya',

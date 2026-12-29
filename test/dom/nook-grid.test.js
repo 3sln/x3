@@ -28,7 +28,7 @@ const preference = id => ui.prefs.cell(id).getValue();
 function mount() {
   const f = document.createElement('x3-nook-frame');
   f.setAttribute('app', 'grid');
-  f.setAttribute('optional', '');
+  f.setAttribute('default', 'on');
   f.innerHTML = '<main><input id="field"></main>';
   document.body.append(f);
   made.push(f);

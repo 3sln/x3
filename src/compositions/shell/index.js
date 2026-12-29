@@ -1,4 +1,4 @@
-// @3sln/x3/shell: the classic app shell, for apps with the nook off (`<x3-nook-frame optional>`) or with no nook at all.
+// @3sln/x3/shell: the app shell, for apps with no nook and for while the nook is off.
 // `install(ui, {nook, nav})` returns the shell driver and defines `<x3-shell>`: a skip link, the app's destinations as a
 // bottom bar, a rail or a sidebar (by the shell's own width), the page's header (Back, the title, "⋯" for the page's
 // actions), and `main`, which is the app's alone. The destinations are `ui.commands` with an `href`, the same ones the nook lists, so

@@ -60,7 +60,7 @@ describe('focus rings: only for the keyboard', function () {
 
   it('the nook menu, its options and a tile\'s long-press card, opened with the mouse, ring nothing; from the keyboard the tile rings', async () => {
     const app = mk('<button type="button" style="position:fixed;left:20px;top:20px">App</button>');
-    const f = mk('<x3-nook-frame app="ring" style="display:block;block-size:100vh"><main></main></x3-nook-frame>');
+    const f = mk('<x3-nook-frame app="ring" always style="display:block;block-size:100vh"><main></main></x3-nook-frame>');
     await until(() => f.handle);
     const h = f.handle;
     // keyboard first, so the browser's own rule (the new focus inherits the old one's ring) would ring what a click opens

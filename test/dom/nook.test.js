@@ -39,8 +39,7 @@ function mount({app = 't', on = false, hand, hint} = {}) {
   const f = document.createElement('x3-nook-frame');
   f.setAttribute('app', app);
   if (hint) f.setAttribute('hint', hint);
-  f.setAttribute('optional', ''); // these tests turn the nook on and off
-  if (!on) f.setAttribute('default', 'off');
+  if (on) f.setAttribute('default', 'on');
   if (hand) f.setAttribute('hand', hand);
   f.innerHTML = `<main><input id="field" value=""><nav class="bar" style="display:flex">
     <a href="#home" style="flex:1">Home</a></nav></main>`;
@@ -544,7 +543,7 @@ describe('x3-nook-frame: modals, scopes, interactions', () => {
     const sr = host.attachShadow({mode: 'open'});
     const f = document.createElement('x3-nook-frame');
     f.setAttribute('app', 't');
-    f.setAttribute('optional', '');
+    f.setAttribute('default', 'on');
     f.innerHTML = '<main>app</main><dialog><button>in</button></dialog>';
     sr.append(f);
     await frames(2);

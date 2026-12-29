@@ -37,13 +37,25 @@ Toasts stack. The newest is in front, and the edges of the ones behind it show a
 - With a finger, a grip: drag it up or tap it. Drag it down, or tap it again, to close the list.
 - With a mouse, a button: **Show 2 more**, then **Show less**.
 
-Escape on the control or a press outside also closes the list.
+The open list shows a few toasts at a time and scrolls; an end with more beyond it fades. It also has **Clear all**, which dismisses every toast.
+
+Escape on the controls or a press outside also closes the list.
 
 Every toast gets its full time in front. While another toast covers it, its clock waits, then runs on when it is back in front. All clocks wait while the list is open. A toast with `timeout: 0` in front holds the ones behind it until it goes.
 
-## Dismissing and long text
+## Dismissing
 
-Every toast ends in an **✕** that dismisses it at once, so it never keeps covering something the user needs.
+A toast that just passes has nothing to press and lets clicks and taps through to what is under it. That is one that is alone, short, has no action and stays 5 seconds or less, such as "Copied". Every other toast ends in an **✕**: one that stays longer, has an action or long text, or has shared the screen with another. Once a toast has its ✕ it keeps it.
+
+| | The front toast | All of them |
+|---|---|---|
+| Mouse | ✕ | **Clear all** in the open list |
+| Finger | ✕, or swipe right | Swipe left (the whole stack follows the finger), or **Clear all** |
+| Keyboard | **Alt+X** | **Alt+Shift+X** |
+
+In the open list, a swipe right dismisses the toast under the finger. In right-to-left text the two directions swap. The keys work anywhere outside a text field, while a toast shows, and people can change them in the [shortcut editor](./?c=%2Fkeymap.md). Dismissing never runs the action.
+
+## Long text
 
 Text that needs more than two lines beside the buttons turns the toast into a box: the text at full width, the action and the ✕ in a row beneath it. It happens by itself, from the room there is. Still keep messages short: a toast is read in passing.
 
@@ -74,6 +86,6 @@ Update when the state changes, not on every step of a progress count: each updat
 
 ## Gotchas
 
-- While a toast shows, **F6** moves focus to its action, or to the ✕ when it has none; Escape there dismisses it. **Mod+Z** (outside text fields) runs the newest Undo, also when its toast is behind another. Shift+Tab from the front toast reaches the control that opens the list. A new toast never covers one that has focus: the list opens instead. When the toast goes, focus returns to where it was before it entered the toast.
+- While a toast shows, **F6** moves focus to its action, or to the ✕ when it has none (a passing toast gets its ✕ then, and waits while it has focus); Escape there dismisses it. **Mod+Z** (outside text fields) runs the newest Undo, also when its toast is behind another. Shift+Tab from the front toast reaches the controls above the list. A new toast never covers one that has focus: the list opens instead. When the toast goes, focus returns to where it was before it entered the toast.
 - While a modal is open, toasts show inside it so they stay clickable. Over a bottom sheet they show at the top of the screen, clear of the sheet's buttons.
 - App chrome such as the [nook](./?c=%2Fnook.md) can move toasts beside it on narrow screens, so Undo appears under the thumb that just acted. To place them under a view's own header, install with `anchor: () => element`.

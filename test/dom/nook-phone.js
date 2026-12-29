@@ -18,7 +18,7 @@ export async function phone(w, h, {on = true, app = 'ph', hand, input, handle = 
   const nook = installNook(ui);
   const f = doc.createElement('x3-nook-frame');
   f.setAttribute('app', app);
-  if (!on) f.setAttribute('optional', '');
+  if (on) f.setAttribute('always', '');
   if (hand) f.setAttribute('hand', hand);
   doc.body.append(f);
   await f.setPref({hinted: true, handle, ...(on ? {} : {enabled: false})});

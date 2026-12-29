@@ -15,6 +15,7 @@ export default {
     Dismiss: 'खारिज करें',
     'Show {#} more': {one: '{#} और दिखाएं', other: '{#} और दिखाएं'},
     'Show less': 'कम दिखाएं',
+    'Clear all': 'सभी हटाएं',
     General: 'सामान्य',
     Menu: 'मेन्यू',
     More: 'ज़्यादा',

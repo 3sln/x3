@@ -40,7 +40,7 @@ const PAGE = `<style>
   #row,#carousel{display:flex;gap:8px;block-size:64px;padding:4px;border:1px solid var(--x3-line);border-radius:8px;font-size:13px}#row{overflow-x:auto}#carousel{touch-action:pan-y;overflow:hidden}
   #row span,#carousel span{flex:none;inline-size:96px;display:grid;place-items:center;border-radius:6px;background:var(--x3-surface-2)}
   canvas{position:fixed;inset:0;inline-size:100%;block-size:100%;pointer-events:none;z-index:2147483647}
-</style><x3-nook-frame app="nook-lab" default="on"><main><h1>Episode 12: Tide tables</h1><p id="state"></p><div id="feed" tabindex="0" aria-label="A scrolling list under the nook's zone"></div><div id="row" tabindex="0" aria-label="A row that scrolls sideways"></div><div id="carousel" aria-label="A carousel that handles sideways swipes itself"></div></main></x3-nook-frame>`;
+</style><x3-nook-frame app="nook-lab" always><main><h1>Episode 12: Tide tables</h1><p id="state"></p><div id="feed" tabindex="0" aria-label="A scrolling list under the nook's zone"></div><div id="row" tabindex="0" aria-label="A row that scrolls sideways"></div><div id="carousel" aria-label="A carousel that handles sideways swipes itself"></div></main></x3-nook-frame>`;
 
 export default driver => {
   driver.panel('Lab', (container, signal) => {

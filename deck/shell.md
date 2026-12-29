@@ -1,24 +1,22 @@
 ---
 title: App shell
-summary: "The classic app shell: a bottom bar, rail or sidebar of the app's destinations, a page header with Back and ⋯, and page actions that move into the nook when it is on."
+summary: "The app shell to start with: a bottom bar, rail or sidebar of the app's destinations, a page header with Back and ⋯, and page actions that move into the nook when it is on."
 tags: [composition]
 slug: shell
 ---
 
 # App shell
 
-`<x3-shell>` from `@3sln/x3/shell` is the classic app frame: the app's destinations as a bottom bar on a narrow screen, a rail or a sidebar on a wider one, and a page header with Back, the page title and "⋯" for the page's actions. Use it for an app that lets people turn the [nook](./?c=%2Fnook.md) off, or for an app with no nook.
+`<x3-shell>` from `@3sln/x3/shell` is the frame most apps start with: the app's destinations as a bottom bar on a narrow screen, a rail or a sidebar on a wider one, and a page header with Back, the page title and "⋯" for the page's actions. Everything the app can do is visible or one step away. An app can later offer the [nook](./?c=%2Fnook.md) as a minimal alternative, with no change to its pages.
 
 <deck-demo id="x3-shell" src="/demos/shell.js" style="height: min(62rem, 94dvh); max-height: none"></deck-demo>
 
 ```js
 import {install} from '@3sln/x3';
-import * as nook from '@3sln/x3/nook';
 import * as shell from '@3sln/x3/shell';
 
 const ui = install(document, {app: 'work'});
-const n = nook.install(ui);
-const sh = shell.install(ui, {nook: n});
+const sh = shell.install(ui);
 
 ui.commands.register([
   {name: 'go.inbox', label: 'Inbox', icon: 'home', group: 'Go to', href: '/inbox', current: atInbox, run: () => router.go('/inbox')},
@@ -36,18 +34,16 @@ page.dispose();
 ```
 
 ```html
-<x3-nook-frame optional>
-  <x3-shell label="Sections">
-    <main>…the page…</main>
-  </x3-shell>
-</x3-nook-frame>
+<x3-shell label="Sections">
+  <main>…the page…</main>
+</x3-shell>
 ```
 
 The shell draws the page header itself, just before `main`, so `main` holds only your page: render into it or replace its content freely.
 
 ## Destinations
 
-The destinations are the commands with an `href`, the same ones the nook lists in its menu, so one list drives both. Each is a link: `current` (a cell) marks the page you are on with `aria-current="page"`, and a click runs the command's `run` (your router), or follows the `href` when it has none. A click with a modifier key, or a middle click, is the browser's (a new tab). Pass `nav` to choose other commands: `shell.install(ui, {nav: s => s.group === 'Go to'})`.
+The destinations are the commands with an `href`. Each is a link: `current` (a cell) marks the page you are on with `aria-current="page"`, and a click runs the command's `run` (your router), or follows the `href` when it has none. A click with a modifier key, or a middle click, is the browser's (a new tab). Pass `nav` to choose other commands: `shell.install(ui, {nav: s => s.group === 'Go to'})`.
 
 A destination can show a count: give the command a `badge`, a number or `{count, label}`, constant or a cell. `label` says what is counted for people who can't see the badge. Zero shows nothing, and above 99 it is "99+".
 
@@ -65,7 +61,7 @@ The shell lays itself out by its own width (a container query), never by the dev
 | 40rem to 64rem | A rail at the start edge, icon over label |
 | 64rem and wider | A sidebar at the start edge, label beside icon |
 
-Inside a nook frame, the last item is "More", which opens the nook's menu (everything the app can do), as the nook card asks of an app with the nook off. The shell fills the window's height by default (`min-block-size: 100dvh`); give it another size in your CSS to put it in a panel.
+Inside a nook frame, the last item is "More", which opens the nook's menu (everything the app can do) also while the nook is off. The shell fills the window's height by default (`min-block-size: 100dvh`); give it another size in your CSS to put it in a panel.
 
 ### Page width
 
@@ -81,7 +77,20 @@ Everything sits inside the safe area: the bar pads with `--x3-inset-bottom` and 
 
 ## With the nook
 
-Inside `<x3-nook-frame optional>`, the shell follows the frame's `mode`:
+To offer the nook, install it, pass it to the shell and wrap the shell in its frame. It starts off, and people turn it on in the app's preferences:
+
+```js
+const n = nook.install(ui);
+const sh = shell.install(ui, {nook: n});
+```
+
+```html
+<x3-nook-frame>
+  <x3-shell label="Sections"><main>…the page…</main></x3-shell>
+</x3-nook-frame>
+```
+
+The nook lists the same destinations and page actions, and the shell follows the frame's `mode`:
 
 - **Nook off**: the navigation shows, and the page's actions are the header's "⋯".
 - **Nook on**: the navigation hides (the nook holds it) and the page's actions become the nook's first group, named after the page. "⋯" hides.

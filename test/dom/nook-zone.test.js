@@ -26,7 +26,7 @@ const ran = [];
 function mount({zone = '', quick = true, handle = 'small'} = {}) {
   const f = document.createElement('x3-nook-frame');
   f.setAttribute('app', 'z');
-  f.setAttribute('optional', '');
+  f.setAttribute('default', 'on');
   f.setAttribute('hand', 'right');
   if (zone !== null) f.setAttribute('swipe-zone', zone);
   f.zoneMouse = true;

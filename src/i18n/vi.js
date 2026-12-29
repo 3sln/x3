@@ -14,6 +14,7 @@ export default {
     Dismiss: 'Ẩn',
     'Show {#} more': {other: 'Hiện thêm {#}'},
     'Show less': 'Ẩn bớt',
+    'Clear all': 'Xóa tất cả',
     General: 'Chung',
     Menu: 'Menu',
     More: 'Thêm',

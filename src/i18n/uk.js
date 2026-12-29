@@ -14,6 +14,7 @@ export default {
     Dismiss: 'Приховати',
     'Show {#} more': {one: 'Показати ще {#}', few: 'Показати ще {#}', many: 'Показати ще {#}', other: 'Показати ще {#}'},
     'Show less': 'Показати менше',
+    'Clear all': 'Очистити все',
     General: 'Загальні',
     Menu: 'Меню',
     More: 'Більше',

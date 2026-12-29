@@ -41,7 +41,7 @@ export function open(nook, view, {ui, at, from, back}) {
     touch && 'vibrate' in ui.win.navigator && flip('haptics', 'Vibration', p.haptics),
     km && !touchOnly && flip('holdHints', 'Hints while holding a key', p.holdHints ?? km.configure().holdHints),
     nook.drivers.tutorial && {label: T('Show the tour'), icon: 'help', run: () => nook.tour()},
-    nook.optional && {label: T('Turn the nook off'), run: () => nook.setPref({enabled: false})},
+    !nook.always && {label: T('Turn the nook off'), run: () => nook.setPref({enabled: false})},
     '-',
     {label: T('Reset nook for this app'), async run() {
       if (await ui.confirm({title: T('Reset nook for this app?'), body: T('Every nook preference for this app goes back to its default.'), confirm: T('Reset'), danger: true})) nook.reset();
