@@ -9,11 +9,10 @@
 //   <x3-popover id="p" placement="bottom-start" label="Filters">...</x3-popover>
 //
 // Attributes: placement (`side[-align]`, default bottom-start), presentation (auto|popover|sheet),
-// anchor (id of the anchor, same tree), beside (a card beside a text being written: it never takes the focus, see beside.js), label (sheet title), popover (auto: light dismiss by ui, the default|manual), surface.
+// anchor (id of the anchor, same tree), beside (a card beside a text being written: it never takes the focus, see beside.js), label (its name, and the sheet's title when the content has no heading), popover (auto: light dismiss by ui, the default|manual), surface.
 // Custom states: :state(sheet), :state(top), :state(flip) (placed on the far side), :state(free) (no anchor: centred).
 import {place} from './place.js';
 import {focusTo} from './focus.js';
-import {i18n} from './i18n.js';
 import {sheet} from './sheet.js';
 import {norm as x3Norm, focus as x3Focus, grip as x3Grip} from './sheets.js';
 
@@ -25,6 +24,8 @@ export const deepActive = root => {
   while (a?.shadowRoot?.activeElement) a = a.shadowRoot.activeElement;
   return a;
 };
+/** What Tab stops at, by markup. */
+export const STOPS = 'a[href],button,input,select,textarea,summary,[tabindex]:not([tabindex="-1"])';
 export const setState = (internals, name, on) => {
   try { on ? internals.states.add(name) : internals.states.delete(name); } catch { /* no custom states */ }
 };
@@ -58,7 +59,7 @@ export const POPOVER_CSS = `
 :host(:state(sheet):popover-open)::backdrop{opacity:1}
 @starting-style{:host(:state(sheet):popover-open)::backdrop{opacity:0}}
 :host(:state(sheet)) .grip::before{inset-block-start:0;margin-block-start:6px}
-:host(:state(sheet)) .grip{display:block;inline-size:calc(100% + 2 * var(--x3-space-2));margin:calc(-1 * var(--x3-space-2)) calc(-1 * var(--x3-space-2)) -1.25rem;padding:0 0 1.25rem;background:none;text-align:start;}
+:host(:state(sheet)) .grip{display:flow-root;inline-size:calc(100% + 2 * var(--x3-space-2));margin:calc(-1 * var(--x3-space-2)) calc(-1 * var(--x3-space-2)) -1.25rem;padding:0 0 1.25rem;background:none;text-align:start;}
 .head{display:none}
 :host(:state(sheet)) .head:not(:empty){display:block;margin-block-end:var(--x3-space-2);padding:var(--x3-space-2) var(--x3-space-4);
   font-size:var(--x3-text-sm);color:var(--x3-fg-muted);font-weight:var(--x3-weight-strong);}
@@ -73,14 +74,14 @@ export function makePopover(win) {
     static get observedAttributes() { return ['label']; }
     /** Element or `{x, y}` point the popover is placed against. Set by show(anchor) or resolved on open. */
     anchor = null;
-    #int = null; #stop = null; #restore = null; #pres = 'popover'; #unwatch = null; #drag = null; #ready = false; #swap = null; #gen = 0; #light = null; #cw = null; #beside = null;
+    #int = null; #stop = null; #restore = null; #pres = 'popover'; #unwatch = null; #drag = null; #ready = false; #swap = null; #gen = 0; #light = null; #cw = null; #beside = null; #tab = false; #enter = false;
 
     constructor() {
       super();
       try { this.#int = this.attachInternals(); } catch { /* old engine */ }
       const root = this.attachShadow({mode: 'open'});
       // the grip is the sheet's whole top: edge, handle and title all drag it
-      root.innerHTML = '<div class="surface" part="surface"><button class="grip x3-grip" part="grip"><span class="head" part="head" aria-hidden="true"></span></button><slot></slot></div>';
+      root.innerHTML = '<div class="surface" part="surface"><div class="grip x3-grip" part="grip" aria-hidden="true"><span class="head" part="head"></span></div><slot></slot></div>';
       this.addEventListener('beforetoggle', e => this.#before(e));
       this.addEventListener('keydown', this.#esc);
       this.addEventListener('toggle', e => this.#toggled(e));
@@ -90,8 +91,8 @@ export function makePopover(win) {
     /** Re-render locale-dependent chrome text (called on connect and on i18n refresh). */
     refreshText() {
       const label = this.getAttribute('label');
-      this.shadowRoot.querySelector('.head').textContent = this.#pres === 'sheet' ? label || '' : '';
-      this.shadowRoot.querySelector('.grip').ariaLabel = i18n.text(this, tr => tr('Close'), 'x3'); // named from the start (a sheet's grip closes it)
+      // the sheet's title, unless the content brings a heading of its own
+      this.shadowRoot.querySelector('.head').textContent = this.#pres === 'sheet' && !this.querySelector('h1,h2,h3,h4,h5,h6,[role=heading]') ? label || '' : '';
       if (label) this.setAttribute('aria-label', label);
     }
 
@@ -124,7 +125,8 @@ export function makePopover(win) {
       return p === 'auto' ? (uiOf(this)?.env().compact && !this.hasAttribute('beside') ? 'sheet' : 'popover') : p;
     }
     get open() { return this.matches(':popover-open'); }
-    show(anchor) { if (anchor) this.anchor = anchor; if (!this.open) this.showPopover(); }
+    /** Open at `anchor`. `focus: true` moves the focus in: to the `autofocus` element, else the first control, else the popover. */
+    show(anchor, {focus = false} = {}) { if (anchor) this.anchor = anchor; if (!this.open) { this.#enter = focus; this.showPopover(); } }
     hide() { if (this.open) this.hidePopover(); }
     toggle(anchor) { this.open ? this.hide() : this.show(anchor); }
     /** The element that had focus when it opened (what focus returns to). */
@@ -135,7 +137,15 @@ export function makePopover(win) {
     /** Called once the popover is open and placed (menus focus here). A sheet takes focus. */
     /** Focus is already inside (content took it before the `toggle` task ran `opened()`). */
     get focusInside() { let n = deepActive(this.ownerDocument); while (n && n !== this) n = n.parentNode ?? n.host; return !!n; }
-    opened() { if (this.#pres === 'sheet') { this.tabIndex = -1; this.focusInside || focusTo(this, {preventScroll: true, quiet: true}); } }
+    opened() {
+      const into = this.#enter && [...this.querySelectorAll('[autofocus]'), ...this.querySelectorAll(STOPS)].find(e => !e.disabled && e.checkVisibility());
+      if (this.focusInside) return;
+      if (into) focusTo(into, {preventScroll: true});
+      else if (this.#enter || this.#pres === 'sheet') {
+        if (!this.hasAttribute('tabindex')) { this.tabIndex = -1; this.#tab = true; } // off again on closing: Firefox's Tab passes over what is in such a host
+        focusTo(this, {preventScroll: true, quiet: true});
+      }
+    }
 
     // Escape that closes this popover is consumed, so app keys under it never see it. Listening here
     // (bubble) lets content inside handle Escape first; the document capture listener covers focus
@@ -165,7 +175,9 @@ export function makePopover(win) {
       setState(this.#int, 'sheet', this.#pres === 'sheet');
       setState(this.#int, 'free', this.#pres !== 'sheet' && !this.anchor);
       this.refreshText();
-      this.#restore = deepActive(this.ownerDocument);
+      const doc = this.ownerDocument, had = deepActive(doc);
+      this.#restore = (!had || had === doc.body) && this.anchor?.focus ? this.anchor : had; // Safari does not focus a pressed button: it goes back to that
+      doc.addEventListener('keydown', this.#esc, true); // from now on: Escape in the moment before the focus has moved in is this one's too
       if (this.#light) uiOf(this)?.layers.light(this, this.anchor);
     }
 
@@ -175,7 +187,6 @@ export function makePopover(win) {
       if (!win) { this.#close(); return; }
       if (e.newState === 'open') {
         ui?.layers.push(this, {passive: !this.#light && this.#pres !== 'sheet', surface: this.hasAttribute('surface')}); // a sheet pauses the page's keys, manual or not
-        this.ownerDocument.addEventListener('keydown', this.#esc, true);
         if (this.#light && win.CloseWatcher) (this.#cw = new win.CloseWatcher()).onclose = () => this.hide(); // Android Back, as for a native auto popover
         if (this.#pres !== 'sheet' && this.anchor) {
           this.#stop = place.track(this, this.anchor, {
@@ -188,7 +199,7 @@ export function makePopover(win) {
           const g = ++this.#gen;
           import('./sheet-drag.js').then(m => { if (g === this.#gen && this.open) this.#drag = m.sheetDrag(ui, this.dragArea, this, () => this.hidePopover(), this.dragSlop); });
         }
-        if (this.hasAttribute('beside')) { const g = this.#gen, text = this.#restore; import('./beside.js').then(m => { if (g === this.#gen && this.open) this.#beside = m.beside(this, text); }); }
+        if (this.hasAttribute('beside')) { const g = this.#gen, text = this.#restore; import('./beside.js').then(m => { if (g === this.#gen && this.open) this.#beside = m.beside(this, text, el => { this.#restore = el; }); }); }
         this.dispatchEvent(new win.CustomEvent('x3-open', {bubbles: true, composed: true}));
         this.opened();
       } else {
@@ -204,6 +215,8 @@ export function makePopover(win) {
       this.#stop?.(); this.#stop = null;
       this.#cw?.destroy(); this.#cw = null;
       this.#beside?.(); this.#beside = null;
+      if (this.#tab) { this.removeAttribute('tabindex'); this.#tab = false; }
+      this.#enter = false;
       this.#gen++; this.#drag?.(); this.#drag = null;
       uiOf(this)?.layers.remove(this);
       this.ownerDocument.removeEventListener('keydown', this.#esc, true);

@@ -37,7 +37,7 @@ function glide(ui, dlg, signal) {
 /**
  * Follow the open `dlg`. `dress()` sets its presentation for the window as it is now and returns the grip of a sheet, else null.
  * A sheet drags down to dismiss from its grip and its heading (the `aria-labelledby` element, else the first heading);
- * controls in the content never start a drag. The grip is a button named "Close": a tap or Enter closes. Engines without
+ * controls in the content never start a drag. A tap on the grip closes; it never takes focus. Engines without
  * `closedby` close on a press and release both on the scrim. While `o.dirty()` is true (unsaved input) a scrim press never
  * closes: `closedby` drops to `closerequest`. `o.returnFocus()` answers what takes focus when the opener has gone. Returns a disposer.
  */
@@ -56,7 +56,6 @@ export function enhance(ui, dlg, dress, legacy, {dirty, returnFocus}) {
     const was = dlg.dataset.presentation, grip = dress();
     if (was === dlg.dataset.presentation) return;
     wire(grip);
-    if (dlg.querySelector(':scope>.x3-grip')?.matches(':focus') && !grip) focusTo(dlg, {quiet: true}); // the grip hides
   }, {signal});
   const still = glide(ui, dlg, signal);
   // the keyboard makes a sheet shorter, which can hide the field being typed in (pinch zoom resizes the visual viewport too)

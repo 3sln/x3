@@ -65,7 +65,7 @@ function create(ui) {
     }
     const v = ui.place.visibleRect(ui.win);
     // over a bottom sheet the bottom edge is the sheet's actions: a message goes to the top
-    if (purpose === 'status' && ui.layers.topModal?.container?.dataset?.presentation === 'sheet')
+    if (purpose === 'status' && (ui.layers.topModal?.container?.dataset?.presentation === 'sheet' || ui.layers.top?.presentation === 'sheet'))
       return {id: 'viewport', rect: {x: v.x + v.w / 2, y: v.y}, placement: 'bottom-center', offset: 12 + (parseFloat(ui.win.getComputedStyle(ui.doc.documentElement).getPropertyValue('--x3-inset-top')) || 0)};
     return (DEFAULTS[purpose] ?? DEFAULTS.status)(v);
   }

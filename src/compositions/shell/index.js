@@ -26,13 +26,14 @@ const FRAME = 'x3-nook-frame';
 /**
  * The shell driver for `ui`: `{page(options), current, inNook, items(), open(anchor), dispose()}`. Options: `nook` (the
  * nook driver, so its frame is known before any `<x3-shell>` connects), `nav` (`state => boolean`: which commands are
- * destinations; default every listed command with an `href`).
+ * destinations; default every listed command with an `href`), `header` (`el => dispose?`: draws the app's own controls,
+ * such as a sync state, into the header, before "⋯"; called for each `<x3-shell>`).
  */
 export function install(ui, options = {}) {
   return single('shell', ui, options, () => driver(ui, options), define);
 }
 
-function driver(ui, {nook = null, nav = s => !!s.href} = {}) {
+function driver(ui, {nook = null, nav = s => !!s.href, header = null} = {}) {
   const doc = ui.doc, root = doc.documentElement, T = s => ui.i18n.text(root, t => t(s), 'x3');
   const pages = [], current = cell(null), inNook = cell(false);
   let frame = null, offFrame = null, offCmds = null, bridged = null, ids = 0;
@@ -104,7 +105,7 @@ function driver(ui, {nook = null, nav = s => !!s.href} = {}) {
     open: anchor => ui.openMenu?.(items(), {anchor, label: T('More actions'), placement: 'bottom-end'}) ?? null,
     /** The nook frame the shell follows (null without one). */
     get frame() { return frame; },
-    nav, setFrame,
+    nav, setFrame, header,
     dispose() { doc.removeEventListener('x3-nook-change', onChange); offFrame?.(); bridge(null); pages.length = 0; current.setValue(null); },
   };
   return d;
@@ -164,6 +165,14 @@ function define(win) {
       ro.observe(this); ro.observe(this.#nav);
       win.addEventListener('resize', () => this.#dock(), o);
       this.#offs.push(() => { ro.disconnect(); this.#undock(); });
+      if (D.header) {
+        const end = doc.createElement('div');
+        end.className = 'x3-shell-end';
+        this.#head.querySelector('.x3-shell-end')?.remove();
+        this.#head.querySelector('.x3-shell-actions').before(end);
+        const off = D.header(end);
+        this.#offs.push(() => { if (typeof off === 'function') off(); end.remove(); });
+      }
       this.#labels();
       nav(); hd(); mode();
     }

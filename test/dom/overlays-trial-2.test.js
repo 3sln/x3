@@ -297,7 +297,7 @@ describe('trial r2: a sheet menu\'s head is not content of the menu (design-r2-s
     const m = await sheet();
     const head = m.shadowRoot.querySelector('.head');
     expect(head.textContent).to.equal('Quarterly notes');
-    expect(head.getAttribute('aria-hidden')).to.equal('true');
+    expect(!!head.closest('[aria-hidden=true]')).to.equal(true);
     expect(m.getAttribute('role')).to.equal('menu');
     expect(m.getAttribute('aria-label')).to.equal('Quarterly notes');
   });

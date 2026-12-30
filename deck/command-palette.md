@@ -46,7 +46,9 @@ for (const page of pages) {
 }
 ```
 
-A control counts as found when it runs a listed command, links where one goes, or when the palette lists a command for its name, also one that can't run now. A form's submit buttons and tabs are left out. Put `data-x3-no-command` on what is content and not the app's own, such as a list of someone's documents, or pass `{ignore: (el, name) => boolean}`. `{root}` checks part of a page.
+A control counts as found when it runs a listed command, links where one goes, or when the palette lists a command for its name, also one that can't run now. A form's submit buttons and tabs are left out. Put `data-x3-no-command` on what is content and not the app's own, such as a list of someone's documents, or pass `{ignore: (el, name) => boolean}`. `{root}` checks part of a page. The rows of closed `<x3-menu>`s are checked too.
+
+If your app has a search of its own over the commands, let it answer: `uncovered(ui, {find: words => names})` returns the names it lists for those words.
 
 ## Gotchas
 

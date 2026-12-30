@@ -139,3 +139,39 @@ describe('install offer: by hand', () => {
     }
   });
 });
+
+describe('install offer: what comes first, and the quiet card', () => {
+  it('where the installed app starts empty, `before` stands alone until it is done; then the steps', async () => {
+    let ran = 0;
+    const before = {text: 'Save a copy first.', label: 'Save a copy', run: async () => ++ran > 1};
+    const p = await page({options: {platform: 'ios-safari', before, aliases: ['offline']}}), seen = text => { const b = btn(p, text); return !!b && b.getBoundingClientRect().width > 0; };
+    expect(p.d.apart).to.equal(true);
+    expect([p.ui.commands.get('app.install').aliases, p.ui.commands.get('app.install').group]).to.deep.equal([['offline'], 'App']);
+    p.d.offer();
+    await until(() => p.$('dialog[open]'));
+    btn(p, 'Show me how').click();
+    expect([seen('Save a copy'), seen('Tap Share'), seen('Not now')]).to.deep.equal([true, false, true]);
+    btn(p, 'Save a copy').click();
+    await sleep(20);
+    expect([ran, seen('Tap Share')], 'run() said false').to.deep.equal([1, false]);
+    btn(p, 'Save a copy').click();
+    expect(await until(() => seen('Tap Share'))).to.equal(true);
+    expect([seen('Save a copy'), seen('Close')]).to.deep.equal([false, true]);
+    btn(p, 'Close').click();
+    const q = await page({options: {platform: 'android-firefox', before}});
+    q.d.show();
+    await until(() => q.$('dialog[open]'));
+    expect([q.d.apart, q.$('dialog svg').getBoundingClientRect().height > 0], 'it shares the browser\'s storage: straight to the steps').to.deep.equal([false, true]);
+  });
+  it('the quiet card is one line and two buttons, with no picture and no ground', async () => {
+    const p = await page({options: {platform: 'ios-safari', reasons: ['Works offline', 'Opens like any other app']}});
+    p.d.card(p.at, {quiet: true});
+    await until(() => btn(p, 'Not now'));
+    const c = p.$('.x3-install');
+    expect(c.querySelector('p').textContent).to.equal('Works offline · Opens like any other app');
+    expect([c.querySelectorAll('img,ul').length, p.win.getComputedStyle(c).backgroundColor]).to.deep.equal([0, 'rgba(0, 0, 0, 0)']);
+  });
+  it('the pictures have no style attribute, which a strict content policy refuses', () => {
+    for (const id of Object.keys(STEPS)) expect(picture(id)).to.not.include('style=');
+  });
+});

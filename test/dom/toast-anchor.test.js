@@ -27,6 +27,28 @@ afterEach(async () => {
 });
 
 describe('@3sln/x3/toast anchor and onClose', () => {
+  it('a press on it leaves the text focused, and closing it does not scroll the page', async () => {
+    const pad = document.createElement('div');
+    pad.style.height = '3000px';
+    const t = document.createElement('textarea');
+    document.body.append(pad, t);
+    t.focus();
+    toaster.show('Moved', {timeout: 0, action: {label: 'Undo', run() {}}});
+    await until(() => toastEl());
+    scrollTo(0, 0);
+    const b = [...toastEl().querySelectorAll('button')].at(-1);
+    const down = new MouseEvent('mousedown', {bubbles: true, cancelable: true, composed: true});
+    b.dispatchEvent(down);
+    expect(down.defaultPrevented).to.equal(true);
+    b.focus({preventScroll: true});
+    b.click();
+    await until(() => document.activeElement === t);
+    await frames();
+    expect(document.activeElement).to.equal(t);
+    expect(scrollY).to.equal(0);
+    pad.remove(); t.remove();
+  });
+
   it('places toasts just below the anchor element, at its inline end', async () => {
     anchor = box();
     toaster.show('Deleted');

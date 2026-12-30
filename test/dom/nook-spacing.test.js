@@ -1,4 +1,4 @@
-// Sheet header space and nook spacing (P5.58): the sheet grip stays a 44 px button but takes no band of its own,
+// Sheet header space and nook spacing (P5.58): the sheet grip stays 44 px high but takes no band of its own,
 // the nook menu's rows and groups are spaced by the theme's tokens, and the preferences screen's position choices leave out
 // the spots the app blocks. Chromium and Firefox.
 import {expect} from 'chai';
@@ -20,7 +20,7 @@ function register(p) {
 }
 
 describe('the sheet grip takes no band of its own', () => {
-  it('a dialog sheet: a 44 px button, and the content starts within 28 px of the sheet top', async () => {
+  it('a dialog sheet: 44 px to press, for fingers only, and the content starts within 28 px of the sheet top', async () => {
     const ui = install(document);
     const d = document.createElement('dialog');
     d.innerHTML = '<h2 style="margin:0;font-size:16px;line-height:20px">Title</h2><p>x</p>';
@@ -28,7 +28,7 @@ describe('the sheet grip takes no band of its own', () => {
     const shown = ui.dialog(d).show({presentation: 'sheet'});
     await frames(8);
     const g = d.querySelector('.x3-grip'), h = d.querySelector('h2'), top = d.getBoundingClientRect().top;
-    expect(g.localName).to.equal('button');
+    expect([g.localName, g.getAttribute('aria-hidden'), g.tabIndex]).to.deep.equal(['div', 'true', -1]);
     expect(g.getBoundingClientRect().height).to.be.at.least(44);
     expect(h.getBoundingClientRect().top - top, 'content starts right under a compact header').to.be.at.most(28);
     expect(getComputedStyle(g).backgroundColor, 'no ground of its own').to.equal('rgba(0, 0, 0, 0)');

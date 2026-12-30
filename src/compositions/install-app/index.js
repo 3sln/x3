@@ -5,14 +5,15 @@
 // there is an `app.install` command, so the palette, "⋯" and a settings row have it. The card, the words and the pictures load lazily (view.js).
 import {single} from '../../internal/driver.js';
 import {cell, derive} from '../../internal/cells.js';
-import {platformOf, STEPS} from './platform.js';
+import {platformOf, apart, STEPS} from './platform.js';
 
 export {platformOf, STEPS};
 
 /**
  * The install driver for `ui`. Options: `name` (default: the page's application-name, else its title), `icon` (a URL; default
  * the page's touch icon or icon), `reasons` (a few short strings or cells), `note` (a line shown with the steps, such as how
- * to bring data along) and `platform` (a key of `STEPS`, or null: overrides the browser's, for demos).
+ * to bring data along), `before` (what has to come first where the installed app starts empty: `{text, label, run, done}`, a line, its
+ * button, what that does, and an optional cell that is true once it is done), `aliases` (other words that find the command) and `platform` (a key of `STEPS`, or null: overrides the browser's, for demos).
  */
 export const install = (ui, options = {}) => single('install-app', ui, options, () => driver(ui, options));
 
@@ -33,7 +34,7 @@ function driver(ui, options) {
   const load = () => (view ??= import('./view.js'));
 
   const command = () => {
-    if (can() && !off) off = ui.commands?.register({name: 'app.install', icon: 'download', label: ui.i18n.cell(doc.documentElement, t => t('Install app'), 'x3.install'), run: () => { d.show(); }}) ?? null;
+    if (can() && !off) off = ui.commands?.register({name: 'app.install', icon: 'download', group: ui.i18n.cell(doc.documentElement, t => t('App'), 'x3'), aliases: options.aliases, label: ui.i18n.cell(doc.documentElement, t => t('Install app'), 'x3.install'), run: () => { d.show(); }}) ?? null;
     else if (!can() && off) { off(); off = null; }
   };
   const offState = state.onDirty(command);
@@ -41,6 +42,8 @@ function driver(ui, options) {
   const d = {
     state,
     platform,
+    /** Whether the app installed from here starts empty, with storage of its own. */
+    apart: apart(platform),
     /** The current platform's steps when they are what `show()` shows, else []. */
     get steps() { return state.getValue() === 'manual' ? STEPS[platform] : []; },
     /**
@@ -70,14 +73,17 @@ function driver(ui, options) {
       ui.prefs?.set('install.dismissed', true);
       return m.open(ui, d, options, true);
     },
-    /** Show the card in `el` while the app can be installed and nobody has dismissed it. Returns a function that takes it away. */
-    card(el) {
+    /**
+     * Show the card in `el` while the app can be installed and nobody has dismissed it. `quiet`: a rule, a title, one line and the
+     * buttons, for a page whose main action is another. Put it last on the page. Returns a function that takes it away.
+     */
+    card(el, {quiet = false} = {}) {
       let card = null, gone = false;
       const seen = ui.prefs?.cell('install.dismissed') ?? cell(false), want = derive([state, seen], (s, x) => (s === 'ready' || s === 'manual') && x !== true);
       const paint = async () => {
         if (gone || !want.getValue()) { card?.(); card = null; return; }
         const m = await load();
-        if (!gone && want.getValue() && !card) card = m.card(ui, d, el, options, () => { ui.prefs?.set('install.dismissed', true); stop(); });
+        if (!gone && want.getValue() && !card) card = m.card(ui, d, el, {...options, quiet}, () => { ui.prefs?.set('install.dismissed', true); stop(); });
       };
       const unwatch = want.onDirty(paint);
       const stop = () => { if (gone) return; gone = true; unwatch(); offers.delete(stop); paint(); };

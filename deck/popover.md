@@ -18,11 +18,11 @@ slug: popover
 </x3-popover>
 ```
 
-From code: `popover.show(anchor)` (an element or a point `{x, y}`), `hide()` and `toggle(anchor)`. It fires `x3-open` and `x3-close`.
+From code: `popover.show(anchor)` (an element or a point `{x, y}`), `hide()` and `toggle(anchor)`. `show(anchor, {focus: true})` moves the focus into it, for a card that a key opens; as a sheet it always takes the focus. It fires `x3-open` and `x3-close`.
 
 ## Attributes
 
-- `label`: its accessible name and the title of its sheet.
+- `label`: its accessible name, and the title of its sheet when the content has no heading of its own.
 - `placement`: `side[-align]`, default `bottom-start` ([Place and layers](./?c=%2Fplace-layers.md)). It flips to fit.
 - `presentation`: `auto` (a sheet on narrow screens), `popover` or `sheet`.
 - `beside`: a card beside a text that someone is writing in, such as a note on a word. See below.
@@ -42,9 +42,9 @@ With `beside`, the popover never takes the focus from the field that has it:
 ```
 
 - Typing goes on in the text while the card is open.
-- Tab goes into the card. Tab past its last control, or Shift+Tab before its first, returns to the text.
+- Tab goes into the card: to its `autofocus` element, else its first control. Tab past its last control, or Shift+Tab before its first, returns to the text.
 - A letter typed while a button of the card has the focus goes into the text. Space and Enter press the button.
-- Escape closes it, and the focus is in the text.
+- Closing it gives the focus back to what had it before Tab led into the card.
 - It stays a popover on a narrow screen, unless you set `presentation="sheet"`.
 
 Open it with `popover.show(place)` while the text (an input, a textarea or an editable element) has the focus.
@@ -52,5 +52,5 @@ Open it with `popover.show(place)` while the text (an input, a textarea or an ed
 ## Gotchas
 
 - A press on your own floating chrome (a toolbar, a drawer) closes open popovers. Mark that chrome `data-x3-keep-open` to let it work while a menu is open. On a popover itself, the same attribute keeps it open on outside presses, for a sheet holding unsaved input.
-- A popover has no close button. A one-step panel like a filter applies its changes at once, with no Apply button.
+- A popover has no close button, and its sheet's grip is for fingers only: keys and screen readers don't meet it. Put a **Done** in a panel that people fill in. A one-step panel like a filter applies its changes at once, with no Apply button.
 - Native `popover="auto"` elements of your own still light-dismiss on presses inside x3's surfaces; use `<x3-popover>` instead.

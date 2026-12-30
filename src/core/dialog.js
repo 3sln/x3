@@ -34,14 +34,16 @@ export function createDialogs(ui) {
           const sheet = want === 'sheet' || (want === 'auto' && ui.env().compact);
           dlg.dataset.presentation = sheet ? 'sheet' : 'dialog';
           if (sheet && !grip) {
-            grip = doc.createElement('button'); // named and tappable once sheet-drag.js loads
+            grip = doc.createElement('div'); // for a finger alone (sheet-drag.js): keys and screen readers have Escape and the sheet's own buttons
             grip.className = 'x3-grip';
-            grip.type = 'button';
+            grip.ariaHidden = 'true';
             dlg.prepend(grip);
           }
           return sheet ? grip : null;
         };
-        dress();
+        // a sheet takes the focus itself, unless something in it asks for it: a field that took it would bring the keyboard up over the sheet
+        const own = !!dress() && !dlg.querySelector('[autofocus]');
+        if (own && !dlg.hasAttribute('tabindex')) dlg.tabIndex = -1;
         stop();
         const g = gen, legacy = !('closedBy' in win.HTMLDialogElement.prototype);
         if (!legacy && !dlg.hasAttribute('closedby')) dlg.setAttribute('closedby', 'any');
@@ -51,7 +53,8 @@ export function createDialogs(ui) {
         dlg.showModal();
         // the browser's own focus may ring after a press (it carries the ring of what had focus): focus it again, our way
         const a = dlg.getRootNode().activeElement;
-        if (a?.matches(':focus-visible') && (a === dlg || !byKey(win))) { a.blur(); focusTo(a, {quiet: a === dlg}); }
+        if (own) focusTo(dlg, {quiet: true});
+        else if (a?.matches(':focus-visible') && (a === dlg || !byKey(win))) { a.blur(); focusTo(a, {quiet: a === dlg}); }
         ui.layers.push(o.layer, {modal: true, container: dlg});
         const mine = pending = new Promise(resolve => {
           // `e`: the close event; none when a reopen settles this open (its layer stays: the reopen holds it).

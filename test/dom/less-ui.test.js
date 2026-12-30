@@ -38,24 +38,22 @@ function watchers() {
   return Object.assign(made, {restore() { window.CloseWatcher = Real; }});
 }
 
-describe('the grip is a real button', () => {
-  it('a dialog sheet: a button named Close, 44px, focusable; a tap and Enter close it', async function () {
+describe('the grip is for a finger alone', () => {
+  it('a dialog sheet: hidden from assistive technology, never focused, 44px; the sheet itself takes the focus; a tap closes it', async function () {
     this.retries(2); // real input
-    const d = mk('<dialog><p>x</p></dialog>');
+    const d = mk('<dialog aria-label="Sheet"><p>x</p><input id="in"></dialog>');
     let p = ui.dialog(d).show({presentation: 'sheet'});
     await frames(6);
     const g = d.querySelector('.x3-grip');
-    expect(g.localName).to.equal('button');
-    expect(g.type).to.equal('button');
-    expect(g.hasAttribute('aria-hidden'), 'not hidden from assistive technology').to.equal(false);
-    expect(await until(() => g.getAttribute('aria-label') === 'Close'), 'its name').to.equal(true);
+    expect(g.getAttribute('aria-hidden')).to.equal('true');
     expect(g.getBoundingClientRect().height).to.be.at.least(44);
+    expect(document.activeElement, 'the sheet, not its field').to.equal(d);
     g.focus();
-    expect(document.activeElement, 'focusable').to.equal(g);
-    await sendKeys({press: 'Enter'});
+    expect(document.activeElement, 'not focusable').to.equal(d);
+    await sendKeys({press: 'Tab'});
+    expect(document.activeElement.id).to.equal('in');
+    await sendKeys({press: 'Escape'});
     expect(await p).to.equal('');
-    expect(d.open).to.equal(false);
-    // a tap
     p = ui.dialog(d).show({presentation: 'sheet'});
     await frames(8);
     const r = d.querySelector('.x3-grip').getBoundingClientRect();
@@ -63,18 +61,25 @@ describe('the grip is a real button', () => {
     expect(await p).to.equal('');
   });
 
-  it('a popover sheet and a menu sheet: the grip in the shadow root is a button named Close that closes', async function () {
+  it('autofocus in a sheet still takes it', async () => {
+    const d = mk('<dialog aria-label="Sheet"><button>a</button><input id="in" autofocus></dialog>');
+    ui.dialog(d).show({presentation: 'sheet'});
+    expect(document.activeElement.id).to.equal('in');
+    d.close();
+  });
+
+  it('a popover sheet and a menu sheet: the same, in the shadow root', async function () {
     this.retries(2);
     const pop = mk('<x3-popover presentation="sheet" label="Pick one"><p style="padding:1rem">content</p></x3-popover>');
     pop.show();
     await frames(8);
     const g = pop.shadowRoot.querySelector('.grip');
-    expect(g.localName).to.equal('button');
-    expect(await until(() => g.getAttribute('aria-label') === 'Close')).to.equal(true);
+    expect(g.getAttribute('aria-hidden')).to.equal('true');
     expect(g.getBoundingClientRect().height).to.be.at.least(44);
     g.focus();
-    expect(pop.shadowRoot.activeElement).to.equal(g);
-    await sendKeys({press: 'Enter'});
+    expect(pop.shadowRoot.activeElement).to.equal(null);
+    const r = g.getBoundingClientRect();
+    await click(r.left + r.width / 2, r.top + 12);
     expect(await until(() => !pop.open)).to.equal(true);
     const menu = mk('<x3-menu presentation="sheet" label="Actions"><button>One</button></x3-menu>');
     menu.show();

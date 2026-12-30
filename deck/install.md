@@ -79,6 +79,16 @@ Core's sheets, in the order they cascade (`SHEETS`):
 
 `anim` (from `@3sln/x3` too) holds the `x3-*` keyframes ([Motion](./?c=%2Fmotion.md)). Compositions export their own: `status` from `@3sln/x3/status`, `adaptiveFields` from `@3sln/x3/adaptive-fields`, `row` from `@3sln/x3/row-menu`.
 
+## A strict content policy
+
+With `style-src 'self'` the browser refuses the `<style>` in which `install()` writes the order of its layers. State it as the first rule of your own stylesheet, and `install()` leaves it out:
+
+```css
+@layer x3.norm, x3.tokens, x3.base;
+```
+
+Or allow it with the `nonce` option.
+
 ## Shadow roots
 
 Shadow roots don't inherit document styles. Adopt the sheets for what the root renders, in the order above, then yours:

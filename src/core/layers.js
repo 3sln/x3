@@ -109,6 +109,18 @@ export function createLayers(doc) {
     topModal: {get: () => compute().findLast(e => e.modal) ?? null},
     /** Any open layer that should pause app keys: every modal and every non-passive popover or menu. */
     blocking: {get: () => compute().some(e => e.modal || !e.passive)},
+    /**
+     * One step back in what is open on top, as Escape or a phone's Back: a dialog may refuse or go back one view. For the browser's Back.
+     * True when something was open.
+     */
+    back: {value() {
+      const c = compute().findLast(e => e.modal || !e.passive)?.container;
+      if (!c) return false;
+      if (c.localName !== 'dialog') c.hidePopover?.();
+      else if (c.requestClose) c.requestClose();
+      else if (c.dispatchEvent(new win.Event('cancel', {cancelable: true}))) c.close();
+      return true;
+    }},
     contains: {value: node => compute().some(e => inside(e, node))},
     /** Whether `node` sits in a dialog or popover that is not open: its layer is closed. */
     inClosed: {value: node => chain(node).some(n => n.matches?.('dialog:not([open]),[popover]:not(:popover-open)') && !n.matches(NOT_A_LAYER))},

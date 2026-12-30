@@ -21,6 +21,9 @@ export function platformOf({ua = '', touch = 0} = {}) {
   return null;
 }
 
+/** Whether the installed app of a platform has storage of its own, so that it starts empty (iPhone, iPad, a Mac's Dock). */
+export const apart = platform => /^(ios|ipad|mac)-/.test(platform ?? '');
+
 const IOS = ['home', 'add'];
 /** The steps of each platform, in order: `menu`, `share`, `home`, `install`, `add`, `file`, `dock` (see view.js for words and pictures). */
 export const STEPS = {

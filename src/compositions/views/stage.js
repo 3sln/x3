@@ -41,6 +41,7 @@ export function stage(ui, host, {heading = () => null} = {}) {
     let had = !!a && (inA || !!h?.parentNode.contains(active) || !active || active === doc.body);
     if (a) {
       a.scroll = box.scrollTop;
+      a.box.style.blockSize = `${a.box.offsetHeight}px`; // out of the flow it has no height to fill
       a.focus = inA ? active : null;
       a.box.inert = true;
       a.box.setAttribute('data-out', '');
@@ -62,7 +63,7 @@ export function stage(ui, host, {heading = () => null} = {}) {
         finish = null;
         for (const m of moves) m.cancel();
         host.removeAttribute('data-moving');
-        if (a) { a.box.hidden = true; a.box.inert = false; a.box.removeAttribute('data-out'); a.box.style.removeProperty('inset-block-start'); }
+        if (a) { a.box.hidden = true; a.box.inert = false; a.box.removeAttribute('data-out'); a.box.style.removeProperty('inset-block-start'); a.box.style.removeProperty('block-size'); }
         done?.();
         resolve();
       };

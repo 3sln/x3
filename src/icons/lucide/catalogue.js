@@ -61,6 +61,7 @@ export default {
   "lock-open": () => import('./cat/lock-open.js'),
   "maximize-2": () => import('./cat/maximize-2.js'),
   menu: () => import('./cat/menu.js'),
+  "message-square": () => import('./cat/message-square.js'),
   "message-square-text": () => import('./cat/message-square-text.js'),
   mic: () => import('./cat/mic.js'),
   "minimize-2": () => import('./cat/minimize-2.js'),

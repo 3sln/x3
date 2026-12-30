@@ -63,5 +63,6 @@ if (!(await ui.acknowledge('sync.terms', {title: 'Sync', text: 'Your notes are s
 ## Gotchas
 
 - Enter in a text field submits with the form's **first** submit button. Put Save first, or make Cancel `type="button"` with `data-close="cancel"`.
-- There is no ✕: Escape, the scrim and a sheet's grip close it. A form keeps its Cancel; a dialog that saves as it changes keeps one quiet **Done**.
+- There is no ✕: Escape, the scrim and a sheet's grip close it. The grip is for fingers only and never takes the focus, so give every dialog a button that closes it. A form keeps its Cancel; a dialog that saves as it changes keeps one quiet **Done**.
+- Put `autofocus` on what people do first. Without it, a sheet takes the focus itself, and Tab goes to its first control.
 - On a sheet, lay the actions out full width: `dialog[data-presentation=sheet] .actions > * {flex: 1}`.

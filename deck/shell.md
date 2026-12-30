@@ -43,7 +43,7 @@ The shell draws the page header itself, just before `main`, so `main` holds only
 
 ## Destinations
 
-The destinations are the commands with an `href`. Each is a link: `current` (a cell) marks the page you are on with `aria-current="page"`, and a click runs the command's `run` (your router), or follows the `href` when it has none. A click with a modifier key, or a middle click, is the browser's (a new tab). Pass `nav` to choose other commands: `shell.install(ui, {nav: s => s.group === 'Go to'})`.
+The destinations are the commands with an `href`. Each is a link: `current` (a cell) marks the page you are on with `aria-current="page"`, and a click runs the command's `run` (your router), or follows the `href` when it has none. That includes a press on the page you are on: go back to the top of that destination then. A click with a modifier key, or a middle click, is the browser's (a new tab). Pass `nav` to choose other commands: `shell.install(ui, {nav: s => s.group === 'Go to'})`.
 
 A destination can show a count: give the command a `badge`, a number or `{count, label}`, constant or a cell. `label` says what is counted for people who can't see the badge. Zero shows nothing, and above 99 it is "99+".
 
@@ -73,6 +73,21 @@ Put a `.x3-shell-brand` in the shell to show which app this is: the rail shows i
   <main>…the page…</main>
 </x3-shell>
 ```
+
+### Your own controls in the header
+
+The `header` option draws something of the app's own beside "⋯", such as a sign that devices are syncing. It is called for each shell and may return a function that cleans up:
+
+```js
+shell.install(ui, {header: el => {
+  const b = Object.assign(document.createElement('button'), {className: 'x3-quiet', ariaLabel: 'Syncing with 2 devices', onclick: showDevices});
+  b.innerHTML = '<x3-icon key="refresh"></x3-icon>';
+  el.append(b);
+  return () => b.remove();
+}});
+```
+
+Keep it to one or two icon buttons. What belongs to a page goes in its `actions`.
 
 ### Page width
 

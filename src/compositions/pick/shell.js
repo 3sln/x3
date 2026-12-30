@@ -22,7 +22,7 @@ dialog[data-presentation=sheet]{padding:0;max-block-size:min(85dvh,calc(100dvh -
 dialog[open]{display:flex;flex-direction:column;overflow:hidden}
 dialog>.x3-grip{margin:0 0 -1.25rem}
 @media (max-height:32rem){dialog[data-presentation=sheet]{max-block-size:min(85dvh,calc(100dvh - var(--x3-keyboard-inset) - .5rem))}dialog[data-presentation=sheet] .x3-grip{display:none}}
-.shell{display:flex;flex-direction:column;min-block-size:0;flex:1}
+.shell{display:flex;flex-direction:column;min-block-size:0;flex:1 1 auto}
 .inline .shell{background:var(--x3-surface-float);border-radius:var(--x3-radius-float);box-shadow:0 0 0 1px var(--x3-line);overflow:hidden}
 .inline .shell:has(input:focus-visible){outline:var(--x3-focus-width) solid var(--x3-focus)}
 .bar{display:flex;align-items:center;gap:var(--x3-space-2);padding:0 var(--x3-space-3);min-block-size:3.25rem}
@@ -104,7 +104,7 @@ export function createPick(ui, options, sheet, live) {
   const C = f => T(f, SCOPE); // library chrome
   const h = (tag, props, ...kids) => {
     const el = doc.createElement(tag);
-    for (const k in props) if (props[k] != null) el.setAttribute(k, props[k]);
+    for (const k in props) if (props[k] != null) { if (k === 'style') el.style.cssText = props[k]; else el.setAttribute(k, props[k]); } // a strict policy refuses the attribute
     el.append(...kids.filter(Boolean));
     return el;
   };

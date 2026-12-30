@@ -739,7 +739,7 @@ describe('consumer trial 3: menus', () => {
     expect(await until(() => !m.isConnected), 'removed once closed').to.equal(true);
   });
 
-  it('a menu sheet\'s grip is a "Close" item from the moment it opens, and initial focus is unchanged', async () => {
+  it('a menu sheet\'s grip is hidden from assistive technology, and never takes the initial focus', async () => {
     const f = mk('<iframe style="position:fixed;left:0;top:0;width:390px;height:700px;border:0"></iframe>');
     await new Promise(r => { if (f.contentDocument?.readyState === 'complete') r(); else f.addEventListener('load', r, {once: true}); });
     const fui = install(f.contentDocument, {app: 'ct3-grip'});
@@ -751,8 +751,7 @@ describe('consumer trial 3: menus', () => {
     m.show({x: 10, y: 10});
     const g = m.shadowRoot.querySelector('.grip');
     expect(m.presentation).to.equal('sheet');
-    expect(g.getAttribute('aria-label'), 'named at once, before the drag code loads').to.equal('Close');
-    expect(g.getAttribute('role'), 'an item the menu may own').to.equal('menuitem');
+    expect(g.getAttribute('aria-hidden')).to.equal('true');
     await frames(4);
     expect(m.shadowRoot.activeElement, 'the grip does not take the initial focus').to.not.equal(g);
     m.hide();

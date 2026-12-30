@@ -14,6 +14,10 @@ const css = () => `${LAYERS}@layer x3.base{
 :where(.x3-install)>:where(strong){grid-column:2;align-self:center}
 :where(.x3-install)>:where(ul){margin:0;padding:0;list-style:none;color:var(--x3-fg-muted);font-size:var(--x3-text-sm)}
 :where(.x3-install)>:where(div){display:flex;flex-wrap:wrap;gap:var(--x3-space-2);margin-block-start:var(--x3-space-2)}
+:where(.x3-install[data-quiet]){grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:var(--x3-space-1) var(--x3-space-4);padding:var(--x3-space-4) 0 0;border-block-start:var(--x3-border) solid var(--x3-line);border-radius:0;background:none}
+:where(.x3-install[data-quiet])>:where(strong){grid-column:1/-1}
+:where(.x3-install[data-quiet])>:where(p){margin:0;color:var(--x3-fg-muted);font-size:var(--x3-text-sm)}
+:where(.x3-install[data-quiet])>:where(div){margin:0;justify-content:flex-end}
 :where(.x3-install-steps)>:where(svg){display:block;inline-size:100%;block-size:15rem;margin-block:var(--x3-space-3)}
 :where(.x3-install-steps)>:where(svg):dir(rtl){scale:-1 1}
 :where(.x3-install-steps)>:where(ol){margin:0;padding:0;list-style:none;counter-reset:s;display:grid;gap:var(--x3-space-1)}
@@ -25,13 +29,13 @@ const css = () => `${LAYERS}@layer x3.base{
 :where(.x3-install-steps)>:where(img){display:block;inline-size:3.5rem;block-size:3.5rem;margin-block-end:var(--x3-space-3);border-radius:var(--x3-radius-3)}
 :where(.x3-install-steps)>:where(ul){margin:var(--x3-space-2) 0 0;padding:0;list-style:none;color:var(--x3-fg-muted)}
 :where(.x3-install-steps)>:where(h2){font-size:var(--x3-text-lg);font-weight:var(--x3-weight-strong)}:where(.x3-install-steps)>:where(h2):focus{outline:none}
-:where(.x3-install-steps[data-stage=ask])>:where(svg,ol,p),:where(.x3-install-steps[data-stage=ask])>:where(footer)>:where(:last-child),:where(.x3-install-steps[data-stage=steps])>:where(img,ul),:where(.x3-install-steps[data-stage=steps])>:where(footer)>:where(:not(:last-child)){display:none}
+:where(.x3-install-steps)>:where([data-for]):not([data-now]),:where(.x3-install-steps)>:where(footer)>:where([data-for]):not([data-now]){display:none}
 :where(.x3-install-steps)>:where(footer){display:flex;flex-wrap:wrap;gap:var(--x3-space-2);justify-content:flex-end;margin-block-start:var(--x3-space-4)}
 .x3-ip{--d:var(--x3-surface-3);--b:var(--x3-surface-1);stroke-linecap:round;stroke-linejoin:round}
 .x3-ip .sc{fill:var(--x3-bg)}.x3-ip .fr{fill:none;stroke:var(--x3-line-strong);stroke-width:2}
 .x3-ip .ln{fill:var(--d)}.x3-ip .br{fill:var(--b)}.x3-ip .fl{fill:var(--x3-surface-float);stroke:var(--x3-line);stroke-width:.75}
 .x3-ip .g{fill:none;stroke:var(--x3-fg-muted);stroke-width:2}.x3-ip .ap,.x3-ip .go{fill:var(--x3-accent)}.x3-ip .in{fill:none;stroke:var(--x3-accent-ink);stroke-width:2}
-.x3-ip .hl{fill:var(--x3-accent-soft)}.x3-ip .rg{fill:none;stroke:var(--x3-accent);stroke-width:2}
+.x3-ip .gd{stroke-width:4}.x3-ip .hl{fill:var(--x3-accent-soft)}.x3-ip .rg{fill:none;stroke:var(--x3-accent);stroke-width:2}
 .x3-ip [data-at]{opacity:0;transition:opacity var(--x3-duration-3) var(--x3-ease-standard),translate var(--x3-duration-3) var(--x3-ease-standard),scale var(--x3-duration-3) var(--x3-ease-standard)}
 .x3-ip [data-in=up]{translate:0 24px}.x3-ip [data-in=pop]{scale:.7;transform-box:fill-box;transform-origin:center}
 .x3-ip .on{opacity:1;translate:0 0;scale:1}
@@ -52,7 +56,7 @@ const G = { // glyphs on a 24 grid
   plus: 'M4 4h16v16H4zM12 8v8M8 12h8',
 };
 const R = (x, y, w, h, r, c) => `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="${r}" class="${c}"/>`;
-const glyph = (k, x, y, s = 12) => `<path class="g" transform="translate(${x - s / 2} ${y - s / 2}) scale(${s / 24})" d="${G[k]}"${/dots|kebab/.test(k) ? ' style="stroke-width:4"' : ''}/>`;
+const glyph = (k, x, y, s = 12) => `<path class="${/dots|kebab/.test(k) ? 'g gd' : 'g'}" transform="translate(${x - s / 2} ${y - s / 2}) scale(${s / 24})" d="${G[k]}"/>`;
 const app = (x, y, s) => `${R(x, y, s, s, s / 4, 'ap')}<path class="in" transform="translate(${x + s * .2} ${y + s * .2}) scale(${s * .6 / 24})" d="M4 13l5 5L20 7"/>`;
 const L = (at, html, how = '') => `<g data-at="${at}"${how && ` data-in="${how}"`}>${html}</g>`;
 const ring = (x, y, w, h = w, r = h / 2) => R(x - w / 2, y - h / 2, w, h, r, 'rg');
@@ -134,6 +138,7 @@ const WORDS = {
   dock: t => t('Choose “Add to Dock”'),
 };
 const read = v => String((isCell(v) ? v.getValue() : v) ?? '');
+const truthy = v => !!(isCell(v) ? v.getValue() : v);
 const nameOf = (doc, o) => read(o.name) || doc.querySelector('meta[name=application-name]')?.content || doc.title;
 const iconOf = (doc, o) => o.icon ?? (doc.querySelector('link[rel~=apple-touch-icon]') ?? doc.querySelector('link[rel~=icon]'))?.href;
 const el = (doc, tag, props = {}, ...kids) => { const n = Object.assign(doc.createElement(tag), props); n.append(...kids.filter(Boolean)); return n; };
@@ -141,7 +146,8 @@ const el = (doc, tag, props = {}, ...kids) => { const n = Object.assign(doc.crea
 /** The offer's card in `host`. `dismiss()` is Not now. Returns a function that removes it. */
 export function card(ui, d, host, options, dismiss) {
   const {doc} = ui, box = el(doc, 'section', {className: 'x3-install'}), T = (s, p) => ui.i18n.text(box, t => t(s, p), 'x3.install');
-  const src = iconOf(doc, options);
+  const {quiet} = options, src = !quiet && iconOf(doc, options);
+  if (quiet) box.dataset.quiet = '';
   adopt(host.getRootNode());
   host.append(box);
   const paint = () => {
@@ -150,7 +156,8 @@ export function card(ui, d, host, options, dismiss) {
     box.replaceChildren(...[
       src && el(doc, 'img', {src, alt: ''}),
       el(doc, 'strong', {textContent: title}),
-      options.reasons?.length && el(doc, 'ul', {}, ...options.reasons.map(r => el(doc, 'li', {textContent: read(r)}))),
+      quiet && options.reasons?.length && el(doc, 'p', {textContent: options.reasons.map(read).join(' · ')}),
+      !quiet && options.reasons?.length && el(doc, 'ul', {}, ...options.reasons.map(r => el(doc, 'li', {textContent: read(r)}))),
       el(doc, 'div', {},
         el(doc, 'button', {type: 'button', className: 'x3-secondary', textContent: d.state.getValue() === 'ready' ? T('Install') : T('Show me how'), onclick: () => d.show()}),
         el(doc, 'button', {type: 'button', className: 'x3-plain', textContent: T('Not now'), onclick: dismiss})),
@@ -166,29 +173,46 @@ const EACH = 2600; // ms a step shows while the drawing plays
 
 /**
  * The dialog (a sheet on a phone): the steps for the current platform or, with `ask`, the offer first: the reasons, Not now, and Install
- * or Show me how, which turns the same dialog into the steps. Resolves when it closes: 'dismissed', 'shown', or what the browser's dialog said.
+ * or Show me how, which turns the same dialog into the steps. Where the installed app starts empty, what the app wants done `before`
+ * stands alone ahead of the steps until it is done. Resolves when it closes: 'dismissed', 'shown', or what the browser's dialog said.
  */
 export async function open(ui, d, options, ask = false) {
   const {doc, win} = ui, manual = d.state.getValue() === 'manual', keys = manual ? STEPS[d.platform] : [], dlg = el(doc, 'dialog', {className: 'x3-install-steps'}), T = (f, p) => ui.i18n.text(dlg, typeof f === 'string' ? t => t(f, p) : f, 'x3.install');
   let timer = 0, n = 0, result = ask ? 'dismissed' : 'shown';
   adopt(doc);
-  dlg.dataset.stage = ask ? 'ask' : 'steps';
   dlg.setAttribute('aria-labelledby', 'x3-install-h');
   const src = ask && iconOf(doc, options), h = el(doc, 'h2', {id: 'x3-install-h', tabIndex: -1}), ol = el(doc, 'ol'), why = el(doc, 'ul');
   const button = (className, onclick) => el(doc, 'button', {type: 'button', className, onclick}), shut = () => dlg.close();
+  const {before} = options, first = manual && d.apart && before && !truthy(before.done);
+  /** Show what belongs to a stage: `ask` (the offer), `before` or `steps`. */
+  const stage = to => {
+    for (const x of dlg.querySelectorAll('[data-for]')) x.toggleAttribute('data-now', x.dataset.for.split(' ').includes(to));
+    if (to === 'steps') { result = 'shown'; play(); }
+    if (dlg.open) focusTo(h, {quiet: true});
+  };
+  const next = () => stage(first && !readied && !truthy(before.done) ? 'before' : 'steps');
+  let readied = false;
   const close = button('x3-secondary', shut), later = button('x3-plain', shut), go = button('x3-primary', () => {
     if (!manual) { result = d.show(); shut(); return; } // in the press itself: the browser's dialog needs it
-    result = 'shown';
-    dlg.dataset.stage = 'steps';
-    focusTo(h, {quiet: true});
-    play();
+    next();
   });
+  const ready = button('x3-primary', async () => {
+    ready.disabled = true;
+    // `false` or a failure: not done. With a `done` cell that alone says when.
+    try { const r = await before.run?.(); readied = isCell(before.done) ? truthy(before.done) : r !== false; } finally { ready.disabled = false; }
+    if (readied && dlg.open) stage('steps');
+  }), need = el(doc, 'p');
   const rows = keys.map((k, i) => el(doc, 'button', {type: 'button', onclick: () => { stop(); at(i); }}));
   ol.append(...rows.map(b => el(doc, 'li', {}, b)));
   dlg.append(...[src && el(doc, 'img', {src, alt: ''}), h].filter(Boolean));
   if (manual) dlg.insertAdjacentHTML('beforeend', picture(d.platform));
   const note = el(doc, 'p');
-  dlg.append(why, ol, note, el(doc, 'footer', {}, later, go, close));
+  dlg.append(why, need, ol, note, el(doc, 'footer', {}, later, go, ready, close));
+  const mark = (to, ...xs) => { for (const x of xs) if (x) x.dataset.for = to; };
+  mark('ask', dlg.querySelector('img'), why, go);
+  mark('ask before', later);
+  mark('before', need, ready);
+  mark('steps', dlg.querySelector('svg'), ol, note, close);
   const layers = [...dlg.querySelectorAll('[data-at]')];
   const at = n => {
     for (const g of layers) g.classList.toggle('on', g.dataset.at.split(' ').includes(String(n)));
@@ -196,7 +220,7 @@ export async function open(ui, d, options, ask = false) {
   };
   const stop = () => { win.clearInterval(timer); timer = 0; };
   const play = () => { // every step, then the app in its place: twice, ending there
-    if (ui.env().reducedMotion || !manual) return;
+    if (ui.env().reducedMotion || !manual || timer) return;
     timer = win.setInterval(() => { n++; at(n % (keys.length + 1)); if (n >= 2 * (keys.length + 1) - 1) stop(); }, EACH);
   };
   const label = () => {
@@ -205,6 +229,8 @@ export async function open(ui, d, options, ask = false) {
     rows.forEach((b, i) => { b.textContent = keys[i] === 'add' && d.platform === 'mac-safari' ? T('Click Add') : T(WORDS[keys[i]]); });
     note.textContent = read(options.note);
     note.hidden = !note.textContent;
+    need.textContent = read(before?.text);
+    ready.textContent = read(before?.label);
     later.textContent = T('Not now');
     go.textContent = manual ? T('Show me how') : T('Install');
     close.textContent = ui.i18n.text(dlg, t => t('Close'), 'x3');
@@ -213,7 +239,7 @@ export async function open(ui, d, options, ask = false) {
   // installed meanwhile, or the browser took its event back: nothing left to offer
   const offs = [ui.i18n.watch(dlg, label), d.state.onDirty(() => { if (!/ready|manual/.test(d.state.getValue())) shut(); })];
   label(); at(0);
-  if (!ask) play();
+  if (ask) stage('ask'); else next();
   try { await ui.dialog(dlg).show(); } finally {
     stop(); offs.forEach(f => f());
     Promise.allSettled(dlg.getAnimations().map(a => a.finished)).then(() => { ui.dialog(dlg).dispose(); dlg.remove(); });

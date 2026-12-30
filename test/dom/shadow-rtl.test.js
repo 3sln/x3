@@ -51,12 +51,14 @@ import schemaFieldsDemo from '../../deck/demos/schema-fields.js';
 import shellDemo from '../../deck/demos/shell.js';
 import viewsDemo from '../../deck/demos/views.js';
 import zoomDemo from '../../deck/demos/zoom.js';
+import deviceLinkDemo from '../../deck/demos/device-link.js';
+import qrDemo from '../../deck/demos/qr.js';
 import * as x3css from '../../src/core/sheets.js';
 import {anim} from '../../src/core/motion.js';
 import {enter} from './nook-swipe.js';
 
 const DEMOS = {commands, 'app-context-flags': appContextFlags, 'complex-views': complexViews, dialog, gesture, i18n: i18nDemo, icons, install: installDemo, keymap: keymapDemo, menu, 'menu-grid': menuGrid, motion, nook, 'nook-desktop': nookDesktop, 'nook-touch': nookTouch, 'nook-lab': nookLab, 'place-basic': placeBasic,
-  'command-palette': commandPalette, pick, popover, 'theme-playground': themePlayground, toast, tour: tourDemo, tokens, tooltip, toolbar, 'app-search': appSearch, 'adaptive-fields': adaptiveFields, select: selectDemo, preferences: preferencesDemo, feedback: feedbackDemo, 'owned-input': ownedInput, 'server-page': serverPage, table: tableDemo, 'row-menu': rowMenuDemo, status: statusDemo, connection: connectionDemo, chart: chartDemo, 'schema-fields': schemaFieldsDemo, shell: shellDemo, views: viewsDemo, zoom: zoomDemo};
+  'command-palette': commandPalette, pick, popover, 'theme-playground': themePlayground, toast, tour: tourDemo, tokens, tooltip, toolbar, 'app-search': appSearch, 'adaptive-fields': adaptiveFields, select: selectDemo, preferences: preferencesDemo, feedback: feedbackDemo, 'owned-input': ownedInput, 'server-page': serverPage, table: tableDemo, 'row-menu': rowMenuDemo, status: statusDemo, connection: connectionDemo, chart: chartDemo, 'schema-fields': schemaFieldsDemo, shell: shellDemo, views: viewsDemo, zoom: zoomDemo, 'device-link': deviceLinkDemo, qr: qrDemo};
 
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const frames = (n = 3) => new Promise(r => { const f = () => (n-- > 0 ? requestAnimationFrame(f) : r()); f(); });

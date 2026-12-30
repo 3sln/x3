@@ -38,6 +38,7 @@ async function page({input, html = ROWS(), dir} = {}) {
   document.body.append(fr);
   await loaded;
   const doc = fr.contentDocument, win = fr.contentWindow, ui = install(doc, {app: 'rm', input});
+  win.focus(); // Firefox: a new frame takes no focus after one was removed that had it
   made.push(() => { ui.dispose(); fr.remove(); });
   if (input) { // the pointer rewrite is a lazy module: wait until it is on
     let seen = '';

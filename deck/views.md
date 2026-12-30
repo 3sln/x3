@@ -31,12 +31,16 @@ Give each view a name with `slot`, and name the one to show with `selected`:
 ```
 
 - `selected`: the view shown. Without it, the first. A name with no view yet waits until the view is there.
-- `motion`: `slide` (default), `fade` or `none`. A slide is short and only on a narrow screen; on a wide one the views cross-fade.
+- `motion`: `slide` (default), `fade` or `none`. A slide is short and only on a narrow screen; on a wide one the views cross-fade. It counts for the next change: set it before `selected`, or together with it, to move differently once.
 - `swipe`: the views sit side by side and follow the finger. See below.
 
 **The order of the views is the direction.** A later view comes in from the end side, and an earlier one from the start side.
 
 Your elements are never moved, hidden or styled, so any renderer can own them. Keep the views that people go back to in the page: each keeps its scroll position and what had the focus. A view you take out at the moment you select another goes at once, without its half of the cross-fade. To remove it after the change, wait for `x3-settled` (`detail: {selected, from}`).
+
+**Height.** Each view is as high as the element. For a page that fills the space under the header, make the element that high (as a stretched grid or flex item, or with a `block-size`) and give the page `min-block-size: 100%`. The boxes around the views are `::part(view)`.
+
+**One inside another.** Give each destination an `<x3-views>` of its own for its pages, inside one for the destinations. You can change both at once, in any order. Their `x3-settled` and `x3-select` events bubble, so compare `event.target` with the element you listen on.
 
 ### Swiping between siblings
 
@@ -81,7 +85,7 @@ function renderCategories(el, nav) {
 
 `v.navigator(container, {heading, onChange})`: `heading` is an element outside the views that names the current one and takes its focus. `onChange({key, title, depth, direction})` runs on every change.
 
-The navigator does not touch the browser's history. To give views a URL, push an entry in `onChange` when `direction` is `forward`, and call `maybePop()` on `popstate`.
+The navigator does not touch the browser's history. To give views a URL, push an entry in `onChange` when `direction` is `forward`, and call `maybePop()` on `popstate`. On a desktop, the browser's Back also works behind an open dialog: ask [`ui.layers.back()`](./?c=%2Fplace-layers.md) first.
 
 ## A dialog your app renders
 

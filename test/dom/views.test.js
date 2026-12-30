@@ -89,6 +89,35 @@ describe('<x3-views>', () => {
     expect([el.views, el.shadowRoot.querySelectorAll('.view').length]).to.deep.equal([['b', 'c'], 2]);
   });
 
+  it('a view is as high as the element, and a page can fill it, also while it leaves', async () => {
+    const p = await page('<div style="display:grid;grid-template-rows:auto minmax(0,1fr);min-block-size:600px"><header style="block-size:50px"></header><x3-views selected="a"><section slot="a" style="min-block-size:100%"><p>a</p></section><section slot="b" style="min-block-size:100%"><p>b</p></section></x3-views></div>');
+    const h = s => p.$(s).getBoundingClientRect().height, el = p.$('x3-views');
+    expect(h('[slot=a]')).to.equal(550);
+    el.selected = 'b';
+    await sleep(20);
+    expect([h('[slot=a]'), h('[slot=b]')]).to.deep.equal([550, 550]);
+    expect(await until(() => !seen(p, '[slot=a]'))).to.equal(true);
+    expect(el.shadowRoot.querySelector('[part=view]').getAttribute('style') ?? '').to.equal('');
+  });
+
+  it('one inside another: changed together, in either order, each keeps its own scroll position', async () => {
+    for (const innerFirst of [true, false]) {
+      const tall = 'style="block-size:3000px"';
+      const p = await page(`<x3-views id="o" motion="none" selected="x"><div slot="x" ${tall}>x</div><div slot="y"><x3-views id="i" motion="none" selected="1"><div slot="1" ${tall}>1</div><div slot="2" ${tall}>2</div></x3-views></div></x3-views>`);
+      const o = p.$('#o'), i = p.$('#i'), box = p.doc.scrollingElement, set = async (a, b) => { const f = [() => { o.selected = a; }, () => { i.selected = b; }]; if (innerFirst) f.reverse(); f.forEach(g => g()); await sleep(30); };
+      await set('y', '1');
+      box.scrollTop = 700;
+      await set('x', '1');
+      box.scrollTop = 300;
+      await set('y', '2');
+      expect(box.scrollTop, 'a page not seen before').to.equal(0);
+      await set('y', '1');
+      expect(box.scrollTop, 'its own place').to.equal(700);
+      await set('x', '1');
+      expect(box.scrollTop).to.equal(300);
+    }
+  });
+
   it('swipe: the view a swipe rests on is selected and reported; the others are inert; a change by the app is not reported', async () => {
     const p = await page('<x3-views swipe selected="1"><p slot="1">1</p><p slot="2"><button id="b2">2</button></p><p slot="3">3</p></x3-views>'), el = p.$('x3-views'), track = el.shadowRoot.querySelector('.track'), got = [];
     el.addEventListener('x3-select', e => got.push(e.detail.selected));
@@ -143,6 +172,25 @@ describe('views.navigator', () => {
     expect([n.popTo('nowhere'), n.popTo()]).to.deep.equal([false, true]);
     expect([await e, await c, n.current]).to.deep.equal([undefined, undefined, 'a']);
     expect(await until(() => p.$('#at').childElementCount === 1)).to.equal(true);
+  });
+
+  it('ui.layers.back(): one view back, then the dialog closes; false with nothing open; a dialog may refuse', async () => {
+    const p = await page();
+    expect(p.ui.layers.back()).to.equal(false);
+    let nav;
+    const result = p.v.dialog({title: 'One', render(el, api) { nav = api.nav; el.textContent = 'one'; }});
+    await until(() => p.$('dialog[open]'));
+    nav.push(el => { el.textContent = 'two'; }, {title: 'Two'});
+    await sleep(30);
+    expect(p.ui.layers.back()).to.equal(true);
+    expect(await until(() => nav.depth === 1)).to.equal(true);
+    const no = e => e.preventDefault(), d = p.$('dialog');
+    d.addEventListener('cancel', no);
+    expect(p.ui.layers.back()).to.equal(true);
+    expect(d.open).to.equal(true);
+    d.removeEventListener('cancel', no);
+    p.ui.layers.back();
+    expect(await result).to.equal('');
   });
 
   it('dialog: named by the view, Back and Escape step back before they close, and it resolves with close(value)', async () => {

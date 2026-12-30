@@ -64,6 +64,9 @@ export function startTooltips(ui) {
   const findTarget = path => {
     for (const n of path) if (n.nodeType === 1 && (n.hasAttribute('data-tip') || n.matches('button[aria-label],a[aria-label],[role=button][aria-label]') && !n.textContent.trim())) return n;
   };
+  const left = () => { if (current && !(current.isConnected && current.checkVisibility())) hide(); };
+  // the target went: only Chromium sends a blur then. Hidden, it has no size; Firefox reports no size for a removed one
+  const gone = new W.ResizeObserver(left), off2 = new W.MutationObserver(left);
   const keep = () => hideTimer = W.clearTimeout(hideTimer), stop = () => { W.clearTimeout(timer); keep(); };
   const show = (el, delay, focus) => {
     stop();
@@ -75,14 +78,17 @@ export function startTooltips(ui) {
       const l = el.isConnected && (el.getAttribute('data-tip') || el.getAttribute('aria-label')), ks = el.getAttribute('aria-keyshortcuts');
       if (!l) return;
       current = el;
+      gone.observe(el, {box: 'border-box'});
+      off2.observe(el.getRootNode(), {childList: true, subtree: true});
       get().showFor(el, l, ks ? showAria(ks, el) : '');
     }, current || performance.now() < warmUntil ? 0 : delay);
   };
-  const hide = () => {
+  const hide = quiet => {
     stop();
+    gone.disconnect(); off2.disconnect();
     pend = null;
     if (current) warmUntil = performance.now() + 400, current = null;
-    return tip?.hide();
+    return tip?.hide() && quiet !== true;
   };
 
   const over = e => {
@@ -101,7 +107,8 @@ export function startTooltips(ui) {
     pointerout: e => e.relatedTarget || hide(),
     keydown: e => {
       // Cancel pending tips too. Block the browser's close request only if a visible tip was dismissed.
-      if (e.key === 'Escape' && hide()) { e.preventDefault(); e.stopPropagation(); }
+      // One that a key's focus brought in an open popover or dialog leaves the Escape to that: it was not asked for.
+      if (e.key === 'Escape' && hide(viaFocus && ui.layers.contains(current))) { e.preventDefault(); e.stopPropagation(); }
     },
     scroll: hide,
     // per-event pointerType: an iPad with a trackpad gets tooltips, a finger never does. Move too: sliding along a rail away from the tooltip crosses no element

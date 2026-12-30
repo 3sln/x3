@@ -18,6 +18,7 @@ const R = '.x3-primary,.x3-secondary,.x3-quiet,.x3-danger,.x3-ghost', RP = R + '
 
 // CSS comments, kept out of the shipped string:
 //  Safari drops list semantics: add role=list where it matters (or use .x3-prose)
+//  text-wrap:pretty: never where one writes, nor in WebKit (`-apple-system-body` is its own), which can crash on such a paragraph.
 //  Keep the UA centring of native overlays (no-JS pages): "*{margin:0}" would pin them to (0,0).
 const NORM = `@layer x3.norm{
   *,::before,::after,::backdrop{box-sizing:border-box;margin:0;padding:0;border:0 solid;}
@@ -27,7 +28,7 @@ const NORM = `@layer x3.norm{
   body{min-block-size:100dvh;-webkit-font-smoothing:antialiased;}
   hr{block-size:0;color:inherit;border-top-width:1px;}
   h1,h2,h3,h4,h5,h6{font-size:inherit;font-weight:inherit;text-wrap:balance;}
-  p{text-wrap:pretty;}
+  @supports not (font:-apple-system-body){p:read-only{text-wrap:pretty;}}
   a{color:inherit;text-decoration:inherit;}
   b,strong{font-weight:var(--x3-weight-strong);}
   code,kbd,samp,pre{font-family:var(--x3-font-mono);font-size:1em;}
@@ -54,7 +55,8 @@ const NORM = `@layer x3.norm{
 //   No wrapper element, no base class to forget. .x3-ghost: tertiary, accent text with no ground and no border (none in forced colours either).
 //   .x3-plain: the lightest role, plain muted text (no ground, no box) that underlines on hover; its ::after keeps the hit area.
 //   Role classes reset the UA button's border, block padding and font themselves, so they look the same in a shadow root without the norm sheet.
-//   Icon-only = labelled + a lone icon. Unlabelled icon buttons stay text-shaped (and fail review).
+//   Words break onto a second line only where the button would be wider than its container (large text on a phone); not in a table's cell.
+//   Icon-only = labelled + a lone icon; a rule cannot see bare text beside the icon, so the width is a minimum. Unlabelled icon buttons stay text-shaped (and fail review).
 //   Busy (aria-busy=true on a role class): dimmed with a progress cursor, still focusable; nothing moves; a dashed border in forced colours.
 //   Role colours go through --x3-role-fg, so a role class on <a> keeps its colour (!important) against an app's element rule such as a{color}.
 //   Forced colors: the one primary action keeps a filled system-colour face; the other roles are outlined.
@@ -107,8 +109,9 @@ const PROSE = sq => base(`:where(.x3-prose a:not([class]),.x3-link){color:var(--
   :where(.x3-prose) :where(code){padding:.1em .3em;border-radius:var(--x3-radius-1);background:var(--x3-surface-2);font-size:.9em}`);
 export const prose = /* @__PURE__ */ sheet(() => PROSE());
 const BUTTONS = sq => base(`:where(${RP}){position:relative;display:inline-flex;align-items:center;justify-content:center;
-    gap:var(--x3-control-gap);min-block-size:var(--x3-control-h);padding:0 var(--x3-control-px);border:0;
-    font-family:inherit;font-size:var(--x3-control-text);font-weight:var(--x3-weight-strong);line-height:1;white-space:nowrap;
+    gap:var(--x3-control-gap);min-block-size:var(--x3-control-h);padding:.25em var(--x3-control-px);border:0;
+    flex-shrink:0;max-inline-size:100%;text-align:center;white-space:normal;
+    font-family:inherit;font-size:var(--x3-control-text);font-weight:var(--x3-weight-strong);line-height:var(--x3-leading-tight);
     border-radius:var(--x3-radius-control);--x3-role-fg:var(--x3-fg);color:var(--x3-role-fg);background-color:var(--x3-surface-2);text-decoration:none;
     --x3-icon-size:var(--x3-icon-control);user-select:none;
     transition:background-color var(--x3-duration-2) var(--x3-ease-standard),scale var(--x3-duration-1) var(--x3-ease-standard),color var(--x3-duration-2);}
@@ -123,7 +126,8 @@ const BUTTONS = sq => base(`:where(${RP}){position:relative;display:inline-flex;
   a:where(${RP}){color:var(--x3-role-fg)!important}
   :where(.x3-plain){padding:0 .25em;font:inherit;}
   ${hover(':where(.x3-primary:hover:not(:disabled)){background-color:var(--x3-accent-hover);background-image:none;}:where(.x3-quiet,.x3-plain):where(:hover){--x3-role-fg:var(--x3-fg);}:where(.x3-plain:hover){text-decoration:underline;}', sq)}
-  :where(:is(${R})[aria-label]:has(>x3-icon:only-child,>svg.x3-icon:only-child)){inline-size:var(--x3-control-h);padding:0;}
+  :where(:is(${R})[aria-label]:has(>x3-icon:only-child,>svg.x3-icon:only-child)){inline-size:fit-content;min-inline-size:var(--x3-control-h);padding:0 .5rem;}
+  :where(td,th) :where(${RP}){white-space:nowrap;}
   :where(.x3-round){border-radius:var(--x3-radius-full);}
   :where(:is(${R})[aria-pressed=true]){background-color:var(--x3-accent-soft);--x3-role-fg:var(--x3-accent-soft-ink);--x3-icon-fill:currentColor;}
   :where(:is(${RP}):is(:disabled,[aria-disabled=true])){opacity:.45;cursor:not-allowed;}
@@ -231,7 +235,7 @@ const SURFACES = () => base(`:where(.x3-toast){padding:var(--x3-space-2) var(--x
   }`);
 export const surfaces = /* @__PURE__ */ sheet(() => SURFACES());
 const GRIP = () => base(`:where(.x3-grip){display:none;min-block-size:2.75rem;margin:-1rem -1rem -1.25rem;touch-action:none;cursor:grab;inline-size:calc(100% + 2rem);padding:0 0 1.25rem;border:0;background:none;}
-  :where(dialog[data-presentation=sheet]>.x3-grip){display:block;}
+  :where(dialog[data-presentation=sheet]>.x3-grip){display:flow-root;}
   :where(dialog[data-presentation=sheet]>.x3-grip+*) :where(h1,h2):first-child,:where(dialog[data-presentation=sheet]>.x3-grip+:is(h1,h2)){margin:0;font-size:var(--x3-text-sm);font-weight:var(--x3-weight-strong);color:var(--x3-fg-muted);}
   :where(.x3-grip)::before{content:"";display:block;inline-size:2.25rem;block-size:4px;border-radius:2px;background:var(--x3-line-strong);margin:0 auto;position:relative;inset-block-start:-.25rem;}
   @media (forced-colors:active){:where(.x3-grip)::before{background:CanvasText;}}`);

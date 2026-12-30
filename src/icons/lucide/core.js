@@ -24,7 +24,7 @@ export default {
   nav: {keys: ["forward","home","discover","library","inspector","expand","collapse","external","go-to","link","layers"], file: 'lucide/nav.js', load: () => import('./nav.js')},
   actions: {keys: ["remove","edit","delete","copy","share","download","upload","settings","filter","sort","refresh","undo","redo","drag","move","flag","cloud","cloud-download","zoom-in","zoom-out"], file: 'lucide/actions.js', load: () => import('./actions.js')},
   media: {keys: ["play","pause","skip-back","skip-forward","replay","forward-skip","volume","mute","record","stop","headphones","mic","speed","timer","chapters","waveform","cast","camera"], file: 'lucide/media.js', load: () => import('./media.js')},
-  content: {keys: ["book","bookmark","list","file","folder","image","text","bold","italic","heading","quote","code","annotate","highlight"], file: 'lucide/content.js', load: () => import('./content.js')},
+  content: {keys: ["book","bookmark","list","file","folder","image","text","bold","italic","heading","quote","code","annotate","comment","highlight"], file: 'lucide/content.js', load: () => import('./content.js')},
   status: {keys: ["success","lock","unlock","show","hide","star","heart","bell","bell-dot","offline"], file: 'lucide/status.js', load: () => import('./status.js')},
   system: {keys: ["user","users","study","light","dark","system","keyboard","command","calendar","clock"], file: 'lucide/system.js', load: () => import('./system.js')},
 },

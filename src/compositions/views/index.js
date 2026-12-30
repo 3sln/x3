@@ -32,8 +32,9 @@ const adopt = node => {
   if (s && !root.adoptedStyleSheets.includes(s)) root.adoptedStyleSheets = [...root.adoptedStyleSheets, s];
 };
 
-// each view is a box around its slot, so the app's own elements are never styled, hidden or moved
-const ELEMENT = /* @__PURE__ */ sheet(`:host{display:block;position:relative;min-inline-size:0}
+// each view is a box around its slot, as high as the element (a stretched grid item, so a percentage works in it), so the app's own elements are never styled, hidden or moved
+const ELEMENT = /* @__PURE__ */ sheet(`:host{display:grid;grid-template-columns:minmax(0,1fr);position:relative;min-inline-size:0}
+.track{display:grid;grid-template-columns:minmax(0,1fr);min-inline-size:0}
 :host([hidden]){display:none}
 :host([data-moving]){overflow-x:clip}
 .view{min-inline-size:0}
@@ -243,8 +244,10 @@ function define(win) {
     attributeChangedCallback() {
       if (this.#soon || !this.isConnected) return;
       this.#soon = true;
-      win.queueMicrotask(() => { this.#soon = false; if (this.isConnected) this.#sync(); });
+      win.queueMicrotask(() => this.settleAttributes());
     }
+    /** Take changed attributes in now instead of in the microtask. */
+    settleAttributes() { if (!this.#soon) return; this.#soon = false; if (this.isConnected) this.#sync(); }
 
     /** The name of the view shown (the `selected` attribute; the first view without one). */
     get selected() { return this.getAttribute('selected') ?? this.#at?.name ?? null; }
@@ -256,6 +259,9 @@ function define(win) {
     get views() { return [...this.#views.keys()]; }
 
     #sync() {
+      // nested, and both change: the outer one first, since each remembers the page's scroll position for the view it leaves
+      const outer = this.parentElement?.closest('x3-views');
+      if (outer) outer.settleAttributes();
       for (const c of this.children) this.#mo.observe(c, {attributes: true, attributeFilter: ['slot']}); // observing one again does nothing
       const names = new Set([...this.children].map(c => c.slot).filter(Boolean)), track = this.#track, swipe = this.swipe;
       for (const [name, v] of this.#views) if (!names.has(name)) { this.#views.delete(name); if (v !== this.#at) v.box.remove(); }
@@ -291,6 +297,7 @@ function define(win) {
     #make(name) {
       const box = doc.createElement('div'), slot = doc.createElement('slot');
       box.className = 'view';
+      box.setAttribute('part', 'view');
       box.hidden = true;
       slot.name = name;
       box.append(slot);

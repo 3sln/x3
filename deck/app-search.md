@@ -47,6 +47,9 @@ search.provide({id: 'store', label: 'Store', minQuery: 2,
 - `presentation`: `inline` (default: a field with results beneath it), `dialog` or `sheet`. Use `dialog` for a header with a search icon instead of a field.
 - `keys`: the shortcut that focuses or opens it, default `Mod+K`.
 - `sources="a,b"`: only these sources.
+- `placeholder` and `label`: the field's text and its accessible name.
+
+You can set or change them at any time. What was typed stays.
 
 Picking a source row fires a bubbling `x3-pick` event with `{source, doc, row}`, then calls the source's `open`.
 

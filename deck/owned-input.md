@@ -53,7 +53,9 @@ const field = await renderEditor();
 early.into(field);                   // focuses it and adds what was typed meanwhile
 ```
 
-Call `early.drop()` if the page turns out to have no field. After five seconds (`{timeout}` in ms) the letters are dropped by themselves. Use it only where a field is sure to take the focus.
+It works with input methods too: `into` waits for a word that is still being composed, and returns a promise.
+
+Call `early.drop()` if the page turns out to have no field. After five seconds (`{timeout}` in ms) the letters are dropped by themselves. `{dropped: text => …}` is told what was lost, so you can offer it, for example in a search. A screen reader calls the hidden field that holds the letters by the page's title, or by `{label}`. Use it only where a field is sure to take the focus.
 
 ## Gotchas
 

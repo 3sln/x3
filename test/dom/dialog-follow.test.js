@@ -53,7 +53,8 @@ describe('an open dialog follows its window', () => {
     const p = await page(1000);
     await show(p);
     p.size(390);
-    expect(await until(() => p.$('.x3-grip')?.ariaLabel === 'Close')).to.equal(true);
+    expect(await until(() => p.$('.x3-grip'))).to.equal(true);
+    await new Promise(r => setTimeout(r, 150)); // its code is loaded
     p.$('.x3-grip').click();
     expect(p.dlg.open).to.equal(false);
     await sleep(300);

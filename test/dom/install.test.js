@@ -378,14 +378,14 @@ describe('install: base styling hooks', () => {
     expect(cs(doc.getElementById('pa'), 'text-decoration-line')).to.equal('none');
   });
 
-  it('role-classed buttons in a shadow root that adopts only x3css.buttons(ui.doc) have no UA border, block padding or font', async () => {
+  it('role-classed buttons in a shadow root that adopts only x3css.buttons(ui.doc) have no UA border, padding or font', async () => {
     const {doc, ui} = await mk('<div id=h style="font:16px Georgia,serif"></div>');
     const root = doc.getElementById('h').attachShadow({mode: 'open'});
     root.adoptedStyleSheets = [x3css.buttons(ui.doc)];
     root.innerHTML = ['primary', 'secondary', 'quiet', 'danger', 'plain'].map(r => `<button class="x3-${r}">${r}</button>`).join('');
     for (const b of root.querySelectorAll('button')) {
       for (const side of ['top', 'right', 'bottom', 'left']) expect(cs(b, `border-${side}-width`), `${b.className} border-${side}`).to.equal('0px');
-      expect(cs(b, 'padding-top'), `${b.className} padding`).to.equal('0px');
+      expect(cs(b, 'padding-top'), `${b.className} padding: x3's own`).to.equal(b.className === 'x3-plain' ? '0px' : `${parseFloat(cs(b, 'font-size')) / 4}px`);
       expect(cs(b, 'font-family'), `${b.className} font`).to.match(/Georgia|var|ui|sans/i);
     }
     const plain = root.querySelector('.x3-plain');

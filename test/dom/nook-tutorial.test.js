@@ -639,7 +639,8 @@ describe('nook tour: trial round 2', function () {
         for (const b of btns) {
           const br = b.getBoundingClientRect();
           expect(b.scrollWidth <= b.clientWidth + 1 && br.right <= c.right + 1 && br.left >= c.left - 1 && br.bottom <= c.bottom + 1, say(`${b.getAttribute('part')} is whole and inside the card ${JSON.stringify([b.scrollWidth, b.clientWidth, br.left, br.right, br.top, br.bottom, c.left, c.right, c.top, c.bottom, r.callout().hasAttribute('data-bar'), r.callout().style.maxBlockSize, r.callout().style.maxInlineSize])}`)).to.equal(true);
-          expect(r.win.getComputedStyle(b).whiteSpace, say('labels never break mid-word')).to.equal('nowrap');
+          const cs = r.win.getComputedStyle(b);
+          expect([cs.overflowWrap, cs.wordBreak, cs.hyphens === 'auto'], say('labels never break mid-word')).to.deep.equal(['normal', 'normal', false]);
         }
         const body = r.q('.x3tour-line');
         if (body.scrollHeight > body.clientHeight + 1) expect(r.win.getComputedStyle(body).overflowY, say('a body too tall for its room scrolls')).to.equal('auto');

@@ -1,5 +1,4 @@
 import {gesture} from './gesture.js';
-import {i18n} from './i18n.js';
 import {motion as shared, createMotion} from './motion.js';
 
 /**
@@ -9,9 +8,9 @@ import {motion as shared, createMotion} from './motion.js';
 export function sheetDrag(ui, grip, target, dismiss, slop = 4) {
   let t0 = 0, dy = 0;
   const motion = ui.motion ?? (ui.win === globalThis ? shared : createMotion({window: ui.win})); // the page kit's ui has none: this chunk brings it
-  // the grip is a button (the dialog's own, or the one in a popover's shadow root): a tap or Enter closes
-  const btn = grip.localName === 'button' ? grip : grip.shadowRoot?.querySelector('.grip');
-  if (btn) { btn.ariaLabel = i18n.text(target, tr => tr('Close'), 'x3'); btn.addEventListener('click', dismiss); }
+  // a tap on the grip (the dialog's own, or the one in a popover's shadow root) closes; a heading only drags
+  const tap = grip.classList.contains('x3-grip') ? grip : grip.shadowRoot?.querySelector('.grip');
+  tap?.addEventListener('click', dismiss);
   const move = el => { el.style.translate = `0 ${dy}px`; };
   const stop = gesture.drag(grip, {
     axis: 'y', threshold: slop, capture: grip !== target, // a menu sheet drags from itself: taps on its items stay taps
@@ -36,5 +35,5 @@ export function sheetDrag(ui, grip, target, dismiss, slop = 4) {
     },
     onCancel: () => { target.style.removeProperty('transition'); target.style.removeProperty('translate'); },
   });
-  return () => { btn?.removeEventListener('click', dismiss); stop(); };
+  return () => { tap?.removeEventListener('click', dismiss); stop(); };
 }

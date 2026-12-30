@@ -1,6 +1,6 @@
 {
   "name": "@3sln/x3",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "type": "module",
   "description": "Design system, styling runtime and custom elements for 3sln apps.",
   "license": "MIT",
@@ -55,6 +55,9 @@
     "./status": "./src/compositions/status/index.js",
     "./chart": "./src/compositions/chart/index.js",
     "./install-app": "./src/compositions/install-app/index.js",
+    "./device-link": "./src/compositions/device-link/index.js",
+    "./device-link/room": "./src/compositions/device-link/room.js",
+    "./qr": "./src/compositions/qr/index.js",
     "./views": "./src/compositions/views/index.js",
     "./zoom": "./src/compositions/zoom/index.js",
     "./shell": "./src/compositions/shell/index.js",

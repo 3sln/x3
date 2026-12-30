@@ -61,6 +61,17 @@ addEventListener('keydown', e => {
 ui.layers.addEventListener('change', () => updateChrome(ui.layers.depth));
 ```
 
+`ui.layers.back()` takes one step back in what is on top, as Escape or a phone's Back does: it closes a menu, or asks a dialog to close, which may refuse or go back one view. It returns `true` when something was open. Use it for the browser's Back button, which knows nothing of open dialogs:
+
+```js
+addEventListener('popstate', () => {
+  if (ui.layers.back()) history.forward();   // the page stays; put back the entry that Back left
+  else router.show(location);
+});
+```
+
+Going forward fires `popstate` too, so skip the one you caused.
+
 The members people use: `blocking`, `modal`, `top`, `depth`, `contains(node)`, and the `change` event. Register an overlay of your own with `ui.layers.push(el, {modal})` and `ui.layers.remove(el)`.
 
 ## Gotchas

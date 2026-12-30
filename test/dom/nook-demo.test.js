@@ -58,7 +58,7 @@ describe('nook demo: the reader a book opens', function () {
     await click(...m.at(read()));
     expect(await until(() => reader.open)).to.equal(true);
     const grip = reader.querySelector('.x3-grip');
-    expect(await until(() => grip?.getAttribute('aria-label')), 'a named grip').to.equal(true);
+    expect(await until(() => grip?.offsetHeight), 'a grip').to.equal(true);
     await sleep(400);
     await click(...m.at(grip));
     expect(await until(() => !reader.open), 'the grip').to.equal(true);

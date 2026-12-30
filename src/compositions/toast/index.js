@@ -16,6 +16,8 @@ import {i18n} from '../../core/i18n.js';
 import {hover, touch} from '../../core/tokens.js';
 import {anchors} from '../../internal/anchors.js';
 import {focusTo} from '../../core/focus.js';
+import {deepActive} from '../../core/popover.js';
+import {editable} from '../../internal/editable.js';
 
 export const TOAST_CSS = `
 :host{position:fixed;inset:auto;margin:0;border:0;background:none;overflow:visible;pointer-events:none;
@@ -258,6 +260,8 @@ function createToasts(ui, {anchor} = {}) {
       queueMicrotask(clocks); // once focus has moved
     });
     clearAll.addEventListener('click', clear);
+    // a press on a toast leaves the focus in the text being written (and a phone's keyboard up)
+    on('mousedown', e => { if (editable(deepActive(doc))) e.preventDefault(); });
     // a finger's swipe: one way takes the front toast (in the open list, the one under it), the other all of them
     if (ui.mq('(any-pointer:coarse)')) import('./swipe.js').then(m => {
       if (!disposed) stopSwipe = m.swipe(ui, list, {clear, hold: on => { swiping = on; clocks(); },
@@ -315,7 +319,7 @@ function createToasts(ui, {anchor} = {}) {
       if (focused) { // focus goes back where it was, not to <body>; a keyboard going through the list stays in it
         leaving = true;
         const near = spread && focused.matches(':focus-visible') && (pile[at] ?? pile[at - 1])?.main;
-        if (near) focusTo(near); else if (from?.isConnected) focusTo(from);
+        if (near) focusTo(near); else if (from?.isConnected) focusTo(from, {preventScroll: true}); // the page stays where it was scrolled to
         leaving = false;
       }
       unwatch();

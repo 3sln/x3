@@ -24,18 +24,22 @@ function* walk(root) {
 /**
  * The visible controls under `root` (default the page) with no command behind them: `[{el, name}]`. A control is covered when it
  * runs a listed command (`data-command`), links where one goes, or when the palette, asked for its name, lists a command (also one
- * that is unavailable now). Left out: a form's submit and reset buttons, tabs, what `ignore(el, name)` accepts, and anything in
+ * that is unavailable now). The rows of closed menus count too. An app with a search of its own passes `find(words)`, which returns the
+ * names of the commands that it lists for them: one that has the words in it, or is in them, covers the control. Left out: a form's submit and reset buttons, tabs, what `ignore(el, name)` accepts, and anything in
  * `[data-x3-no-command]`. Put that on what belongs to the content and not to the app, such as a list of the person's own things.
  */
-export function uncovered(ui, {root = ui.doc.body, ignore = () => false} = {}) {
-  const src = commandsSource(ui, {showUnavailable: true}), listed = src.list();
+export function uncovered(ui, {root = ui.doc.body, ignore = () => false, find} = {}) {
+  const low = s => words(s).toLowerCase(), alike = (a, b) => a && b && (a.includes(b) || b.includes(a));
+  const src = commandsSource(ui, {showUnavailable: true}), found = find ? name => [...find(name)].some(n => alike(low(n), low(name))) : name => src.run(name).length;
+  const shown = el => el.checkVisibility({visibilityProperty: true}) || (el.closest('x3-menu:not(:popover-open)') && !el.closest('[hidden]'));
+  const listed = src.list();
   const names = new Set(listed.map(s => s.name)), hrefs = new Set(listed.map(s => s.href).filter(Boolean).map(h => new URL(h, ui.doc.baseURI).href));
   const out = [];
   for (const el of walk(root)) {
-    if (!el.matches(CONTROLS) || !el.checkVisibility({visibilityProperty: true}) || (el.form && /submit|reset/.test(el.type))) continue;
+    if (!el.matches(CONTROLS) || !shown(el) || (el.form && /submit|reset/.test(el.type))) continue;
     const cmd = el.closest('[data-command]')?.dataset.command, name = nameOf(el);
     if ((cmd && names.has(cmd)) || (el.href && hrefs.has(el.href)) || ignore(el, name)) continue;
-    if (!name || !src.run(name).length) out.push({el, name});
+    if (!name || !found(name)) out.push({el, name});
   }
   return out;
 }

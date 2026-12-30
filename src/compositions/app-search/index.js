@@ -244,7 +244,25 @@ function createSearch(ui) {
 function define(win) {
   if (win.customElements.get('x3-app-search')) return;
   win.customElements.define('x3-app-search', class X3Search extends win.HTMLElement {
-    connectedCallback() {
+    static observedAttributes = ['commands', 'sources', 'presentation', 'keys', 'placeholder', 'label', 'id'];
+    #due = false;
+    connectedCallback() { this.#start(); }
+    // a renderer sets attributes after inserting the element: the field is made again with them, once, with its text and focus
+    attributeChangedCallback(name, was, now) {
+      if (was === now || !this.pick || this.#due) return;
+      this.#due = true;
+      queueMicrotask(() => {
+        this.#due = false;
+        if (!this.pick) return;
+        const {value} = this.pick.input, had = deepActive(this.ownerDocument) === this.pick.input;
+        this.#stop();
+        this.#start();
+        if (!this.pick) return;
+        if (value) { this.pick.input.value = value; this.pick.input.dispatchEvent(new win.InputEvent('input', {bubbles: true})); }
+        if (had) focusTo(this.pick.input);
+      });
+    }
+    #start() {
       const g = n => this.getAttribute(n) ?? undefined;
       const presentation = g('presentation') ?? 'inline', inline = presentation === 'inline';
       const ui = uiOf(this), search = driverOf('app-search', this);
@@ -281,7 +299,8 @@ function define(win) {
         },
       }) : null;
     }
-    disconnectedCallback() { this.off?.(); this.pick?.dispose(); this.sheet?.()?.dispose(); this.pick = null; }
+    disconnectedCallback() { this.#stop(); }
+    #stop() { this.off?.(); this.pick?.dispose(); this.sheet?.()?.dispose(); this.off = this.pick = this.sheet = null; }
     open(text) { this.pick?.open(text); }
     close() { this.pick?.close(); }
   });

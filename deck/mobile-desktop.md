@@ -36,7 +36,7 @@ Three signals decide behaviour. Never use the user agent.
 
 One convention per medium, the same words everywhere: **Cancel** discards, **Done** keeps, **Back** goes up a level. There is no ✕ except on an item (an attachment, a quick item) and on a persistent toast.
 
-- **Phone.** A sheet's grip is a real button named "Close". A tap on the scrim and a drag down close too. Android Back and Escape step back one level inside a surface before closing it.
+- **Phone.** A drag down or a tap on a sheet's grip closes it, and so does a tap on the scrim. The grip is for fingers only, so a sheet also has a button that closes it. Android Back and Escape step back one level inside a surface before closing it.
 - **Desktop.** Escape and a click outside close every surface. Forms keep **Cancel**; a dialog that saves as it changes keeps one quiet **Done**.
 - **Unsaved input.** A surface holding typed text doesn't close on a press on the scrim.
 - **Confirm** is a centred alert on both, never a sheet.

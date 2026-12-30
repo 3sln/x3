@@ -5187,6 +5187,23 @@ go-ahead.
   `row-menu` (DOM), `theme` (Node).
 - [x] **P5.131 Donki, round 2, and the nook's note.** Escape in a dialog's field, "⋯" and `when`, the destinations under a dialog,
   the search's own `keys` (D689), and the note at the moment the nook is turned on (D690). Tests: `writing`, `shell`, `nook-hint`.
+- [x] **P5.132 Plume's and donki's faults on 0.3.0.** From `FEEDBACK.md` and Plume's `x3-faults.md` (2026-12-29): the grip (D691);
+  buttons wrap, tooltips, Escape and the layer statement (D692); `earlyKeys`, `uncovered`'s `find` and `install-app` (D693). Smaller: `<x3-app-search>`
+  follows its attributes; a popover's `label` is no second title; `show(anchor, {focus: true})`; `beside` starts at `autofocus` and gives the
+  focus back to where Tab came from; Escape works in a menu's first instant; a status message goes above a popover sheet; closing a
+  toast does not scroll the page; the icon `comment`. Tests: `writing`, `less-ui`, `install-app`, `consumer-trial`, `shell`, `toast-anchor`.
+  Not done, from Plume's wishes: a binding that is only listed, two actions in a toast, an anchor replaced while its card is open, the
+  selection kept under a menu, a split pane in the address, a vertical timeline. Known: `chart/render.js` still writes `style` attributes,
+  which `style-src 'self'` refuses.
+- [x] **P5.133 Device link, for more than two.** Miser's proposal, and the maintainer's wishes that it links clusters and that WebRTC's options and the signaling
+  server are the app's to set: `@3sln/x3/device-link`, `/device-link/room` and `@3sln/x3/qr`, cards with a live demo of three devices (D694-D697); the
+  shell's `header` option for the sign that a sync is on. Tests: `device-link`, `qr` (Node, DOM; real connections in one page). The card's
+  Cloudflare server was run in `wrangler dev`: meeting, passing on, replacing, a bad message, a full room, refusals. **Not checked:** phones,
+  Safari, two networks, a TURN server, a deployed Worker. Left out until the contract is signed off: a ready-made pairing sheet, a camera scanner.
+- [x] **P5.134 donki's round 5: views.** From `FEEDBACK.md` (2026-12-29): a view fills the element's height, nested `<x3-views>` change together in
+  any order, `ui.layers.back()` (D698); `motion` and choosing the current destination again are in the cards. Not done: a history bridge for the
+  preferences' groups. Tests: `views`. Learnt: Firefox's ResizeObserver does not report an element that is removed (the tooltip watches
+  the tree too), and a new iframe there takes no focus after one was removed that had it, until its window is focused (tests).
 - [!] **P6.1 — storia** (SSR, publisher themes, player). Needs maintainer.
 
 - [!] **P6.2 — tomo** (tab bar + nook "More" cell, player). Needs maintainer.
@@ -8791,6 +8808,46 @@ Not ours to fix here; file or note, never edit the sibling repo.
 ### D690 — P5.131: a note when the nook is turned on
 
 **Decision**: The first-run bubble with other words, each time it is turned on, after any dialog closes, also for someone who found the nook before. Not when it starts on, nor before the page was used (a stored choice that arrives late), nor with `hint: 'off'`.
+
+### D691 — P5.132: a sheet's grip is for fingers only
+
+**Decision**: Maintainer's decision (2026-12-29). In every sheet the grip is a hidden `div`: no focus, no name. A sheet without `autofocus` takes the focus itself, with no ring. Consequence: a menu or a popover sheet has no control that closes it for a touch screen reader, only its gesture for Escape or Back, and the cards ask for a button in every dialog. The toast's grip opens a list and stays a button.
+
+- [ ] **Signed off** (@raystubbs)
+
+### D692 — P5.132: buttons wrap; whose Escape it is; the layer statement
+
+**Decision**: A role-class button wraps when its words are wider than its container, except in table cells: at 200 % text it made the page scroll sideways. An icon-only button's width is a minimum, so words in one with an `aria-label` are not cut. The page's own Escape binding goes before "Escape is the way back" in a field that a key led to. A tooltip that focus brought inside an open layer does not take the Escape. `install()` writes no `<style>` when a sheet of the page states the layers already (for `style-src 'self'`); a constructed sheet would come after the page's own and could not order them. `text-wrap: pretty` is off in WebKit and where one writes (Plume saw WebKit crash in it).
+
+- [ ] **Signed off** (@raystubbs)
+
+### D693 — P5.132: `earlyKeys` holds a real field; `install-app` can put a step first
+
+**Decision**: Input methods and dead keys need a focused field before the first key, so a hidden input takes the letters. `before` stands alone until it is done, where the installed app starts empty (iPhone, iPad, Safari's apps on a Mac). The quiet card is an option, since the filled one suits pages where installing is the point.
+
+### D694 — P5.133: device link is a full mesh over a room for eight
+
+**Decision**: Each device has a direct connection to each other one; the room only introduces them. Considered: a star around one device (ends when that device sleeps) and passing everything along a chain (the driver would have to order and deduplicate for the app). With a mesh the pair stays the unit of order and acknowledgement, and an app's merge, which has to be safe to repeat anyway, carries changes past a pair with no path. Eight devices are 28 connections, 7 for each. The server passes on `want`, `offer` and `answer` with the sender's true id; the lower id offers, so there is one connection to a pair where Miser had two. A device is in the room only while it misses another.
+
+- [ ] **Signed off** (@raystubbs)
+
+### D695 — P5.133: two secrets, one code for each device, two lists that only grow
+
+**Decision**: The code only serves to meet. The group's secret goes over the direct connection after a yes, which also ends Miser's open question of two devices that disagree on the second secret. Any member can invite. Members gossip who came and who left; both lists only grow, so they agree without a leader. Consequence: whoever has the secret is in and trusted by all. Nobody can be put out: start a new group without them. Joining two groups is refused (`busy`).
+
+- [ ] **Signed off** (@raystubbs)
+
+### D696 — P5.133: `signaling` and `rtc` are the app's
+
+**Decision**: Maintainer's wish. `signaling` is an address or a function (URL, socket, or a promise of one: tokens). `rtc` is the whole `RTCConfiguration` or an async function that gives it, asked again for each connection and each new path, because TURN passwords run out. No default servers: without them only the same network works, and x3 does not pick a third party for an app.
+
+### D697 — P5.133: an own QR encoder
+
+**Decision**: 2.7 kB with the element, bytes and level M only, and no dependency. Compared square by square with `qrcode-generator` for 106 lengths over all 40 versions; digests of some of them are the test. Dark on white in every theme, with the quiet edge.
+
+### D698 — P5.134: views are grid items; one step back in the layers
+
+**Decision**: `<x3-views>` and its track are grids, so each view has the element's height and a percentage in it works. A view's margins no longer collapse with what is around the element. A changed inner element lets the outer one go first, since both remember the page's scroll position. `ui.layers.back()` does what Escape or a phone's Back would do to the top layer; the history itself stays the app's.
 
 ### D337 — P5.52: the nook sits under modals with the page (maintainer's final rule: no re-hosting into the top layer …
 **Decision**: the nook sits under modals with the page (maintainer's final rule: no re-hosting into the top layer or a dialog, inert behind the scrim, own surface keys dead while a modal is open, `overLayers` keys still work). **Why not done:** it removes the nook scope's `layer` mode (P5.42), which the guide's practice nook, the nook scope tests and `nook.scope(..., {layer})` build on; it needs a decision on the guide (practice items would need another host) before it is safe. **Observed today:** a modal with a nook scope re-hosts the overlay into the dialog and the handle is placed against the dialog's box; a plain modal hides the handle (nook off).

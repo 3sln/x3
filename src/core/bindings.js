@@ -7,6 +7,7 @@
 import {i18n} from './i18n.js';
 import {delegate} from './delegate.js';
 import {isCell} from '../internal/cells.js';
+import {editable} from '../internal/editable.js';
 import {holds, compare, terms, chips} from './flags.js';
 import {reserved as reservedFor, loadReserved} from './reserved.js';
 import {
@@ -18,10 +19,7 @@ const NAV = new Set(['Tab', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', '
 const MODKEYS = new Set(['Shift', 'Control', 'Alt', 'Meta', 'AltGraph', 'CapsLock', 'Fn', 'FnLock', 'OS']);
 const ACTIVATES = 'button,a[href],summary,select,[role=button],[role=link],[role=menuitem],[role=menuitemcheckbox],[role=menuitemradio],[role=tab],[role=checkbox],[role=switch],[role=option]';
 const ARROWS = 'input[type=range],[role=slider],[role=radio],[role=tab],[role=option],[role=menuitem],[role=menuitemradio],[role=menuitemcheckbox],select,[role=listbox],[role=grid],[role=tree]';
-const TEXTUAL = 'textarea,select,[role=textbox],[role=searchbox],[role=combobox]';
-
-export const editable = el => !!el && (el.isContentEditable || /^(TEXTAREA|SELECT)$/.test(el.tagName) || !!el.matches?.(TEXTUAL)
-  || (el.tagName === 'INPUT' && !/^(button|submit|reset|checkbox|radio|range|color|file|image)$/i.test(el.type)));
+export {editable};
 
 /** The element that really took the key: composedPath()[0], then through open shadow roots' focus. */
 export function originOf(e) {
@@ -169,7 +167,8 @@ export function createKeys({dev = false, window: win = globalThis, layers = null
     const origin = originOf(e), sig = canonOf(e, env);
     // in the field a key focused, Escape clears a typed input first; the next one (or the first, when it is empty) leaves
     // the field for where the key was pressed (or blurs it), so the page's letter keys work again
-    if (e.key === 'Escape' && away && away[0] === origin) {
+    // (a binding for Escape that holds in the field goes first)
+    if (e.key === 'Escape' && away && away[0] === origin && !eligible(e, origin).some(b => parsed(b).some(p => p.chords[0].canon === sig))) {
       const [to, from] = away;
       e.preventDefault();
       if (to.value && to.localName === 'input') return void (to.value = '', to.dispatchEvent(new win.Event('input', {bubbles: true})));

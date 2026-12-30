@@ -106,7 +106,7 @@ export function makeMenu(win, Popover) {
         this.setAttribute('aria-label', i18n.text(this, tr => tr('Menu'), 'x3'));
       }
     }
-    connectedCallback() { super.connectedCallback(); this.setAttribute('role', 'menu'); this.shadowRoot.querySelector('.grip').setAttribute('role', 'menuitem'); } // a menu owns items: its sheet's Close is one
+    connectedCallback() { super.connectedCallback(); this.setAttribute('role', 'menu'); }
     /** Enabled, visible items of this menu (not those of a submenu). */
     get items() { return [...this.querySelectorAll(ITEM)]; }
 

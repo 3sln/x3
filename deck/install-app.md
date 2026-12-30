@@ -25,13 +25,15 @@ app.offer();
 
 `offer()` asks in a bottom sheet on a phone and a dialog on a desktop. **Show me how** turns the same sheet into the steps. It asks once, ever: after that, or where the app can't be installed, or while another dialog is open, it shows nothing. So you can call it after every save. It resolves `'accepted'`, `'dismissed'`, `'shown'` (the steps) or `'unavailable'`.
 
-To leave the offer in the page instead, `app.card(element)` puts a card there until someone presses **Not now** or was asked by `offer()`. It returns a function that removes the card.
+To leave the offer in the page instead, `app.card(element)` puts a card there until someone presses **Not now** or was asked by `offer()`. It returns a function that removes the card. Put it last on the page, so that nothing moves when it comes or goes. `app.card(element, {quiet: true})` is a plainer form, a title, one line and two buttons under a rule, for a page whose main button is something else.
 
 ## Options
 
 - `name` and `icon` (a URL): default to the page's `application-name` (else its title) and its touch icon.
 - `reasons`: two or three short reasons, strings or cells.
-- `note`: a line under the steps, for what people must know first.
+- `note`: a line under the steps, for what people must know.
+- `before`: what has to come first where the installed app starts empty. See below.
+- `aliases`: other words that find the command, such as `['offline', 'home screen']`.
 
 ## State
 
@@ -70,8 +72,23 @@ The browser can say the app is installable before your code runs. Keep that even
 ## When to offer it
 
 - Offer after something worked, not on arrival.
-- On an iPhone or iPad, offer it **before** people enter data. An app on the Home Screen has storage of its own there, so it opens empty. If there is data already, use `note` to say how to bring it along: "Make a backup first, then restore it in the installed app."
+- Where the installed app starts empty, offer it **before** people enter data. If there is data already, use `before`.
 - Give your manifest an `id`, `description`, `screenshots` and a maskable icon. Browsers use them in their install dialogs.
+
+## Where the app starts empty
+
+An app on the Home Screen of an iPhone or iPad, and one that Safari put in a Mac's Dock, has storage of its own, so it opens without the data from the browser. `app.apart` is true there. If people have data already, let them save a copy before they see the steps:
+
+```js
+installApp.install(ui, {before: {
+  text: 'The installed app starts empty. Save a copy of your notes first, then open it there.',
+  label: 'Save a copy',
+  run: () => exportNotes(),
+  done: copySaved,   // a cell; without it, the steps come once `run` is done
+}});
+```
+
+It stands alone until it is done, then the steps follow. Other browsers don't show it.
 
 ## Accessibility
 

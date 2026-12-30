@@ -65,6 +65,36 @@ describe('shell: badges', () => {
   });
 });
 
+describe('shell: the app\'s own controls in the header', () => {
+  it('`header` draws beside "⋯", on every page, and cleans up', async () => {
+    const p = await page({html: '<x3-shell><main>x</main></x3-shell>', width: 390});
+    let gone = 0;
+    const sh = installShell(p.ui, {header: el => { const b = p.doc.createElement('button'); b.id = 'sync'; b.className = 'x3-quiet'; b.textContent = 'S'; el.append(b); return () => { gone++; b.remove(); }; }});
+    const one = sh.page({title: 'One', actions: [{label: 'A', run() {}}]});
+    expect(await until(() => p.$('#sync') && p.$('.x3-shell-actions')?.checkVisibility())).to.equal(true);
+    const s = p.$('#sync'), a = p.r(s), more = p.r('.x3-shell-actions');
+    expect(s.closest('.x3-shell-end')).to.not.equal(null);
+    expect(a.right).to.be.at.most(more.left + 1);
+    expect(Math.abs((a.top + a.bottom) - (more.top + more.bottom)) / 2).to.be.at.most(1);
+    one.dispose();
+    sh.page({title: 'Two'});
+    await sleep(60);
+    expect(p.$('#sync'), 'the same one').to.equal(s);
+    expect(s.checkVisibility()).to.equal(true);
+    p.$('x3-shell').remove();
+    await sleep(60);
+    expect(gone).to.equal(1);
+  });
+});
+
+describe('shell: a page\'s stylesheet that states the layers', () => {
+  it('install writes no <style> then, and one otherwise', async () => {
+    const own = await page({head: '<style id="own">@layer x3.norm, x3.tokens, x3.base; b{color:red}</style>'}), not = await page();
+    expect(own.$$('style').length).to.equal(1);
+    expect(not.$$('style').length).to.be.at.least(1);
+  });
+});
+
 describe('shell: what is there now', () => {
   it('"⋯" lists a named command only while its `when` holds, drops the separators beside it, and hides with nothing to list', async () => {
     const p = await page({html: '<x3-shell><main>x</main></x3-shell>', width: 390}), sh = installShell(p.ui), mine = cell(false);

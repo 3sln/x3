@@ -263,7 +263,7 @@ export function createKeymap(ui, {storage, timers, tabDigits, dodo = null, toast
       f.append(ed);
       d.append(f);
       const shown = ui.dialog(d).show({presentation: 'auto'});
-      if (d.querySelector(':scope > .x3-grip')) { // a sheet: the grip pins above the search row (it is the way to close)
+      if (d.querySelector(':scope > .x3-grip')) { // a sheet: the grip pins above the search row
         d.firstChild.style.cssText = 'position:sticky;inset-block-start:0;z-index:1;margin:0 -1rem -1.25rem;background:var(--x3-surface-float)';
         f.style.setProperty('--x3km-pin', '1.5rem'); // the grip's 44 px box reaches under the field row (the row is above it)
         f.style.setProperty('--x3km-pad', 'var(--x3-space-1)');
