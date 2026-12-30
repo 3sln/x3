@@ -88,7 +88,7 @@ installApp.install(ui, {before: {
 }});
 ```
 
-It stands alone until it is done, then the steps follow. Other browsers don't show it.
+It stands alone until it is done, then the steps follow. `text`, `label` and `done` can be cells: the open dialog follows them, and a `done` that has no value yet counts as not done. Other browsers don't show it.
 
 ## Accessibility
 

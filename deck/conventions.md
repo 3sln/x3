@@ -33,7 +33,7 @@ Use `<button>`, `<a>`, `<input>`, `<dialog>` and `[popover]` directly, and add o
 ```
 - Text: `.x3-link` for a standalone link, `.x3-prose` for long-form text, `.x3-sr-only` for text only screen readers read.
 - A button's words wrap when it would be wider than its box; in a table cell they stay on one line. Still keep them to one to three words.
-- An icon-only button is a role class, an `aria-label` and one icon.
+- An icon-only button is a role class, an `aria-label` and one icon. It is square; set `inline-size` with `block-size` for another size.
 
 ## State and settings
 

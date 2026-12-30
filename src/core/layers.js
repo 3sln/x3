@@ -128,11 +128,14 @@ export function createLayers(doc) {
     isSurface: {value: node => pushed.some(p => p.surface && inside(p, node))},
     /**
      * Register a layer x3 itself opens. `container` is the element that is actually in the top layer when it
-     * differs from `el`. A pushed popover or dialog counts only while open.
+     * differs from `el`. A pushed popover or dialog counts only while open. `opening`: it is about to open (`beforetoggle`), so
+     * nobody is told yet: a listener that opened something now would fail. Push it again once it is open.
      */
-    push: {value(el, {modal = false, passive = false, container = el, surface = false} = {}) {
+    push: {value(el, {modal = false, passive = false, container = el, surface = false, opening = false} = {}) {
+      const i = opening ? pushed.findIndex(p => p.el === el) : -1;
+      if (i >= 0) pushed.splice(i, 1);
       if (!pushed.some(p => p.el === el)) pushed.push({el, container, modal, passive, surface, seq: ++counter});
-      refresh();
+      opening || refresh();
     }},
     remove: {value(el) {
       const i = pushed.findIndex(p => p.el === el);

@@ -58,9 +58,10 @@ export const POPOVER_CSS = `
 :host(:state(sheet))::backdrop{background:linear-gradient(var(--x3-surface-float),var(--x3-surface-float)) bottom/100% var(--x3-keyboard-inset) no-repeat var(--x3-scrim);opacity:0;transition:opacity var(--x3-duration-3),overlay var(--x3-duration-3) allow-discrete,display var(--x3-duration-3) allow-discrete;}
 :host(:state(sheet):popover-open)::backdrop{opacity:1}
 @starting-style{:host(:state(sheet):popover-open)::backdrop{opacity:0}}
-:host(:state(sheet)) .grip::before{inset-block-start:0;margin-block-start:6px}
 :host(:state(sheet)) .grip{display:flow-root;inline-size:calc(100% + 2 * var(--x3-space-2));margin:calc(-1 * var(--x3-space-2)) calc(-1 * var(--x3-space-2)) -1.25rem;padding:0 0 1.25rem;background:none;text-align:start;}
 .head{display:none}
+.end{display:none}
+:host(:state(sheet)) .end{display:block;position:absolute;inset-block-end:0;inline-size:1px;block-size:1px;padding:0;overflow:hidden;clip-path:inset(50%)}
 :host(:state(sheet)) .head:not(:empty){display:block;margin-block-end:var(--x3-space-2);padding:var(--x3-space-2) var(--x3-space-4);
   font-size:var(--x3-text-sm);color:var(--x3-fg-muted);font-weight:var(--x3-weight-strong);}
 @media (forced-colors:active){
@@ -81,7 +82,8 @@ export function makePopover(win) {
       try { this.#int = this.attachInternals(); } catch { /* old engine */ }
       const root = this.attachShadow({mode: 'open'});
       // the grip is the sheet's whole top: edge, handle and title all drag it
-      root.innerHTML = '<div class="surface" part="surface"><div class="grip x3-grip" part="grip" aria-hidden="true"><span class="head" part="head"></span></div><slot></slot></div>';
+      root.innerHTML = '<div class="surface" part="surface"><div class="grip x3-grip" part="grip" aria-hidden="true"><span class="head" part="head"></span></div><slot></slot></div><button class="end" type="button" tabindex="-1"></button>'; // the button: unseen, at the end of a sheet, for a screen reader without an Escape key
+      root.lastChild.addEventListener('click', () => this.hide());
       this.addEventListener('beforetoggle', e => this.#before(e));
       this.addEventListener('keydown', this.#esc);
       this.addEventListener('toggle', e => this.#toggled(e));
@@ -93,6 +95,8 @@ export function makePopover(win) {
       const label = this.getAttribute('label');
       // the sheet's title, unless the content brings a heading of its own
       this.shadowRoot.querySelector('.head').textContent = this.#pres === 'sheet' && !this.querySelector('h1,h2,h3,h4,h5,h6,[role=heading]') ? label || '' : '';
+      const end = this.shadowRoot.querySelector('.end'), ui = uiOf(this);
+      if (ui) end.textContent = ui.i18n.text(this, t => t('Close'), 'x3');
       if (label) this.setAttribute('aria-label', label);
     }
 
@@ -178,7 +182,10 @@ export function makePopover(win) {
       const doc = this.ownerDocument, had = deepActive(doc);
       this.#restore = (!had || had === doc.body) && this.anchor?.focus ? this.anchor : had; // Safari does not focus a pressed button: it goes back to that
       doc.addEventListener('keydown', this.#esc, true); // from now on: Escape in the moment before the focus has moved in is this one's too
-      if (this.#light) uiOf(this)?.layers.light(this, this.anchor);
+      const layers = uiOf(this)?.layers;
+      // a layer from this moment, not from the `toggle` task: a Back or an Escape in between is its own. A sheet pauses the page's keys, manual or not
+      if (this.#light) layers?.light(this, this.anchor);
+      layers?.push(this, {passive: !this.#light && this.#pres !== 'sheet', surface: this.hasAttribute('surface'), opening: true});
     }
 
     #toggled(e) {
@@ -186,7 +193,7 @@ export function makePopover(win) {
       // the document lost its window (a removed iframe) before this queued event ran: let go, open nothing, tell no one
       if (!win) { this.#close(); return; }
       if (e.newState === 'open') {
-        ui?.layers.push(this, {passive: !this.#light && this.#pres !== 'sheet', surface: this.hasAttribute('surface')}); // a sheet pauses the page's keys, manual or not
+        ui?.layers.push(this, {passive: !this.#light && this.#pres !== 'sheet', surface: this.hasAttribute('surface')}); // open now: tells who listens
         if (this.#light && win.CloseWatcher) (this.#cw = new win.CloseWatcher()).onclose = () => this.hide(); // Android Back, as for a native auto popover
         if (this.#pres !== 'sheet' && this.anchor) {
           this.#stop = place.track(this, this.anchor, {

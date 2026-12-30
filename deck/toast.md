@@ -88,7 +88,7 @@ Update when the state changes, not on every step of a progress count: each updat
 
 ## Gotchas
 
-- A press on a toast leaves the focus, and a phone's keyboard, in the text someone is writing.
+- A press on a toast's buttons leaves the focus where it is. While someone is writing, so does a press on its words, and a phone's keyboard stays up.
 - While a toast shows, **F6** moves focus to its action, or to the ✕ when it has none (a passing toast gets its ✕ then, and waits while it has focus); Escape there dismisses it. **Mod+Z** (outside text fields) runs the newest Undo, also when its toast is behind another. Shift+Tab from the front toast reaches the controls above the list. A new toast never covers one that has focus: the list opens instead. When the toast goes, focus returns to where it was before it entered the toast.
 - While a modal is open, toasts show inside it so they stay clickable. Over a bottom sheet they show at the top of the screen, clear of the sheet's buttons.
 - App chrome such as the [nook](./?c=%2Fnook.md) can move toasts beside it on narrow screens, so Undo appears under the thumb that just acted. To place them under a view's own header, install with `anchor: () => element`.

@@ -260,8 +260,9 @@ function createToasts(ui, {anchor} = {}) {
       queueMicrotask(clocks); // once focus has moved
     });
     clearAll.addEventListener('click', clear);
-    // a press on a toast leaves the focus in the text being written (and a phone's keyboard up)
-    on('mousedown', e => { if (editable(deepActive(doc))) e.preventDefault(); });
+    // a press on a toast's buttons leaves the focus where it is (Safari would give it to nothing); one on its words too while
+    // a text is being written (a phone's keyboard stays up), else they can be selected
+    on('mousedown', e => { if (!e.target.closest('.msg') || editable(deepActive(doc))) e.preventDefault(); });
     // a finger's swipe: one way takes the front toast (in the open list, the one under it), the other all of them
     if (ui.mq('(any-pointer:coarse)')) import('./swipe.js').then(m => {
       if (!disposed) stopSwipe = m.swipe(ui, list, {clear, hold: on => { swiping = on; clocks(); },

@@ -18,7 +18,7 @@ const R = '.x3-primary,.x3-secondary,.x3-quiet,.x3-danger,.x3-ghost', RP = R + '
 
 // CSS comments, kept out of the shipped string:
 //  Safari drops list semantics: add role=list where it matters (or use .x3-prose)
-//  text-wrap:pretty: never where one writes, nor in WebKit (`-apple-system-body` is its own), which can crash on such a paragraph.
+//  text-wrap:pretty: never where one writes (nor where one could: a text whose contenteditable goes on and off must not break its lines elsewhere), nor in WebKit (`-apple-system-body` is its own), which can crash on such a paragraph.
 //  Keep the UA centring of native overlays (no-JS pages): "*{margin:0}" would pin them to (0,0).
 const NORM = `@layer x3.norm{
   *,::before,::after,::backdrop{box-sizing:border-box;margin:0;padding:0;border:0 solid;}
@@ -28,7 +28,7 @@ const NORM = `@layer x3.norm{
   body{min-block-size:100dvh;-webkit-font-smoothing:antialiased;}
   hr{block-size:0;color:inherit;border-top-width:1px;}
   h1,h2,h3,h4,h5,h6{font-size:inherit;font-weight:inherit;text-wrap:balance;}
-  @supports not (font:-apple-system-body){p:read-only{text-wrap:pretty;}}
+  @supports not (font:-apple-system-body){p:read-only:not([contenteditable],[contenteditable] *){text-wrap:pretty;}}
   a{color:inherit;text-decoration:inherit;}
   b,strong{font-weight:var(--x3-weight-strong);}
   code,kbd,samp,pre{font-family:var(--x3-font-mono);font-size:1em;}
@@ -56,7 +56,7 @@ const NORM = `@layer x3.norm{
 //   .x3-plain: the lightest role, plain muted text (no ground, no box) that underlines on hover; its ::after keeps the hit area.
 //   Role classes reset the UA button's border, block padding and font themselves, so they look the same in a shadow root without the norm sheet.
 //   Words break onto a second line only where the button would be wider than its container (large text on a phone); not in a table's cell.
-//   Icon-only = labelled + a lone icon; a rule cannot see bare text beside the icon, so the width is a minimum. Unlabelled icon buttons stay text-shaped (and fail review).
+//   Icon-only = labelled + a lone icon; a rule cannot see bare text beside the icon, so what is in it is the minimum width; an app that sets a size gets it. Unlabelled icon buttons stay text-shaped (and fail review).
 //   Busy (aria-busy=true on a role class): dimmed with a progress cursor, still focusable; nothing moves; a dashed border in forced colours.
 //   Role colours go through --x3-role-fg, so a role class on <a> keeps its colour (!important) against an app's element rule such as a{color}.
 //   Forced colors: the one primary action keeps a filled system-colour face; the other roles are outlined.
@@ -126,7 +126,7 @@ const BUTTONS = sq => base(`:where(${RP}){position:relative;display:inline-flex;
   a:where(${RP}){color:var(--x3-role-fg)!important}
   :where(.x3-plain){padding:0 .25em;font:inherit;}
   ${hover(':where(.x3-primary:hover:not(:disabled)){background-color:var(--x3-accent-hover);background-image:none;}:where(.x3-quiet,.x3-plain):where(:hover){--x3-role-fg:var(--x3-fg);}:where(.x3-plain:hover){text-decoration:underline;}', sq)}
-  :where(:is(${R})[aria-label]:has(>x3-icon:only-child,>svg.x3-icon:only-child)){inline-size:fit-content;min-inline-size:var(--x3-control-h);padding:0 .5rem;}
+  :where(:is(${R})[aria-label]:has(>x3-icon:only-child,>svg.x3-icon:only-child)){inline-size:var(--x3-control-h);min-inline-size:fit-content;padding:0 .25rem;}
   :where(td,th) :where(${RP}){white-space:nowrap;}
   :where(.x3-round){border-radius:var(--x3-radius-full);}
   :where(:is(${R})[aria-pressed=true]){background-color:var(--x3-accent-soft);--x3-role-fg:var(--x3-accent-soft-ink);--x3-icon-fill:currentColor;}
@@ -237,7 +237,7 @@ export const surfaces = /* @__PURE__ */ sheet(() => SURFACES());
 const GRIP = () => base(`:where(.x3-grip){display:none;min-block-size:2.75rem;margin:-1rem -1rem -1.25rem;touch-action:none;cursor:grab;inline-size:calc(100% + 2rem);padding:0 0 1.25rem;border:0;background:none;}
   :where(dialog[data-presentation=sheet]>.x3-grip){display:flow-root;}
   :where(dialog[data-presentation=sheet]>.x3-grip+*) :where(h1,h2):first-child,:where(dialog[data-presentation=sheet]>.x3-grip+:is(h1,h2)){margin:0;font-size:var(--x3-text-sm);font-weight:var(--x3-weight-strong);color:var(--x3-fg-muted);}
-  :where(.x3-grip)::before{content:"";display:block;inline-size:2.25rem;block-size:4px;border-radius:2px;background:var(--x3-line-strong);margin:0 auto;position:relative;inset-block-start:-.25rem;}
+  :where(.x3-grip)::before{content:"";display:block;inline-size:2.25rem;block-size:4px;border-radius:2px;background:var(--x3-line-strong);margin:6px auto 0;}
   @media (forced-colors:active){:where(.x3-grip)::before{background:CanvasText;}}`);
 export const grip = /* @__PURE__ */ sheet(() => GRIP());
 const ICONS = () => base(`:where(svg.x3-icon,x3-icon:not(:defined)){display:inline-block;inline-size:var(--x3-icon-size,1.25em);block-size:var(--x3-icon-size,1.25em);

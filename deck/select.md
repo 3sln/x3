@@ -59,7 +59,7 @@ The row keeps its role, check mark and keyboard behaviour. Give every option a `
 
 ## Styling
 
-Size it with `inline-size` or `--x3-field-inline-size` (shared with the [adaptive fields](./?c=%2Fadaptive-fields.md), so a panel can give all its fields one width). Without either, it is as wide as its longest label, so it never resizes when the value changes. Style its insides through parts such as `trigger`, `row` and `check`:
+Size it with `inline-size` or `--x3-field-inline-size` (shared with the [adaptive fields](./?c=%2Fadaptive-fields.md), so a panel can give all its fields one width). Without either, it is as wide as its longest label, so it never resizes when the value changes. It is never wider than its container. Style its insides through parts such as `trigger`, `row` and `check`:
 
 ```css
 x3-select::part(trigger) { border-radius: var(--x3-radius-full); }

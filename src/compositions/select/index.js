@@ -19,7 +19,8 @@ import {hover} from '../../core/tokens.js';
 
 export const SELECT_CSS = `
 :host{display:inline-block;vertical-align:middle;max-inline-size:100%;min-inline-size:0;contain:inline-size; /* a long value never widens the control: it shrinks into a grid or flex cell and the value truncates */
-  inline-size:var(--x3-field-inline-size,calc(var(--x3-select-ch,8) * 1ch + var(--x3-control-px) * 1.5 + var(--x3-space-2) + 1.25rem + 2px))} /* the shared field width, else room for the longest label, so the control never resizes as the value changes */
+  --w:var(--x3-field-inline-size,calc(var(--x3-select-ch,8) * 1ch + var(--x3-control-px) * 1.5 + var(--x3-space-2) + 1.25rem + 2px));
+  inline-size:min(100%,var(--w));contain-intrinsic-inline-size:var(--w)} /* the shared field width, else room for the longest label, so the control never resizes as the value changes; a percentage, so an auto grid track may be narrower than that */
 :host([hidden]){display:none}
 .trigger{box-sizing:border-box;display:flex;min-inline-size:0;align-items:center;gap:var(--x3-space-2);inline-size:100%;min-block-size:var(--x3-control-h);
   padding:0 calc(var(--x3-control-px) * .75);border:1px solid var(--x3sel-line,var(--x3-line-strong));border-radius:var(--x3-radius-control);

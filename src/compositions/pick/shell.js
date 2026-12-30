@@ -20,7 +20,8 @@ export const PICK_CSS = `
 dialog:not([data-presentation=sheet]){position:fixed;inset:max(8vh,1rem) 0 auto;margin:0 auto;padding:0;inline-size:min(40rem,calc(100vw - 2rem));max-block-size:min(34rem,calc(100dvh - var(--x3-keyboard-inset) - max(8vh,1rem) - 1rem))}
 dialog[data-presentation=sheet]{padding:0;max-block-size:min(85dvh,calc(100dvh - var(--x3-keyboard-inset) - 3rem));min-block-size:min(var(--x3pick-keep,0px),calc(100dvh - var(--x3-keyboard-inset) - 3rem))}
 dialog[open]{display:flex;flex-direction:column;overflow:hidden}
-dialog>.x3-grip{margin:0 0 -1.25rem}
+dialog>.x3-grip{margin:0 0 -1.25rem;inline-size:100%}
+dialog:not([data-presentation=sheet])>.x3-sr-only{display:none}
 @media (max-height:32rem){dialog[data-presentation=sheet]{max-block-size:min(85dvh,calc(100dvh - var(--x3-keyboard-inset) - .5rem))}dialog[data-presentation=sheet] .x3-grip{display:none}}
 .shell{display:flex;flex-direction:column;min-block-size:0;flex:1 1 auto}
 .inline .shell{background:var(--x3-surface-float);border-radius:var(--x3-radius-float);box-shadow:0 0 0 1px var(--x3-line);overflow:hidden}
@@ -121,7 +122,8 @@ export function createPick(ui, options, sheet, live) {
   const status = h('div', {class: 'x3-sr-only', role: 'status', 'aria-live': 'polite', 'aria-atomic': 'true'});
   const why = h('div', {class: 'why', role: 'alert', id: `${listId}-why`, hidden: ''}), ttl = h('span', {class: 'ftl'}), formBox = h('div', {class: 'form'});
   const shell = h('div', {class: 'shell'}, h('div', {class: 'bar'}, icon('search'), crumb, input), why, list, formBox, status);
-  const dlg = inline ? null : h('dialog', {}, shell);
+  const end = h('button', {class: 'x3-sr-only', type: 'button', tabindex: '-1', 'data-close': ''}); // unseen, at the end of a sheet: a screen reader without an Escape key closes with it
+  const dlg = inline ? null : h('dialog', {}, shell, end);
   const box = dlg ? null : h('div', {class: 'inline'}, shell);
   if (box && o.collapsible) { box.setAttribute('data-c', ''); input.addEventListener('focus', () => srcs || query()); }
   root.append(dlg ?? box);
@@ -564,6 +566,7 @@ export function createPick(ui, options, sheet, live) {
     labels();
     list.setAttribute('aria-label', T(o.label ?? (tr => tr('Results'))));
     dlg?.setAttribute('aria-label', T(o.label ?? (tr => tr('Search'))));
+    end.textContent = T(t => t('Close'));
     if (srcs && (inline || dlg.open)) paint();
     if (step) ttl.textContent = T(step.title);
   }

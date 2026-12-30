@@ -6,7 +6,7 @@
 // `closedby` (a small fallback where it does not), a layers entry, and a promise that settles
 // with `returnValue`. `<form method="dialog">`, `autofocus` and `returnValue` stay native.
 import {uiOf} from './popover.js';
-import {focusTo, byKey} from './focus.js';
+import {focusTo, byKey, pressedIn} from './focus.js';
 
 /** The dialog API for one package: `dialog(el, opts)`, and `confirm(opts)` and `acknowledge(id, opts)` (loaded on first use). */
 export function createDialogs(ui) {
@@ -50,6 +50,7 @@ export function createDialogs(ui) {
         // drag areas, the light-dismiss fallback and following a change need no first paint: they load on first use, outside core
         import('./dialog-sheet.js').then(m => { if (g === gen && dlg.open) off = m.enhance(ui, dlg, dress, legacy, o); });
         dlg.returnValue = '';
+        const from = doc.activeElement === doc.body ? pressedIn(win) : null; // nothing had the focus (a pressed button in Safari): it goes back to that
         dlg.showModal();
         // the browser's own focus may ring after a press (it carries the ring of what had focus): focus it again, our way
         const a = dlg.getRootNode().activeElement;
@@ -64,6 +65,7 @@ export function createDialogs(ui) {
             dlg.removeEventListener('close', done);
             pending = settle = null; // only the latest open listens: a reopen settles the earlier one first
             e && onClose();
+            if (e && from?.isConnected && (doc.activeElement === doc.body || dlg.contains(dlg.getRootNode().activeElement))) focusTo(from, {preventScroll: true});
             resolve(dlg.returnValue);
           };
           settle = done;

@@ -38,7 +38,9 @@ export function chart(el, spec, {tableLabel} = {}) {
     const had = focused()?.dataset.i; // a point that had focus keeps it through a new render
     s = resolve(spec);
     f = formats(s, localeOf(el));
-    el.innerHTML = chartHtml(s, {locale: localeOf(el), tableLabel: tableLabel ?? i18n.text(el, tr => tr('Show data'), 'x3'), points: true, still: drawn});
+    // the places go in through the CSSOM: a strict content policy refuses `style` attributes (quotes in the texts are escaped, so only ours match)
+    el.innerHTML = chartHtml(s, {locale: localeOf(el), tableLabel: tableLabel ?? i18n.text(el, tr => tr('Show data'), 'x3'), points: true, still: drawn}).replaceAll(' style="', ' data-place="');
+    for (const n of el.querySelectorAll('[data-place]')) { n.style.cssText = n.dataset.place; n.removeAttribute('data-place'); }
     drawn = true;
     at = -1;
     box = el.querySelector('figure') && 'showPopover' in el ? doc.createElement('div') : null; // a readout where popovers exist

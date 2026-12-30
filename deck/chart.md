@@ -85,7 +85,7 @@ ssr.chart({kind: 'bar', label: 'Spend per month', summary: 'Highest in November:
   y: {style: 'currency', currency: 'USD'}, series: [{label: 'Spend', values: spend}]}, {locale: 'en'});
 ```
 
-The markers and labels are placed with inline styles, so a page whose content security policy blocks style attributes needs `style-src-attr` to allow them.
+`chart()` works under a content security policy that blocks style attributes. The markup of `ssr.chart` places its markers and labels with them, so there the policy needs `style-src-attr` to allow them.
 
 ## Tokens
 

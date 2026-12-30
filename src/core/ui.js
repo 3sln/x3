@@ -36,7 +36,7 @@ function ensureOrder(doc, nonce) {
   if (doc.querySelector('style[data-x3-order]')) return;
   // the app's own stylesheet states it (under a content policy that refuses a <style>): nothing to write
   const states = s => { try { return [...s.cssRules].slice(0, 9).some(r => r.nameList?.includes('x3.base')); } catch { return false; } }; // another origin's
-  if ([...doc.styleSheets].some(states)) return;
+  if ([...doc.styleSheets, ...doc.adoptedStyleSheets ?? []].some(states)) return;
   const style = doc.createElement('style');
   style.setAttribute('data-x3-order', '');
   if (nonce) style.nonce = nonce;

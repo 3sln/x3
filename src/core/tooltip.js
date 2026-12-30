@@ -108,7 +108,12 @@ export function startTooltips(ui) {
     keydown: e => {
       // Cancel pending tips too. Block the browser's close request only if a visible tip was dismissed.
       // One that a key's focus brought in an open popover or dialog leaves the Escape to that: it was not asked for.
-      if (e.key === 'Escape' && hide(viaFocus && ui.layers.contains(current))) { e.preventDefault(); e.stopPropagation(); }
+      // Nor does the tooltip of what is behind an open layer take it (the button whose menu just opened).
+      if (e.key !== 'Escape' || !current) return void (e.key === 'Escape' && hide());
+      const top = ui.layers.all.findLast(l => l.modal || !l.passive)?.container;
+      let n = top && current;
+      while (n && n !== top) n = n.parentNode || n.host;
+      if (hide(top && !n || viaFocus && ui.layers.contains(current))) { e.preventDefault(); e.stopPropagation(); }
     },
     scroll: hide,
     // per-event pointerType: an iPad with a trackpad gets tooltips, a finger never does. Move too: sliding along a rail away from the tooltip crosses no element

@@ -38,7 +38,7 @@ describe('one look per job: key hints, sheet handles and sheet titles', () => {
     const grip = p.shadowRoot.querySelector('.grip'), sf = p.shadowRoot.querySelector('.surface');
     const h = getComputedStyle(grip, '::before');
     expect(h.content).to.equal('""');
-    expect(parseFloat(h.top || '0'), 'not pulled above the grip').to.be.at.least(0);
+    expect(parseFloat(h.top) || 0, 'not pulled above the grip').to.be.at.least(0);
     expect(parseFloat(h.marginBlockStart), 'clear of the surface edge').to.be.above(0);
     expect(grip.getBoundingClientRect().top).to.be.at.least(sf.getBoundingClientRect().top - 0.5);
     const head = getComputedStyle(p.shadowRoot.querySelector('.head'));

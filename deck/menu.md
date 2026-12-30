@@ -75,4 +75,4 @@ For list rows with a quiet "⋯" button as well, use [List rows](./?c=%2Frow-men
 - Several buttons can share one menu through `popovertarget`; fill it for the right row in the button's click handler, before it opens.
 - A press outside an open menu only closes it; the thing under the press is not activated.
 - Prefer [undo](./?c=%2Ftoast.md) to a confirmation after a destructive item.
-- On a phone the sheet's grip is for fingers only. Escape, Android Back and a press outside close the menu for everyone.
+- On a phone the sheet's grip is for fingers only. Escape, Android Back and a press outside close the menu, and a screen reader finds a **Close** after the last item. It isn't visible.

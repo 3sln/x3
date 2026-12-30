@@ -277,7 +277,8 @@ describe('chart: server-rendered, no script', () => {
     const el = doc.createElement('div');
     el.innerHTML = ssr.chart(REQUESTS);
     const c = chart(el, REQUESTS);
-    const strip = h => h.replace(/<div class="x3-chart-pts"[^]*?<\/div>|<div class="x3-chart-readout"[^>]*><\/div>/g, '');
+    // (the client sets the places through the CSSOM, which writes them with spaces)
+    const strip = h => h.replace(/ style="([^"]*)"/g, (_, s) => ` style="${s.replace(/([:;]) /g, '$1').replace(/;$/, '')}"`).replace(/<div class="x3-chart-pts"[^]*?<\/div>|<div class="x3-chart-readout"[^>]*><\/div>/g, '');
     expect(strip(el.innerHTML)).to.equal(ssr.chart(REQUESTS).replace(/<(line|rect|path)([^>]*)\/>/g, '<$1$2></$1>'));
     c.dispose();
   });

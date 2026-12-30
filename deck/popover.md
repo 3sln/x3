@@ -52,5 +52,5 @@ Open it with `popover.show(place)` while the text (an input, a textarea or an ed
 ## Gotchas
 
 - A press on your own floating chrome (a toolbar, a drawer) closes open popovers. Mark that chrome `data-x3-keep-open` to let it work while a menu is open. On a popover itself, the same attribute keeps it open on outside presses, for a sheet holding unsaved input.
-- A popover has no close button, and its sheet's grip is for fingers only: keys and screen readers don't meet it. Put a **Done** in a panel that people fill in. A one-step panel like a filter applies its changes at once, with no Apply button.
+- A popover has no visible close button, and its sheet's grip is for fingers only. A screen reader finds an unseen **Close** at the end of a sheet. Put a **Done** in a panel that people fill in. A one-step panel like a filter applies its changes at once, with no Apply button.
 - Native `popover="auto"` elements of your own still light-dismiss on presses inside x3's surfaces; use `<x3-popover>` instead.

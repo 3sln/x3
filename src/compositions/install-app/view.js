@@ -138,7 +138,7 @@ const WORDS = {
   dock: t => t('Choose “Add to Dock”'),
 };
 const read = v => String((isCell(v) ? v.getValue() : v) ?? '');
-const truthy = v => !!(isCell(v) ? v.getValue() : v);
+const truthy = v => !!(isCell(v) ? v.hasValue?.() !== false && v.getValue() : v); // a cell still without a value is no yes
 const nameOf = (doc, o) => read(o.name) || doc.querySelector('meta[name=application-name]')?.content || doc.title;
 const iconOf = (doc, o) => o.icon ?? (doc.querySelector('link[rel~=apple-touch-icon]') ?? doc.querySelector('link[rel~=icon]'))?.href;
 const el = (doc, tag, props = {}, ...kids) => { const n = Object.assign(doc.createElement(tag), props); n.append(...kids.filter(Boolean)); return n; };
@@ -238,6 +238,9 @@ export async function open(ui, d, options, ask = false) {
   doc.body.append(dlg);
   // installed meanwhile, or the browser took its event back: nothing left to offer
   const offs = [ui.i18n.watch(dlg, label), d.state.onDirty(() => { if (!/ready|manual/.test(d.state.getValue())) shut(); })];
+  // the app's words and its yes may come, or change, while this is open
+  for (const c of [options.name, options.note, before?.text, before?.label, ...options.reasons ?? []]) if (isCell(c)) offs.push(c.onDirty(label));
+  if (first && isCell(before.done)) offs.push(before.done.onDirty(() => { if (need.hasAttribute('data-now') && truthy(before.done)) stage('steps'); }));
   label(); at(0);
   if (ask) stage('ask'); else next();
   try { await ui.dialog(dlg).show(); } finally {

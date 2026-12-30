@@ -5204,6 +5204,13 @@ go-ahead.
   any order, `ui.layers.back()` (D698); `motion` and choosing the current destination again are in the cards. Not done: a history bridge for the
   preferences' groups. Tests: `views`. Learnt: Firefox's ResizeObserver does not report an element that is removed (the tooltip watches
   the tree too), and a new iframe there takes no focus after one was removed that had it, until its window is focused (tests).
+- [x] **P5.135 Plume's and donki's faults on 0.4.0.** From `FEEDBACK.md` (2026-12-30). The handle of a dialog's sheet was cut off (0.4.0's grip); an unseen Close
+  in menu, popover, select and pick sheets (D699); a popover is a layer from `beforetoggle` on, so `ui.layers.back()` and Escape reach it at once, also under
+  its button's tooltip; the focus goes back to a pressed button after a dialog, and stays put at a press on a toast (Safari); an icon-only button takes the
+  size an app sets; `<x3-select>` keeps to an `auto` grid track; `pretty` nowhere one could write; the install steps follow the cells of `before`; the layer
+  statement in a constructed sheet counts; `chart()` writes no `style` attributes (`ssr.chart` still does). Tests: `small-faults`. Learnt: a dialog that
+  fades out keeps the focus inside it for a while when nothing had it before; `change` must not be told in `beforetoggle`, since a listener that shows a
+  popover then fails in Firefox. The nook's hint, loaded late, checks that its handle is still there.
 - [!] **P6.1 — storia** (SSR, publisher themes, player). Needs maintainer.
 
 - [!] **P6.2 — tomo** (tab bar + nook "More" cell, player). Needs maintainer.
@@ -8848,6 +8855,12 @@ Not ours to fix here; file or note, never edit the sibling repo.
 ### D698 — P5.134: views are grid items; one step back in the layers
 
 **Decision**: `<x3-views>` and its track are grids, so each view has the element's height and a percentage in it works. A view's margins no longer collapse with what is around the element. A changed inner element lets the outer one go first, since both remember the page's scroll position. `ui.layers.back()` does what Escape or a phone's Back would do to the top layer; the history itself stays the app's.
+
+### D699 — P5.135: an unseen Close at the end of a sheet
+
+**Decision**: Goes with D691. donki asked for a visible Close or Cancel at the foot of menu and picker sheets, for touch screen readers. They get one that only a screen reader meets, after the content: people who see the sheet have the grip, the scrim and Back, and a visible row in every menu would be one more thing on screen. Dialogs' sheets keep the rule that the app gives them a button.
+
+- [ ] **Signed off** (@raystubbs)
 
 ### D337 — P5.52: the nook sits under modals with the page (maintainer's final rule: no re-hosting into the top layer …
 **Decision**: the nook sits under modals with the page (maintainer's final rule: no re-hosting into the top layer or a dialog, inert behind the scrim, own surface keys dead while a modal is open, `overLayers` keys still work). **Why not done:** it removes the nook scope's `layer` mode (P5.42), which the guide's practice nook, the nook scope tests and `nook.scope(..., {layer})` build on; it needs a decision on the guide (practice items would need another host) before it is safe. **Observed today:** a modal with a nook scope re-hosts the overlay into the dialog and the handle is placed against the dialog's box; a plain modal hides the handle (nook off).

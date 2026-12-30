@@ -81,7 +81,7 @@ Core's sheets, in the order they cascade (`SHEETS`):
 
 ## A strict content policy
 
-With `style-src 'self'` the browser refuses the `<style>` in which `install()` writes the order of its layers. State it as the first rule of your own stylesheet, and `install()` leaves it out:
+With `style-src 'self'` the browser refuses the `<style>` in which `install()` writes the order of its layers. State it as the first rule of your own stylesheet (a constructed one counts if it is adopted before `install()`), and `install()` leaves it out:
 
 ```css
 @layer x3.norm, x3.tokens, x3.base;
