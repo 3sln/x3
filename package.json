@@ -1,6 +1,6 @@
 {
   "name": "@3sln/x3",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "type": "module",
   "description": "Design system, styling runtime and custom elements for 3sln apps.",
   "license": "MIT",
@@ -25,6 +25,7 @@
     "./theme": "./src/theme/index.js",
     "./theme/apps/*": "./src/theme/apps/*.js",
     "./owned-input": "./src/core/owned-input.js",
+    "./early-keys": "./src/core/early-keys.js",
     "./roving-grid": "./src/core/roving-grid.js",
     "./row-menu": "./src/core/row-menu.js",
     "./overlay": "./src/internal/overlay.js",
@@ -36,6 +37,7 @@
     "./adaptive-fields/fast": "./src/compositions/adaptive-fields/fast.js",
     "./pick": "./src/compositions/pick/index.js",
     "./command-palette": "./src/compositions/command-palette/index.js",
+    "./command-palette/check": "./src/compositions/command-palette/check.js",
     "./app-search": "./src/compositions/app-search/index.js",
     "./app-search/engines": "./src/compositions/app-search/engines.js",
     "./keymap": "./src/compositions/keymap/index.js",
@@ -52,6 +54,9 @@
     "./table": "./src/compositions/table/index.js",
     "./status": "./src/compositions/status/index.js",
     "./chart": "./src/compositions/chart/index.js",
+    "./install-app": "./src/compositions/install-app/index.js",
+    "./views": "./src/compositions/views/index.js",
+    "./zoom": "./src/compositions/zoom/index.js",
     "./shell": "./src/compositions/shell/index.js",
     "./package.json": "./package.json"
   },

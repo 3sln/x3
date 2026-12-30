@@ -61,7 +61,18 @@ The shell lays itself out by its own width (a container query), never by the dev
 | 40rem to 64rem | A rail at the start edge, icon over label |
 | 64rem and wider | A sidebar at the start edge, label beside icon |
 
-Inside a nook frame, the last item is "More", which opens the nook's menu (everything the app can do) also while the nook is off. The shell fills the window's height by default (`min-block-size: 100dvh`); give it another size in your CSS to put it in a panel.
+Inside a nook frame, the last item is "More", which opens the nook's menu (everything the app can do) also while the nook is off, without the quick items then. The shell fills the window's height by default (`min-block-size: 100dvh`); give it another size in your CSS to put it in a panel.
+
+### The app's name
+
+Put a `.x3-shell-brand` in the shell to show which app this is: the rail shows its icon or image, the sidebar the words in its `<span>` too. The bottom bar has no room for it.
+
+```html
+<x3-shell label="Sections">
+  <a class="x3-shell-brand" href="/"><img src="/mark.svg" alt="" width="28" height="28"><span>Acme</span></a>
+  <main>…the page…</main>
+</x3-shell>
+```
 
 ### Page width
 
@@ -99,17 +110,33 @@ The page's markup does not change between the two; switching moves the actions a
 
 ## Page actions
 
-`sh.page({title, back, actions})` declares the page now shown and returns `{update(patch), dispose()}`. The newest page is the current one; disposing it brings back the one before.
+`sh.page({title, back, actions, nav})` declares the page now shown and returns `{update(patch), dispose()}`. The newest page is the current one; disposing it brings back the one before.
 
 | Option | |
 |---|---|
 | `title` | The page's `h1`, a string or a cell. It also names the actions' group in the nook. |
 | `back` | An href, or a function, for the header's Back. Without it there is no Back. |
-| `actions` | [`fillMenu`](./?c=%2Fmenu.md) items (`label`, `icon`, `description`, `danger`, `disabled`, `items` for a submenu, `run`), `'-'`, and command names. |
+| `actions` | [`fillMenu`](./?c=%2Fmenu.md) items (`label`, `icon`, `description`, `danger`, `disabled`, `items` for a submenu, `run`), `'-'`, and command names. A command with `params` is asked for them. |
+| `nav` | `false` sets the navigation aside while the page shows, for a task that wants the whole screen, such as a study session. Give such a page a `back`. To do it on phones only, pass `false` there and `page.update({nav})` when the width changes. |
 
-A command you name keeps its own group and `when` in the nook; in "⋯" it shows with its label, icon, shortcut and availability.
+A command you name keeps its own group and `when` in the nook; in "⋯" it shows with its label, icon and shortcut, and only while its `when` holds. "⋯" hides when there is nothing to list.
 
 With no shell (an app that draws its own header), read the same driver: `sh.current` is a cell of the current page, `sh.inNook` a cell that holds while the actions are the nook's, `sh.items()` the actions as menu items, and `sh.open(anchor)` opens them as a menu.
+
+## Moving between pages
+
+Put the pages in [`<x3-views>`](./?c=%2Fviews.md) inside `main` to animate the change. Use `motion="fade"` between destinations, and the default slide where one page leads deeper:
+
+```html
+<x3-shell label="Sections"><main>
+  <x3-views selected="inbox" motion="fade">
+    <section slot="inbox">…</section>
+    <section slot="today">…</section>
+  </x3-views>
+</main></x3-shell>
+```
+
+Each page keeps its scroll position. Two pages are laid out while the change runs, so leave it out where pages are very long.
 
 ## Tabs inside a page
 
@@ -142,6 +169,8 @@ ssr.head({shell: true}) + ssr.shell({
   actions: [{label: 'Mark all read', form: 'read'}, '-', {label: 'Empty folder', danger: true, form: 'empty'}],
 });
 ```
+
+`brand` takes the brand element as HTML.
 
 The words (`skip`, `backLabel`, `more`, `moreActions`) default to English; pass the page's own. When the page later calls `install()` and the shell's install, `<x3-shell>` takes the links over as soon as destinations are registered, and the page's actions once a page is declared.
 

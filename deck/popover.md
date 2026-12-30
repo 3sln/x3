@@ -25,9 +25,29 @@ From code: `popover.show(anchor)` (an element or a point `{x, y}`), `hide()` and
 - `label`: its accessible name and the title of its sheet.
 - `placement`: `side[-align]`, default `bottom-start` ([Place and layers](./?c=%2Fplace-layers.md)). It flips to fit.
 - `presentation`: `auto` (a sheet on narrow screens), `popover` or `sheet`.
+- `beside`: a card beside a text that someone is writing in, such as a note on a word. See below.
 - `popover="manual"`: stays open until you hide it, and does not block app keys.
 
 Style it through the `surface` part and the `:state(sheet)` custom state.
+
+## A card beside a text
+
+With `beside`, the popover never takes the focus from the field that has it:
+
+```html
+<x3-popover id="note" beside label="Spelling">
+  <p>Did you mean “their”?</p>
+  <button>Use it</button> <button>Skip</button>
+</x3-popover>
+```
+
+- Typing goes on in the text while the card is open.
+- Tab goes into the card. Tab past its last control, or Shift+Tab before its first, returns to the text.
+- A letter typed while a button of the card has the focus goes into the text. Space and Enter press the button.
+- Escape closes it, and the focus is in the text.
+- It stays a popover on a narrow screen, unless you set `presentation="sheet"`.
+
+Open it with `popover.show(place)` while the text (an input, a textarea or an editable element) has the focus.
 
 ## Gotchas
 

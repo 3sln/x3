@@ -3,7 +3,7 @@
 // undefined}`; the adaptive fields (`@3sln/x3/adaptive-fields`) add each type's controls and register app types here
 // (`fl.type(name, def)`), so `ui.prefs` validates with them.
 //
-//   field = {id, label, type, default?, optional?, readOnly?, description?, options?, search?, min?, max?, step?, format?, control?}
+//   field = {id, label, type, default?, optional?, readOnly?, description?, hint?, options?, search?, min?, max?, step?, format?, control?}
 //
 // A number or range with a `step` takes only `min` (else 0) plus whole steps. Text takes `minLength`, `maxLength` (in
 // code points), `pattern` (a regular expression it must contain a match of, as in JSON Schema) and `kind` ('email', 'uri',
@@ -13,7 +13,8 @@
 // A choice's `search(text, {signal}) -> options | Promise<options>` finds options in a set too large to list (any
 // value it returns is valid); `options` are then the known ones, for labels.
 //
-// `label`, `description`, `options`, `min`, `max` and `default` may be cells (the Cell protocol). `resolved(field)`
+// `hint` is what a typed step says under its field while it is empty of results ("Name your deck").
+// `label`, `description`, `hint`, `options`, `min`, `max` and `default` may be cells (the Cell protocol). `resolved(field)`
 // reads `min` and `max` now, for code that needs numbers.
 import {isCell, ready} from '../internal/cells.js';
 
@@ -103,7 +104,7 @@ export function parse(type, field, text) {
   return v === undefined || validate(type, field, v) ? undefined : v;
 }
 
-const STATE = ['label', 'description', 'options', 'min', 'max'];
+const STATE = ['label', 'description', 'hint', 'options', 'min', 'max'];
 /** The field with its `min` and `max` read now (a slider over a media position has a cell for `max`). */
 export const resolved = f => (isCell(f?.min) || isCell(f?.max) ? {...f, min: read(f.min), max: read(f.max)} : f);
 

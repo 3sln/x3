@@ -36,7 +36,7 @@ export function nookPreferences(ui, {fields: fl, keymap}) {
     ? t('A small dot, a large round button, or none. With none, open the nook with {keys}, or press and hold near where it sits.', {keys: keys.getValue()})
     : t('A small dot, a large round button, or none. With none, press and hold near where it sits to open the nook.')), 'x3.nook')], (k, s) => s);
   const list = [
-    {id: 'enabled', type: 'toggle', label: group, description: C('Show the nook, a small handle at the edge of the screen'), when: optional}, // `nook.toggle` (below) flips it, only while the app lets people turn the nook off
+    {id: 'enabled', type: 'toggle', label: C('Minimal interface (the nook)'), description: C('One launcher at the edge of the screen in place of the navigation and the page actions'), when: optional}, // `nook.toggle` (below) flips it, only while the app lets people turn the nook off
     {id: 'portrait', type: 'choice', label: C('Position, portrait'), description: C('Where the nook sits while the screen is taller than wide'), options: spots('portrait')},
     {id: 'landscape', type: 'choice', label: C('Position, landscape'), description: C('Where the nook sits while the screen is wider than tall'), options: spots('landscape')},
     {id: 'handle', type: 'choice', label: C('Handle'), description: howTo, options: opts([['small', 'Small'], ['large', 'Large'], ['hidden', 'Hidden']])},
@@ -57,7 +57,7 @@ export function nookPreferences(ui, {fields: fl, keymap}) {
   }
   const off = preferences.define(now);
   // turning the nook on or off is a command (and so a shortcut to bind) only where the nook can be turned off
-  // its label says what it does now; no description (the preference's "Show the nook…" would contradict "Turn the nook off");
+  // its label says what it does now; no description (the preference's "One launcher…" would contradict "Turn the nook off");
   // "classic navigation" (the app's own menus while the nook is off) finds it, in the page's language
   let reg = null;
   const sync = (again = false) => {

@@ -62,7 +62,7 @@ function createFields(ui) {
 
   // A text-ish input that commits on change (blur, Enter). A value it cannot take is marked invalid and says why (a polite alert
   // beside it, named by aria-errormessage). Escape drops a draft: back to the stored value, and consumed; with no
-  // draft it passes on.
+  // draft, or in a dialog's form (Escape cancels that as a whole), it passes on.
   let uid = 0;
   const whys = new WeakMap();
   const invalid = (el, reason, at = el) => {
@@ -88,7 +88,7 @@ function createFields(ui) {
     follow(signal, [cell], () => own.set(stored()));
     el.addEventListener('keydown', e => {
       if (e.key !== 'Escape' || (el.value === stored() && el.getAttribute('aria-invalid') !== 'true')) return;
-      e.preventDefault(); e.stopPropagation();
+      if (!el.closest('dialog form')) { e.preventDefault(); e.stopPropagation(); }
       own.revert();
       invalid(el, null);
       el.removeAttribute('aria-invalid');
@@ -142,7 +142,7 @@ function createFields(ui) {
   const HINT = {color: tr => tr('Type a color such as #1a2b3c'), number: tr => tr('Type a number')};
   const typed = (f, {cell, set, title = read(f.label)}) => ({
     title, placeholder: read(f.label), value: String(read(cell) ?? ''), inputMode: f.type === 'number' ? 'decimal' : undefined,
-    empty: () => P(HINT[f.type] ?? (tr => tr('Type the new value'))),
+    empty: () => String(read(f.hint) ?? P(HINT[f.type] ?? (tr => tr('Type the new value')))),
     sources: [],
     enter: text => { const v = api.parse(f, text); return v === undefined ? {why: api.reason(f, text)} : done(set)(v); },
   });

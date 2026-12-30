@@ -91,9 +91,10 @@ export function bubble(nook, ui, {label, go, paused = () => false, placement = (
   return {pop, line, close, on, pause, place: end};
 }
 
-/** The first-run banner (the frame calls this when the nook is up, not yet found, and the hint is on); `own` is the app's text. */
-export function hint(nook, ui, own) {
-  if (!nook.handle || nook.prefs.hinted || !ui.doc.defaultView) return; // loaded late: the document may have lost its window
+/** The first-run banner (the frame calls this when the nook is up, not yet found, and the hint is on); `own` is the app's text. `turned`: the note
+ * for a nook just turned on, which a person who found it before sees too. */
+export function hint(nook, ui, own, turned = false) {
+  if (!nook.handle || (nook.prefs.hinted && !turned) || !ui.doc.defaultView) return; // loaded late: the document may have lost its window
   const T = (s, p) => nook.t(s, p), touch = ui.env().touch, root = nook.root;
   // a surface the person opened: found (the frame stores it); the tour: it waits, hidden, until the tour marks it found
   let tour = false;
@@ -108,7 +109,7 @@ export function hint(nook, ui, own) {
     if (b.line.textContent !== s) b.line.textContent = s;
   };
   b.on(nook, 'x3-nook-open', e => (e.detail?.view === 'tour' ? b.pause(tour = true) : b.close(false)));
-  b.on(nook, 'x3-nook-change', () => nook.prefs.hinted && b.close(false)); // found
+  b.on(nook, 'x3-nook-change', () => nook.prefs.hinted && !turned && b.close(false)); // found
   for (const t of [ui.bindings, ui.commands]) b.on(t, t === ui.bindings ? 'change' : 'registry', say);
   say();
   b.place();

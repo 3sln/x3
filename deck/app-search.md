@@ -48,7 +48,15 @@ search.provide({id: 'store', label: 'Store', minQuery: 2,
 - `keys`: the shortcut that focuses or opens it, default `Mod+K`.
 - `sources="a,b"`: only these sources.
 
-Picking a source row fires a bubbling `x3-pick` event with `{source, doc, row}`, then calls the source's `open`. Without the element, `search.open(text)` opens the same search as a dialog.
+Picking a source row fires a bubbling `x3-pick` event with `{source, doc, row}`, then calls the source's `open`.
+
+## Without the element
+
+An app with no search field on the page opens the same search as a dialog: `search.open(text)`, or give it a shortcut of its own:
+
+```js
+const search = appSearch.install(ui, {keys: 'Mod+K'});
+```
 
 ## Engines
 
@@ -62,5 +70,5 @@ search.configure({engine: hybrid([lexical(), semantic({embed})])});
 
 ## Gotchas
 
-- `Mod+K` has one owner: a mounted `<x3-app-search>` takes it before the [command palette](./?c=%2Fcommand-palette.md), which takes it before the [nook](./?c=%2Fnook.md). The palette keeps `Mod+Shift+P`.
+- `Mod+K` has one owner: a mounted `<x3-app-search>`, or the search's own `keys`, takes it before the [command palette](./?c=%2Fcommand-palette.md), which takes it before the [nook](./?c=%2Fnook.md). The palette keeps `Mod+Shift+P`.
 - On a touch phone the inline field opens its results as a sheet above the keyboard.

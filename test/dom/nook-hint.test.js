@@ -342,3 +342,27 @@ describe('nook first-run banner: where it is', () => {
     expect(path.fill).to.not.equal('none');
   });
 });
+
+describe('nook turned on: the note', () => {
+  const NOTE = 'Navigation and page actions are in here now. To get them back, turn the nook off in its options.';
+  it('says where things went and the way back, to a person who found the nook before too; not for a nook that starts on', async () => {
+    const p = await page();
+    p.f.remove();
+    p.f = p.doc.createElement('x3-nook-frame');
+    p.f.setAttribute('app', 'turn');
+    p.doc.body.append(p.f);
+    await frames(3);
+    p.f.setPref({hinted: true});
+    await executeServerCommand('mouse', {type: 'click', x: 60, y: 60}); // someone is using the page
+    p.ui.prefs.set('nook.enabled', true);
+    expect(await until(() => p.hint()?.querySelector('p').textContent === NOTE)).to.equal(true);
+    p.f.open('menu');
+    expect(await until(() => gone(p)), 'opened: it goes').to.equal(true);
+    p.f.close();
+    p.f.remove();
+    p.doc.body.append(p.f);
+    await sleep(250);
+    expect(p.hint(), 'on from the start').to.equal(null);
+    p.ui.prefs.set('nook.enabled', undefined);
+  });
+});

@@ -228,7 +228,7 @@ function build(nook, ui) {
     if (s.type === 'toggle') b.setAttribute('aria-pressed', String(!!s.value)); else b.removeAttribute('aria-pressed');
   }
   function paint() {
-    const q = nook.quick(), gs = groups();
+    const q = nook.mode.getValue() === 'on' ? nook.quick() : [], gs = groups(); // off, the page shows its own actions
     const next = JSON.stringify([q.map(key), gs.map(g => [g.label, g.items.map(key)])]);
     if (next !== sig) {
       const on = root.activeElement, held = on?.classList?.contains('tile') && pop.contains(on) ? [on.dataset.name, qr.contains(on)] : null; // a rebuild keeps keyboard focus on the same tile

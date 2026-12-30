@@ -21,13 +21,19 @@ import {focusTo} from '../../core/focus.js';
 export {lexical} from './lexical.js';
 
 /**
- * The search for `ui`: `{provide, configure, sources, refresh, pick, open, engine, css, dispose}`. Options: {engine}.
+ * The search for `ui`: `{provide, configure, sources, refresh, pick, open, engine, css, dispose}`. Options: {engine, keys}.
+ * `keys` (a string or a list, such as `'Mod+K'`) opens the search dialog, for an app with no `<x3-app-search>` on the page.
  * The preferences (`ui.prefs`) are a source from the start (id `preferences`; providing another with that id replaces it).
  */
 export function install(ui, options = {}) {
   return single('app-search', ui, options, () => {
-    const s = createSearch(ui);
+    const s = createSearch(ui), {keys} = options;
     s.configure(options);
+    if (keys?.length) {
+      const C = f => ui.i18n.cell(ui.doc.documentElement, f, 'x3'), end = s.dispose;
+      const off = turn(ui, {name: 'appSearch.open', label: C(tr => tr('Search')), icon: 'search', group: C(tr => tr('App')), keys, allowInEditable: true, listed: false, run: () => { s.open(); }});
+      s.dispose = () => { off(); end(); };
+    }
     return s;
   }, define);
 }

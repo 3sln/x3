@@ -7,7 +7,7 @@ slug: principles
 
 # Principles
 
-3sln apps are minimal: as little interface as possible, with nothing a person needs taken away. Each rule below is one you can check on a screen; the details are in the other design cards.
+3sln apps are minimal: as little interface as possible, with nothing a person needs taken away. Each rule below is one you can check on a screen; the details are in the other design cards. When agents design the screen, [UX design for agents](./?c=%2Fux-design-for-agents.md) says how to check that the rules held.
 
 1. **The content is the hero.** The book, the card, the manuscript gets the space. Chrome is quiet: muted icons, no decoration, one accent. Check a screen with `filter: grayscale(1)`: it should still read.
 2. **Every element earns its place.** If removing something loses nothing a person needs, remove it. No status line that doesn't change what they do next, no disabled "coming soon", no permanent UI for something done once: ask once with `ui.acknowledge` ([Dialog](./?c=%2Fdialog.md)).

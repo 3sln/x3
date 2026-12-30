@@ -80,7 +80,7 @@ const PAGE = () => base(`:where(:root){accent-color:var(--x3-accent-graphic);scr
   :where(.x3-lock){overflow:hidden;}
   :where(.x3-lock.x3-bar){scrollbar-gutter:stable;}`);
 export const page = /* @__PURE__ */ sheet(() => PAGE());
-const STATES = () => base(`::selection{background:var(--x3-accent-soft);color:var(--x3-accent-soft-ink);}
+const STATES = () => base(`::selection{background:var(--x3-selection);color:var(--x3-fg);}
   @media (forced-colors:active){:where([aria-pressed=true],[aria-current]:not([aria-current=false]),[aria-checked=true]:not([role=switch]),[aria-selected=true]){
     forced-color-adjust:none!important;background:Highlight!important;color:HighlightText!important;}}`);
 export const states = /* @__PURE__ */ sheet(() => STATES());

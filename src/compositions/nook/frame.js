@@ -149,7 +149,7 @@ function build(win, ui, D) {
     static observedAttributes = ['app', 'default', 'always', 'hand', 'blocked-portrait', 'blocked-landscape', 'swipe-zone', 'hint'];
     #blocked = null; #int; #ov; #root; #handle; #prefs = null; #offs = []; #provide = null; #key = ''; #vp = null;
     #state = cell({mode: 'off', suspended: false, handle: false, prefs: {}, position: null});
-    #susp = false; #ix = new Set(); #layers = []; #wired = new Map(); #surf = new Map(); #gen = 0; #idle = null; #hint = null; #says = 0; #tap = null;
+    #susp = false; #ix = new Set(); #layers = []; #wired = new Map(); #surf = new Map(); #gen = 0; #idle = null; #hint = null; #says = 0; #tap = null; #turned = false;
 
     constructor() {
       super();
@@ -526,9 +526,13 @@ function build(win, ui, D) {
       if (kind === 'small' && live && !this.#tap) { const g = this.#gen; this.#tap = import('./zone.js').then(m => (g === this.#gen && this.isConnected ? m.tap(this, ui) : null)); }
       live && ui.mq('(hover:hover)') ? this.#idleOn() : this.#idleOff();
       ui.overlayInset(shown && kind === 'large' && edgeOf(spot) === 'bottom' ? RESERVE : null);
+      const hints = () => this.handle && this.tutorial === 'off' && (this.getAttribute('hint') ?? (D?.hint && D.hint !== 'off' ? 'auto' : 'off')) === 'auto';
+      // turned on while the app was in use: a note at the handle says where things went and the way back, found or not
+      // (from a settings dialog it waits for the dialog to close)
+      if (mode === 'off') this.#turned = !!this.#key; else if (win.navigator.userActivation?.hasBeenActive === false) this.#turned = false; /* a stored choice that arrived late */ else if (this.#turned && this.handle) { this.#turned = false; if (hints() && kind !== 'hidden') this.#hint = import('./hint.js').then(m => this.isConnected && m.hint(this, ui, T('Navigation and page actions are in here now. To get them back, turn the nook off in its options.'), true)); }
       // first run in this app, when the app asked for it (`hint`): one calm hint beside the nook (lazy, never again once shown)
       if (p.hinted || kind === 'hidden') this.#hint = null; // found (or reset since: then it may show again); never for a handle the person hid
-      else if (this.handle && this.tutorial === 'off' && !this.#hint && (this.getAttribute('hint') ?? (D?.hint && D.hint !== 'off' ? 'auto' : 'off')) === 'auto') this.#hint = import('./hint.js').then(m => this.isConnected && m.hint(this, ui, D?.hint?.text));
+      else if (!this.#hint && hints()) this.#hint = import('./hint.js').then(m => this.isConnected && m.hint(this, ui, D?.hint?.text));
       if (key === this.#key) return;
       // off, moved or suspended mid-interaction: nothing runs, and surfaces close (nook's own dialogs stay)
       if (this.#key) { this.#abort(); for (const s of this.#surf.values()) if (!s.modal) s.close(); }

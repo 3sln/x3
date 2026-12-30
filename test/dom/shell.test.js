@@ -65,6 +65,91 @@ describe('shell: badges', () => {
   });
 });
 
+describe('shell: what is there now', () => {
+  it('"⋯" lists a named command only while its `when` holds, drops the separators beside it, and hides with nothing to list', async () => {
+    const p = await page({html: '<x3-shell><main>x</main></x3-shell>', width: 390}), sh = installShell(p.ui), mine = cell(false);
+    p.ui.commands.register([{name: 'deck.makeMine', label: 'Make mine', when: mine, run() {}}, {name: 'deck.off', label: 'Share', disabled: true, run() {}}]);
+    const pg = sh.page({title: 'Deck', actions: ['deck.makeMine', '-', 'deck.off']});
+    expect(sh.items().map(i => i.label)).to.deep.equal(['Share']);
+    mine.setValue(true);
+    expect(sh.items().map(i => i.label ?? i)).to.deep.equal(['Make mine', '-', 'Share']);
+    mine.setValue(false);
+    pg.update({actions: ['deck.makeMine']});
+    const more = p.$('.x3-shell-actions');
+    expect(await until(() => more.hidden)).to.equal(true);
+    mine.setValue(true);
+    expect(await until(() => !more.hidden)).to.equal(true);
+  });
+
+  it('the destinations stay while a dialog is open', async () => {
+    const p = await page({html: '<x3-shell><main>x</main></x3-shell><dialog aria-label="d"><button>ok</button></dialog>'});
+    installShell(p.ui);
+    DESTS(p.ui);
+    const names = () => new Set(p.$$('nav a[data-name]').map(a => a.dataset.name)).size;
+    expect(await until(() => names() === 5)).to.equal(true);
+    p.ui.dialog(p.$('dialog')).show();
+    await sleep(80);
+    expect([names(), p.$$('nav a[aria-disabled]').length]).to.deep.equal([5, 0]);
+    p.$('dialog').close();
+  });
+});
+
+describe('shell: badges on a narrow phone', () => {
+  it('"99+" stays on one line with five destinations at 320 px', async () => {
+    const p = await page({html: '<x3-shell><main>x</main></x3-shell>', width: 320});
+    installShell(p.ui);
+    p.ui.commands.register(['a', 'b', 'c', 'd', 'e'].map(id => ({name: `go.${id}`, label: id, icon: 'home', href: `#${id}`, badge: 120, run() {}})));
+    expect(await until(() => p.$$('.x3-shell-badge').length >= 5)).to.equal(true);
+    for (const b of p.$$('nav > ul > li > a .x3-shell-badge')) expect(p.r(b).height).to.be.below(20);
+  });
+});
+
+describe('shell: the brand', () => {
+  it('sits over the top of the rail (its mark) and the sidebar (its name), clear of the destinations; the bar has none', async () => {
+    const p = await page({width: 1300, html: ['w390', 'w800', 'w1100'].map(id => `<div style="inline-size:${id.slice(1)}px;block-size:420px;overflow:auto"><x3-shell id="${id}" style="min-block-size:420px"><a class="x3-shell-brand" href="#home"><x3-icon key="star"></x3-icon><span>Acme</span></a><main>x</main></x3-shell></div>`).join('')});
+    installShell(p.ui);
+    made.push(DESTS(p.ui));
+    await until(() => p.$$('#w1100 nav a').length === 5);
+    expect(p.r('#w390 .x3-shell-brand').width, 'none in the bar').to.equal(0);
+    for (const id of ['w800', 'w1100']) {
+      const b = p.r(`#${id} > .x3-shell-brand`), nav = p.r(`#${id} > nav`);
+      expect(p.$(`#${id} > .x3-shell-brand`), 'not moved into main').to.not.equal(null);
+      expect([b.left >= nav.left, b.right <= nav.right + 1, b.top - nav.top], id).to.deep.equal([true, true, 0]);
+      expect(p.r(`#${id} nav a`).top, 'the destinations start below it').to.be.at.least(b.bottom - 1);
+    }
+    expect(p.r('#w800 .x3-shell-brand span').width, 'the rail shows the mark').to.be.at.most(1);
+    expect(p.r('#w1100 .x3-shell-brand span').width, 'the sidebar the name').to.be.above(20);
+  });
+});
+
+describe('shell: a page that sets the navigation aside', () => {
+  for (const width of [390, 1000]) {
+    it(`nav: false hides it at ${width} px, undocks at once, moves lost focus, and comes back with the page`, async () => {
+      const p = await page({html: '<x3-shell><main>x</main></x3-shell><x3-toasts style="position:fixed;padding-bottom:var(--x3-app-inset-bottom,0px)">t</x3-toasts>', width});
+      const sh = installShell(p.ui), errs = [];
+      p.win.addEventListener('error', e => errs.push(e.message));
+      made.push(DESTS(p.ui));
+      await until(() => p.$$('nav a').length === 5);
+      await sleep(60);
+      const inset = () => p.doc.documentElement.style.getPropertyValue('--x3-app-inset-bottom'), shown = () => p.r('x3-shell > nav').width > 0;
+      expect([shown(), !!inset()]).to.deep.equal([true, width === 390]);
+      p.$('nav a').focus();
+      const s = sh.page({title: 'Study', back: '#x', nav: false});
+      expect([shown(), inset()], 'at once').to.deep.equal([false, '']);
+      expect(p.doc.activeElement).to.equal(p.$('.x3-shell-head h1'));
+      expect(p.r('x3-shell > main').width, 'the page takes the room').to.equal(width);
+      await sleep(80);
+      s.update({nav: true});
+      expect([shown(), !!inset()]).to.deep.equal([true, width === 390]);
+      s.update({nav: false});
+      s.dispose();
+      expect(shown(), 'back when the page goes').to.equal(true);
+      await sleep(80);
+      expect(errs).to.deep.equal([]);
+    });
+  }
+});
+
 describe('shell: layout by its own width', () => {
   it('a 390 px shell is a bottom bar, an 800 px one a rail, a 1,100 px one a sidebar, all in one window', async () => {
     const p = await page({width: 1300, html: ['w390', 'w800', 'w1100'].map(id => `<div style="inline-size:${id.slice(1)}px;block-size:420px;overflow:auto"><x3-shell id="${id}" style="min-block-size:420px"><main><p>Content</p></main></x3-shell></div>`).join('')});
@@ -312,6 +397,31 @@ describe('shell: page actions', () => {
     // on again while nothing is open: back in the nook
     await p.f.setPref({enabled: true});
     expect(await until(() => pageNames(p.ui).length === 2 && p.$('.x3-shell-actions').hidden)).to.equal(true);
+  });
+
+  it('nook off: a command with params named by the page is asked for them from "⋯"', async () => {
+    const p = await nooked({on: false}), asked = [], got = [];
+    made.push(p.ui.commands.configure?.({ask: (name, meta) => asked.push([name, meta.source])}) ?? (() => {}));
+    made.push(p.ui.commands.register({name: 'deck.new', label: 'New deck', params: [{id: 'name', label: 'Name', type: 'text'}], run: v => got.push(v)}));
+    const pg = p.sh.page({title: 'Decks', actions: ['deck.new']});
+    made.push(() => pg.dispose());
+    p.$('.x3-shell-actions').click();
+    const item = () => p.$$('x3-menu [role=menuitem]').find(b => b.textContent.includes('New deck'));
+    expect(await until(item)).to.equal(true);
+    item().click();
+    expect(await until(() => asked.length)).to.equal(true);
+    expect(asked).to.deep.equal([['deck.new', 'control']]);
+    expect(got).to.deep.equal([]);
+  });
+
+  it('the nook\'s menu opened from "More" while the nook is off has no quick items', async () => {
+    const p = await nooked({on: false});
+    made.push(p.ui.commands.register({name: 'deck.quick', label: 'Quick one', icon: 'add', quick: 1, run() {}}));
+    await until(() => p.$('.x3-shell-menu button'));
+    await p.f.openMenu({anchor: p.$('.x3-shell-menu button')});
+    const menu = () => p.f.root.querySelector('x3-popover.menu');
+    expect(await until(() => menu()?.open && menu().querySelector('.groups .tile'))).to.equal(true);
+    expect(menu().querySelector('.qs').hidden).to.equal(true);
   });
 
   it('turning the nook on with "⋯" open closes the menu, and focus goes to the page\'s heading', async () => {

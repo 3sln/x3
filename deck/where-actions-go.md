@@ -26,7 +26,11 @@ Place each action by the ladder below, not by taste. The lower the level, the mo
 
 **Only what can be done now.** Render an action when it can be taken: ratings appear after the answer is revealed. A feature that doesn't exist yet has no control, not a disabled one.
 
-**Once, then never again.** Something a person accepts once (a privacy notice, terms) is `ui.acknowledge` the first time it matters ([Dialog](./?c=%2Fdialog.md)), never a permanent line of small print. A hint that only points the way, like the nook's first-run banner, is dismissable and then gone.
+**One way on a screen.** What a bar shows, its own ⋯ doesn't repeat, and "+" beside a list needs no "New…" in the list's menu. The same action twice is the first thing to remove.
+
+**Findable, then hidden.** Before taking a button away, make its action a [command](./?c=%2Fcommands.md) so the palette finds it. A feature that was hidden and is now on has one row that says so where it works.
+
+**Once, then never again.** Something a person accepts once (a privacy notice, terms) is `ui.acknowledge` the first time it matters ([Dialog](./?c=%2Fdialog.md)), never a permanent line of small print. The same goes for explanations and lists of keys: mark the fields that are required, not the ones that aren't. A hint that only points the way, like the nook's first-run banner, is dismissable and then gone.
 
 | Avoid | Do |
 |---|---|

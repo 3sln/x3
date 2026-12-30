@@ -53,7 +53,7 @@ ui.bindings.bind({id: 'list.next', keys: 'j', when: not(ui.flags.cell('nook.focu
 
 ## Options
 
-- **`hint`** (install option): the first-run banner beside the nook that says what it is, with a ✕. It shows until the nook is first opened. `'auto'` (default), `'off'`, or `{text}` for the app's own words.
+- **`hint`** (install option): the first-run banner beside the nook that says what it is, with a ✕. It shows until the nook is first opened. `'auto'` (default), `'off'`, or `{text}` for the app's own words. When someone turns the nook on, the banner says instead that navigation and page actions are in the nook now, and how to turn it off.
 - **The handle is the person's choice** (`nook.handle`, in the nook options and the preferences screen; the app does not set it): `'small'` (default), a small dot inside the safe area touching its edge (at a corner, where two safe edges meet), in a 44 px target; `'large'`, a round button clipped by the screen edge; `'hidden'`, nothing drawn, and the nook opens by a press and hold where it sits, its keys, holding Alt or the app's `openMenu`. While it is hidden the first-run banner does not show.
 - **`tutorial`** (install option) and the `tutorial` attribute: the nook tour (below).
 - **Spots.** The nook sits in a corner or at the middle of a long edge. It starts in the bottom corner on the `hand` side (`right` by default, or `left`), and people move it from there. It remembers one spot per orientation.

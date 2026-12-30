@@ -37,13 +37,16 @@ function driver(ui, {nook = null, nav = s => !!s.href} = {}) {
   const pages = [], current = cell(null), inNook = cell(false);
   let frame = null, offFrame = null, offCmds = null, bridged = null, ids = 0;
 
-  /** Page actions as menu items: an item as given, a command name as that command (gone or unlisted: left out). */
+  /**
+   * Page actions as menu items: an item as given, a command name as that command (gone, unlisted, or its `when` does not
+   * hold: left out, and a separator with nothing on one side goes too).
+   */
   const items = () => (current.getValue()?.actions ?? []).flatMap(a => {
     if (typeof a !== 'string' || a === '-') return [a];
     const s = ui.commands?.get(a);
-    return s?.listed ? [{label: s.label, icon: s.icon, description: s.description ?? undefined, disabled: !s.enabled, keys: s.keys[0],
-      run: e => ui.commands.invoke(a, undefined, {source: 'menu', event: e})}] : [];
-  });
+    return s?.listed && !s.contextual ? [{label: s.label, icon: s.icon, description: s.description ?? undefined, disabled: !s.enabled, keys: s.keys[0],
+      run: e => ui.commands.invoke(a, undefined, {source: 'control', event: e})}] : [];
+  }).filter((a, i, all) => a !== '-' || (i && all[i - 1] !== '-' && all.slice(i).some(x => x !== '-')));
 
   // while the nook is on, the page's own items are commands in a group of their own that holds here (it comes first); a
   // command the page names stays where its own group and `when` put it
@@ -78,8 +81,9 @@ function driver(ui, {nook = null, nav = s => !!s.href} = {}) {
 
   const d = {
     /**
-     * Declare the page now shown: `{title, back, actions}`. `title` is a string or a cell, `back` an href or a function,
-     * `actions` `fillMenu` items (with `description` and `danger`) and command names. Returns `{update(patch), dispose()}`:
+     * Declare the page now shown: `{title, back, actions, nav}`. `title` is a string or a cell, `back` an href or a function,
+     * `actions` `fillMenu` items (with `description` and `danger`) and command names; `nav: false` sets the navigation aside
+     * while the page shows. Returns `{update(patch), dispose()}`:
      * the newest live page is the current one, and disposing it brings back the one before.
      */
     page(options = {}) {
@@ -126,8 +130,8 @@ function define(win) {
       if (this.#frame) D.setFrame(this.#frame);
       const ac = new win.AbortController(), o = {signal: ac.signal};
       this.#offs.push(() => ac.abort());
-      const nav = () => this.#paintNav(ui, D), hd = () => this.#paintHead(D), mode = () => this.#paintMode(D);
-      if (ui.commands) for (const t of ['registry', 'change']) ui.commands.addEventListener(t, nav, o);
+      const nav = () => this.#paintNav(ui, D), hd = () => { this.#paintHead(D); this.#paintAside(D); }, mode = () => this.#paintMode(D);
+      if (ui.commands) for (const t of ['registry', 'change']) ui.commands.addEventListener(t, () => { nav(); this.#paintMore(D); }, o);
       this.#offs.push(D.current.onDirty(hd), D.inNook.onDirty(mode), ui.i18n.watch(this, () => { this.#sig = null; this.#labels(); nav(); }));
       // a destination runs its command (an app's router, else the link's own navigation); a modified click stays the browser's
       this.#nav.addEventListener('click', e => {
@@ -173,13 +177,13 @@ function define(win) {
       let main = $('main');
       if (!main) {
         main = doc.createElement('main');
-        main.append(...[...this.childNodes].filter(n => !(n.nodeType === 1 && n.matches('.x3-shell-skip,nav,.x3-shell-head'))));
+        main.append(...[...this.childNodes].filter(n => !(n.nodeType === 1 && n.matches('.x3-shell-skip,.x3-shell-brand,nav,.x3-shell-head'))));
         this.append(main);
       }
       if (!main.id) main.id = `x3-main-${++seq}`;
       if (!main.hasAttribute('tabindex')) main.tabIndex = -1;
       let nav = $('nav');
-      if (!nav) { nav = doc.createElement('nav'); nav.innerHTML = '<ul></ul>'; main.before(nav); }
+      if (!nav) { nav = doc.createElement('nav'); nav.innerHTML = '<ul></ul>'; (this.querySelector(':scope > .x3-shell-head') ?? main).before(nav); }
       nav.classList.add('x3-shell-nav');
       if (this.hasAttribute('label')) nav.setAttribute('aria-label', this.getAttribute('label'));
       if (!$('.x3-shell-skip')) this.insertAdjacentHTML('afterbegin', `<a class="x3-shell-skip" href="#${esc(main.id)}">Skip to content</a>`);
@@ -194,10 +198,10 @@ function define(win) {
       $('.x3-shell-actions')?.setAttribute('aria-label', T('More actions'));
     }
 
-    /** The destinations from the registry (none registered: the server's links stay). */
+    /** The destinations from the registry (none registered: the server's links stay), those a dialog suspends too: they are under its scrim. */
     #paintNav(ui, D) {
       if (!ui.commands) return;
-      const dests = ui.commands.list().filter(s => s.listed && s.label && D.nav(s)).sort((a, b) => b.priority - a.priority || a.order - b.order);
+      const dests = ui.commands.list({all: true}).filter(s => s.listed && s.label && D.nav(s)).sort((a, b) => b.priority - a.priority || a.order - b.order);
       if (!dests.length && !this.#own) return;
       const T = this.#T, menu = this.#frame && {label: T('More')};
       const sig = JSON.stringify([dests.map(s => [s.name, s.href, String(s.label), s.icon]), !!menu, T('More')]);
@@ -216,7 +220,7 @@ function define(win) {
           for (const el of a.querySelectorAll('.x3-shell-badge,.x3-sr-only')) el.remove();
           a.insertAdjacentHTML('beforeend', n);
         }
-        if (s && !s.enabled) a.setAttribute('aria-disabled', 'true'); else a.removeAttribute('aria-disabled');
+        if (s && !s.enabled && !s.suspended) a.setAttribute('aria-disabled', 'true'); else a.removeAttribute('aria-disabled');
       }
     }
 
@@ -242,11 +246,24 @@ function define(win) {
         if (want === 'a') b.href = p.back;
         b.hidden = !p.back;
       }
-      const more = h.querySelector('.x3-shell-actions');
-      if (more) {
-        more.removeAttribute('popovertarget'); // the client's menu takes over from a server-rendered one
-        more.hidden = !p.actions.length || D.inNook.getValue();
-      }
+      h.querySelector('.x3-shell-actions')?.removeAttribute('popovertarget'); // the client's menu takes over from a server-rendered one
+      this.#paintMore(D);
+    }
+
+    /** "⋯" shows while it has something to list (a named command comes and goes with its `when`). */
+    #paintMore(D) {
+      const more = this.#painted && this.#head.querySelector('.x3-shell-actions');
+      if (more) more.hidden = D.inNook.getValue() || !D.items().length;
+    }
+
+    /** `nav: false` on the page: the navigation goes, and the dock with it now (not in the resize observer, which would loop). */
+    #paintAside(D) {
+      const off = D.current.getValue()?.nav === false;
+      if (off === (this.getAttribute('data-nav') === 'off')) return;
+      const lost = off && this.#nav.contains(doc.activeElement);
+      if (off) this.setAttribute('data-nav', 'off'); else this.removeAttribute('data-nav');
+      this.#dock();
+      if (lost) focusTo(this.#head.querySelector('h1'), {quiet: true});
     }
 
     #paintMode(D) {

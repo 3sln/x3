@@ -68,12 +68,19 @@ export const CHECKS = [
   ['accent-soft-ink', '--x3-accent-soft-ink', ['--x3-accent-soft'], 'accentText', 'selected chips, rows'],
   ...Object.keys(STATUS).map(n => [`${n}-text`, `--x3-${n}-text`, [...SURF, `--x3-${n}-soft`], 'status', '']),
   ['danger-ink', '--x3-danger-ink', ['--x3-danger'], 'ink', 'destructive button label'],
+  ['selection', '--x3-fg', ['--x3-selection', '--x3-found'], 'fg', 'text on the selection and on what a search found'],
+  ['found-current', '--x3-fg', ['--x3-found-current'], 'muted', 'text on the found place the search is at'],
   ...['ok', 'high', 'over'].map(n => [`meter-${n}`, `--x3-meter-${n}`, ['--x3-surface-3'], 'graphic', 'meter fill']),
   ...[1, 2, 3].map(n => [`chart-${n}`, `--x3-chart-${n}`, SURF, 'graphic', 'chart series: lines, bars, markers']),
   ['chart-axis', '--x3-chart-axis', SURF, 'lineStrong', 'a chart\'s baseline and crosshair'],
 ];
 /** A chart's second series hue: teal, or magenta when the accent is within 60° of teal (D627). */
 export const chartHue = h => (Math.abs((((h - 195) % 360) + 540) % 360 - 180) < 60 ? 320 : 195);
+
+const apart = (a, b) => Math.abs((((a - b) % 360) + 540) % 360 - 180);
+/** The hue of selected text (blue) and of a found place (yellow), each kept 40° or more from the accent; danger is far from all of them. */
+export const selectionHue = h => [230, 175, 300].find(x => apart(h, x) >= 40);
+export const foundHue = h => [98, 140, 330].find(x => apart(h, x) >= 40);
 
 /** Accepts the full form {seeds, overrides, contrast, fixOverrides} or bare seeds {bg, accent} (+ {contrast} as 2nd arg). */
 export function normalize(input, opts = {}) {
@@ -196,6 +203,16 @@ export function deriveTheme(input, opts) {
   const danger = {l: 0.56, c: 0.19, h: STATUS.danger[0]};
   set('--x3-danger', minContrast(danger, [inkLight]) >= F.ink + MARGIN ? danger : solve([inkLight], {c: 0.19, h: STATUS.danger[0]}, F.ink + MARGIN, -1, danger.l).col);
   set('--x3-danger-ink', inkLight);
+  // marks in a text: a fill under --x3-fg, moved toward the ground until the text on it holds its floor
+  const inks = S.map(s => emitted({l: fgL, c: s.ch.fg, h: s.h}));
+  const mark = (k, l, c, h, floor) => {
+    let col = {l, c, h};
+    while (minContrast(emitted(col), inks) < floor + MARGIN && col.l > 0.05 && col.l < 0.99) col = {...col, l: col.l - dir * 0.01};
+    set(k, col);
+  };
+  mark('--x3-selection', dark ? 0.4 : 0.86, dark ? 0.075 : 0.065, selectionHue(acc.h), F.fg);
+  mark('--x3-found', dark ? 0.38 : 0.93, dark ? 0.06 : 0.09, foundHue(acc.h), F.fg);
+  mark('--x3-found-current', dark ? 0.5 : 0.84, dark ? 0.1 : 0.16, foundHue(acc.h), F.muted);
   // a meter's three regions (D608): good is the progress fill, near the limit the warning tone, at or past it the attention tone.
   // Written as references (W), so they follow the scope's own values and an override of the token they name; checked as values.
   const W = {'--x3-meter-ok': '--x3-accent-progress', '--x3-meter-high': '--x3-warning-text', '--x3-meter-over': '--x3-danger-text'};

@@ -178,6 +178,7 @@ export function createCommands({flags = null, bindings = null, fields = createSc
       return {
         label: String(s.label ?? name), arg: argText(d, args), group: String(s.group ?? tx('General')), when: d.when, whenLabel: s.whenLabel,
         enabled: availability(rec, {forKeys: true}, s).ok, priority: d.priority ?? 0, repeat: !!d.repeat,
+        inLayer: !!(d.overLayers || rec.layer || rec.element), // its plain letters work while a popover has the focus
         allowInEditable: !!d.allowInEditable, overrideControls: !!d.overrideControls,
       };
     },

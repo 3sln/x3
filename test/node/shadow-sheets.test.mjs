@@ -20,6 +20,7 @@ const ROOTS = {
   'compositions/select/index.js': ['norm', 'states', 'focus', 'fields', 'hidden'],
   'compositions/toast/index.js': ['norm'],
   'compositions/nook/frame.js': ['norm', 'states', 'focus', 'kbd', 'buttons', 'switches', 'fields', 'hidden', 'menu'],
+  'compositions/zoom/index.js': ['focus'],
   'compositions/toolbar/index.js': ['norm', 'states', 'focus', 'kbd', 'buttons', 'hidden', 'menu'],
   'compositions/table/index.js': ['norm', 'density', 'states', 'focus', 'buttons', 'fields', 'hidden', 'menu'],
   'compositions/tour/index.js': ['norm', 'focus', 'buttons', 'hidden'],

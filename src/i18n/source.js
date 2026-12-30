@@ -16,6 +16,7 @@ const select = tr.scope('select');
 const table = tr.scope('table');
 const tour = tr.scope('tour');
 const tutorial = tr.scope('tutorial');
+const install = tr.scope('install');
 
 export const source = {
   tour0: tour('Got it'),
@@ -40,6 +41,19 @@ export const source = {
   tutorial25: tutorial("Hold {alt} to see your quick items numbered. {keys} runs one without opening anything."),
   tutorial27: tutorial("Press {keys} to search every action in the app."),
   tutorial28: tutorial("Drag the nook to another spot, or choose Move nook in the nook options ({keys})."),
+  install0: install("Install app"),
+  install1: install("Install {app}", {app: ""}),
+  install2: install("Install"),
+  install3: install("Show me how"),
+  install4: install("Not now"),
+  install5: install("Tap the menu button"),
+  install6: install("Tap Share"),
+  install7: install("Scroll down and tap “Add to Home Screen”"),
+  install8: install("Tap “Install” or “Add app to Home screen”"),
+  install9: install("Tap Add"),
+  install10: install("Click Add"),
+  install11: install("Open the File menu"),
+  install12: install("Choose “Add to Dock”"),
   close: tr('Close'),
   cancel: tr('Cancel'),
   ok: tr('OK'),
@@ -70,7 +84,8 @@ export const source = {
   nook2: nook("Nook is off"),
   nook2f: nook("Nook is focused"),
   nook3: nook("Not while a dialog is open"),
-  nook4: nook("Show the nook, a small handle at the edge of the screen"),
+  nook4: nook("One launcher at the edge of the screen in place of the navigation and the page actions"),
+  nook4b: nook("Minimal interface (the nook)"),
   nook5: nook("Open menu"),
   nookMenuName: nook("Menu"),
   nookGroups: nook("Groups"),
@@ -132,6 +147,7 @@ export const source = {
   nookHint0: nook("This is nook. Tap to open."),
   nookHint1: nook("This is nook. Click or press {keys} to open."),
   nookHint2: nook("This is nook. Click to open."),
+  nookHint3: nook("Navigation and page actions are in here now. To get them back, turn the nook off in its options."),
   nookHandle0: nook("Handle"),
   nookHandle1: nook("A small dot, a large round button, or none. With none, open the nook with {keys}, or press and hold near where it sits."),
   nookHandle4: nook("A small dot, a large round button, or none. With none, press and hold near where it sits to open the nook."),

@@ -19,6 +19,8 @@ const toaster = toast.install(install(document));
 toaster.show('Deleted 3 items', {undo: () => restore()});
 ```
 
+Show none when the result is already in view: an item that was just added to the list says so itself. The same goes for "All done" boxes. Speak up for work that goes on, stopped, failed or left something out, and for what can be undone.
+
 ## Options
 
 `toaster.show(message, options)` returns a function that dismisses the toast.

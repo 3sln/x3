@@ -38,7 +38,7 @@ The markup can come from the server: `rowMenu()` works on the rows already in th
 ## Markup
 
 - `.x3-row` is the row: a flex line at least one touch target tall, with a hover tint. Put the primary action first (a link or a button); it fills the row. A `<tr>` keeps its table layout and gets only the "⋯" rules.
-- `.x3-row-text` limits a line of text to two lines, then cuts it with an ellipsis. Whole words move down before one is broken. Put it on any text people or files can make long (a shop's name, a file's name), once for the title and once for the detail under it. Opening the row shows the rest.
+- `.x3-row-text` keeps text on one line and cuts it with an ellipsis. Set `--x3-row-lines: 2` on the list where a second line is needed to tell two rows apart. Put it on any text people or files can make long (a shop's name, a file's name), once for the title and once for the detail under it. Opening the row shows the rest.
 - `.x3-row-more` is the "⋯" button, last in the row. Give it `.x3-quiet` and `.x3-round` for the quiet round look, and the `more` icon.
 
 ## `rowMenu(ui, list, menu, options)`

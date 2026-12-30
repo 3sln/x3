@@ -41,6 +41,20 @@ Both are optional.
 
 `<input>` of type `text`, `search`, `email`, `url`, `tel`, `password` and `number`, and `<textarea>`. Email and number fields have no caret position to keep, so a write from outside moves the caret to the end. A `contenteditable` element is not supported.
 
+## Letters typed before the field is there
+
+People who know what comes next start typing while a page or a dialog is still loading. `earlyKeys` keeps those letters, and no shortcut of the page runs on them:
+
+```js
+import {earlyKeys} from '@3sln/x3/early-keys';
+
+const early = earlyKeys(document);   // as the page opens
+const field = await renderEditor();
+early.into(field);                   // focuses it and adds what was typed meanwhile
+```
+
+Call `early.drop()` if the page turns out to have no field. After five seconds (`{timeout}` in ms) the letters are dropped by themselves. Use it only where a field is sure to take the focus.
+
 ## Gotchas
 
 - Text typed with an input method (Chinese, Japanese, Korean and others) goes out when the composition ends, not while it is being composed. A value set during a composition is applied once it ends.

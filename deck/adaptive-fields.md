@@ -31,7 +31,7 @@ Abort the signal when the control goes away.
 
 ## The field
 
-The keys people set: `id`, `label`, `type`, `default`, `description`, `options` (for a choice), `min`, `max` and `step` (for a range or number: with a `step`, only `min` plus whole steps is valid), `minLength`, `maxLength`, `pattern` and `kind` (for text, below), `format(value)` for how the value reads, `optional` (a command asks for it only under More options) and `readOnly` (the control shows the value and cannot change it). Labels, options, `min` and `max` may be cells.
+The keys people set: `id`, `label`, `type`, `default`, `description`, `hint` (what a typed step says under its field, such as "Name your deck"), `options` (for a choice), `min`, `max` and `step` (for a range or number: with a `step`, only `min` plus whole steps is valid), `minLength`, `maxLength`, `pattern` and `kind` (for text, below), `format(value)` for how the value reads, `optional` (a command asks for it only under More options) and `readOnly` (the control shows the value and cannot change it). Labels, options, `min` and `max` may be cells.
 
 Text lengths count characters as people see them (an emoji is one). `pattern` is a regular expression the text must contain a match of; anchor it with `^…$` to match the whole text. `kind` checks a common shape and picks the input for it: `email`, `uri` (a URL field), `date` (`2026-12-31`, a date picker) or `date-time` (typed, `2026-12-31T09:30:00Z` or with an offset).
 
@@ -46,7 +46,7 @@ Text lengths count characters as people see them (an emoji is one). `pattern` is
 
 A choice too large to list takes `search(text, {signal})`, which returns the matching options.
 
-Text and number fields save when the person leaves the field or presses Enter, and they are [owned inputs](./?c=%2Fowned-input.md): a cell that changes while someone types, or answers late, never overwrites the draft.
+Text and number fields save when the person leaves the field or presses Enter, and they are [owned inputs](./?c=%2Fowned-input.md): a cell that changes while someone types, or answers late, never overwrites the draft. Escape puts the saved value back; in a dialog's form it cancels the dialog too.
 
 The `surface` in the control's context says where it is shown: `row` (label one side, control the other), `panel` (a form), `palette` or `search` (a step in the [quick pick](./?c=%2Fpick.md)), or `nook`.
 

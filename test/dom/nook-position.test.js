@@ -214,8 +214,8 @@ describe('nook position: openMenu({anchor}) reuses the menu from an app\'s own c
     const r = pop.getBoundingClientRect();
     if (pop.presentation === 'popover') expect(r.bottom, 'above the control').to.be.at.most(more.getBoundingClientRect().top + 1);
     else expect(pop.presentation, 'a phone-width screen gets the bottom sheet, as from the handle').to.equal('sheet');
-    await until(() => pop.querySelector('.qr button'));
-    pop.querySelector('.qr button').click(); // a quick item runs from the menu
+    await until(() => pop.querySelector('.groups .tile'));
+    pop.querySelector('.groups .tile').click(); // an item runs from the menu
     expect(await until(() => p.ran)).to.equal(true);
     pop.hide();
     expect(await until(() => p.doc.activeElement === more), 'focus is back on the control').to.equal(true);

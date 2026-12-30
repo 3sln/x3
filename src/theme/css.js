@@ -9,6 +9,7 @@ import {DEFAULT_SEEDS, BRAND_GRADIENT, STATUS, deriveTheme, normalize} from './d
 export const FORCED = {
   ...Object.fromEntries(Object.keys(STATUS).flatMap(n => [[`--x3-${n}-soft`, 'Canvas'], [`--x3-${n}-text`, 'CanvasText']])),
   '--x3-meter-ok': 'CanvasText', '--x3-meter-high': 'CanvasText', '--x3-meter-over': 'CanvasText',
+  '--x3-selection': 'Canvas', '--x3-found': 'Canvas', '--x3-found-current': 'Canvas',
   '--x3-chart-1': 'CanvasText', '--x3-chart-2': 'CanvasText', '--x3-chart-3': 'CanvasText', '--x3-chart-grid': 'GrayText', '--x3-chart-axis': 'CanvasText',
 };
 /** The forced-colours declarations for `keys` (default: every mapped token). */

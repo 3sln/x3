@@ -49,6 +49,18 @@ Only the sticky cell shrinks, so nothing shifts while scrolling. Without scroll-
 - A container shows the worst state of what it holds, and the mark survives collapse.
 - A click selects; Enter, double-click or a tap opens the detail: an anchored [`<x3-popover>`](./?c=%2Fpopover.md) on desktop, a sheet on a phone. It says what is wrong and offers the fix as its primary action ("Retry"). Set `aria-expanded` on the opener, and return focus to it on close.
 
+## Marks in running text
+
+Prose needs quieter marks than rows and clips do:
+
+- **One drawing for one meaning, under the exact words.** A problem is a line under the words it is about, wavy when it is a guess. No icon, tint or number at rest; a soft fill only while its card is open.
+- **If a colour means "wrong", nothing else there has it.** Keep the selection, the caret, the current search result and pressed buttons away from `--x3-danger`. `--x3-selection`, `--x3-found` and `--x3-found-current` keep clear of it and of the accent, whatever the theme's accent is.
+- **A new problem waits until the caret leaves the paragraph.** Never mark the sentence someone is writing.
+- **A note or mark that asks for nothing is invisible at rest.** It shows under the pointer or the caret, and all of them show with one key. The first press on it only sets the caret.
+- **Several problems on one spot are one stop,** with "2 of 5" and arrows in the card.
+- **A card beside the text never takes the focus by itself.** Letters keep going into the text, Tab goes into the card, Escape closes it: that is [`<x3-popover beside>`](./?c=%2Fpopover.md). A card opened to type in (a reply) puts the caret in its field at once.
+- **A row in a list of problems leads to exactly that problem.** Give each its own address, not only its place and kind.
+
 ## Semantic zoom
 
 When a timeline zooms, change what each item shows, not only its size. Let each item decide from its own width:

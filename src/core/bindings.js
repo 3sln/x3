@@ -127,13 +127,16 @@ export function createKeys({dev = false, window: win = globalThis, layers = null
     const activates = plain && origin?.closest?.(ACTIVATES) && (e.key === ' ' || e.key === 'Enter');
     const arrows = plain && ((origin?.closest?.(ARROWS) && /^Arrow|^Home$|^End$/.test(e.key)) || (/^(Arrow|Page|Home|End| )/.test(e.key) && scrolls(origin, e.key)));
     const blocked = blocking();
-    return [...binds.values()].filter(b => live(b) && !closed(b) && !(inField && !opt(b, 'allowInEditable')) && !(blocked && !overLayers(b))
+    // a letter typed while a popover has the focus is meant for the popover: the page's commands leave it, their chords still work
+    const typed = plain && e.key.length === 1 && blocker?.all?.some(l => !l.passive && !l.modal && within(l, origin));
+    return [...binds.values()].filter(b => live(b) && !closed(b) && !(inField && !opt(b, 'allowInEditable')) && !(blocked && !overLayers(b)) && !(typed && b.command && !b.overLayers && !info(b)?.inLayer)
       && !(e.repeat && !opt(b, 'repeat')) && !((activates || arrows) && !opt(b, 'overrideControls')));
   }
   const prefixOf = list => list[0].chords.slice(0, depth).map(c => c.canon).join(' ');
   const closed = b => b.target && blocker?.inClosed?.(b.target);
+  const within = (l, n) => { for (; n; n = n.parentNode || n.host) if (n === l.el || n === l.container) return true; return false; };
   const held = b => b.target && blocker?.all?.slice(Math.max(0, blocker.all.findLastIndex(e => e.modal || !e.passive)))
-    .some(l => { for (let n = b.target; n; n = n.parentNode || n.host) if (n === l.el || n === l.container) return true; });
+    .some(l => within(l, b.target));
   const overLayers = b => b.overLayers ?? (!!b.command || held(b)); // a command's own availability knows its layer
   const describe = (c, from) => ({id: c.b.id, command: c.b.command ?? null, label: labelOf(c.b), keys: fmt(c.combo), next: c.combo.trim().split(/\s+/).slice(from).join(' ')});
 

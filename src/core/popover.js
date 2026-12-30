@@ -9,7 +9,7 @@
 //   <x3-popover id="p" placement="bottom-start" label="Filters">...</x3-popover>
 //
 // Attributes: placement (`side[-align]`, default bottom-start), presentation (auto|popover|sheet),
-// anchor (id of the anchor, same tree), label (sheet title), popover (auto: light dismiss by ui, the default|manual), surface.
+// anchor (id of the anchor, same tree), beside (a card beside a text being written: it never takes the focus, see beside.js), label (sheet title), popover (auto: light dismiss by ui, the default|manual), surface.
 // Custom states: :state(sheet), :state(top), :state(flip) (placed on the far side), :state(free) (no anchor: centred).
 import {place} from './place.js';
 import {focusTo} from './focus.js';
@@ -73,7 +73,7 @@ export function makePopover(win) {
     static get observedAttributes() { return ['label']; }
     /** Element or `{x, y}` point the popover is placed against. Set by show(anchor) or resolved on open. */
     anchor = null;
-    #int = null; #stop = null; #restore = null; #pres = 'popover'; #unwatch = null; #drag = null; #ready = false; #swap = null; #gen = 0; #light = null; #cw = null;
+    #int = null; #stop = null; #restore = null; #pres = 'popover'; #unwatch = null; #drag = null; #ready = false; #swap = null; #gen = 0; #light = null; #cw = null; #beside = null;
 
     constructor() {
       super();
@@ -121,7 +121,7 @@ export function makePopover(win) {
     get presentation() { return this.#pres; }
     get #wanted() {
       const p = this.getAttribute('presentation') || 'auto';
-      return p === 'auto' ? (uiOf(this)?.env().compact ? 'sheet' : 'popover') : p;
+      return p === 'auto' ? (uiOf(this)?.env().compact && !this.hasAttribute('beside') ? 'sheet' : 'popover') : p;
     }
     get open() { return this.matches(':popover-open'); }
     show(anchor) { if (anchor) this.anchor = anchor; if (!this.open) this.showPopover(); }
@@ -188,6 +188,7 @@ export function makePopover(win) {
           const g = ++this.#gen;
           import('./sheet-drag.js').then(m => { if (g === this.#gen && this.open) this.#drag = m.sheetDrag(ui, this.dragArea, this, () => this.hidePopover(), this.dragSlop); });
         }
+        if (this.hasAttribute('beside')) { const g = this.#gen, text = this.#restore; import('./beside.js').then(m => { if (g === this.#gen && this.open) this.#beside = m.beside(this, text); }); }
         this.dispatchEvent(new win.CustomEvent('x3-open', {bubbles: true, composed: true}));
         this.opened();
       } else {
@@ -202,6 +203,7 @@ export function makePopover(win) {
     #close() {
       this.#stop?.(); this.#stop = null;
       this.#cw?.destroy(); this.#cw = null;
+      this.#beside?.(); this.#beside = null;
       this.#gen++; this.#drag?.(); this.#drag = null;
       uiOf(this)?.layers.remove(this);
       this.ownerDocument.removeEventListener('keydown', this.#esc, true);

@@ -56,6 +56,10 @@ if (await ui.confirm({title: 'Send the invoice to Ana?', confirm: 'Send'})) send
 if (!(await ui.acknowledge('sync.terms', {title: 'Sync', text: 'Your notes are stored on our servers.'}))) return;
 ```
 
+## Content your app renders
+
+`views.dialog({title, render})` from [`@3sln/x3/views`](./?c=%2Fviews.md) makes the `<dialog>`, names it, renders into it, tracks unsaved input and cleans up. It can go deeper, from one view to the next.
+
 ## Gotchas
 
 - Enter in a text field submits with the form's **first** submit button. Put Save first, or make Cancel `type="button"` with `data-close="cancel"`.

@@ -15,7 +15,7 @@ import {sheet} from './sheet.js';
 // a <tr> keeps its table layout (the table styles its own rows); every row gets the "⋯" rules and the held look
 export const ROW_CSS = `:where(.x3-row:not(tr)){display:flex;align-items:center;gap:var(--x3-space-1);min-block-size:var(--x3-hit)}
 :where(.x3-row:not(tr))>:first-child{flex:1;min-inline-size:0}
-:where(.x3-row-text){display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;overflow-wrap:break-word}
+:where(.x3-row-text){display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:var(--x3-row-lines,1);overflow:hidden;overflow-wrap:break-word}
 :where(.x3-row:not(tr).x3-pressing){background:var(--x3-state-hover)}
 :where(.x3-row.x3-pressing){-webkit-user-select:none;user-select:none}
 :where(.x3-row-more){flex:none;--x3-icon-size:1rem}

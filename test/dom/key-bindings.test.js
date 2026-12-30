@@ -326,6 +326,27 @@ describe('when: ranking UI flag cells', () => {
 });
 
 describe('layers: a blocking layer pauses app keys', () => {
+  it('a letter typed while a popover has the focus is not the page\'s command; its chords and the popover\'s own commands are', async () => {
+    const {install} = await import('../../src/core/install.js');
+    const ui = install(document), ran = [], pop = document.createElement('x3-popover');
+    pop.innerHTML = '<button>In it</button>';
+    document.body.append(pop);
+    const off = ui.commands.register([{name: 't.mark', label: 'Mark', keys: 'j', run: () => ran.push('page')}, {name: 't.chord', label: 'Chord', keys: 'Alt+J', run: () => ran.push('chord')},
+      {name: 't.over', label: 'Over', keys: 'u', overLayers: true, run: () => ran.push('over')}]);
+    const press = o => (document.activeElement ?? document.body).dispatchEvent(new KeyboardEvent('keydown', {bubbles: true, cancelable: true, composed: true, ...o}));
+    try {
+      press({key: 'j', code: 'KeyJ'});
+      pop.show({x: 100, y: 100});
+      await new Promise(r => setTimeout(r, 30));
+      pop.querySelector('button').focus();
+      press({key: 'j', code: 'KeyJ'});
+      press({key: 'j', code: 'KeyJ', altKey: true});
+      press({key: 'u', code: 'KeyU'});
+      await new Promise(r => setTimeout(r, 20));
+      expect(ran).to.deep.equal(['page', 'chord', 'over']);
+    } finally { off(); pop.hide(); pop.remove(); ui.dispose(); }
+  });
+
   it('accepts a layers instance', async () => {
     const layers = createLayers(document);
     later(() => layers.dispose());

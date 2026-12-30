@@ -5160,16 +5160,33 @@ go-ahead.
   below the top with the keyboard open, `auto` follows the window while open, the height glides to the content's, `returnFocus`
   (D665). Toasts over a sheet go to the top (D666). A `badge` on a command, shown by the shell; `.x3-row-text`; the icons
   `camera`, `zoom-in`, `zoom-out` (D667). Tests: `dialog-follow.test.js`, `overlays`, `shell` and `row-menu`.
-- [ ] **P5.124 Views inside a surface.** Maintainer's direction (2026-12-29): a custom element with a slot per view and an
+- [x] **P5.124 Views inside a surface.** Maintainer's direction (2026-12-29): a custom element with a slot per view and an
   attribute that names the current one, and apart from it a navigation stack modelled on Flutter's Navigator. History (URLs,
-  `window.history`) stays out of both: the stack reports what changed and can be told what to show, and a bridge is its own thing. Then, from the same
-  feedback: a dialog helper for content the app renders, the shell's page changes, a pager, a zoomable viewer.
+  `window.history`) stays out of both. Done: `@3sln/x3/views` (`<x3-views>`, `navigator`, `dialog`; D680-D683) and
+  `@3sln/x3/zoom` (D684), cards `views.md` and `zoom.md`. Tests: `views` (DOM). **Not checked on a phone**: the swipe with a
+  finger, the pinch (synthetic touches only), Android's Back inside a dialog, and anything in Safari.
 - [x] **P5.125 The nook is an alternative interface.** Maintainer's direction (2026-12-29): the cards say so (D668). `<x3-nook-frame>` follows it:
   off until turned on, `default="on"` to start on, `always` for no choice, `optional` removed (D669). Breaking, so 0.2.0: donki
   (`^0.1.4`) and plume (`0.1.4`) use the plain frame and need `always`, or an interface of their own, when they upgrade.
 - [x] **P5.126 Toasts adapt.** Maintainer's request (2026-12-29): a toast that just passes has no ✕ and lets the pointer through
   (D670); all of them can be cleared, by a button, a swipe or a key, and the front one by a swipe or a key (D671). `toast.md`
   updated; tests in `toast.test.js` (real touch in Chromium; not tried on a phone).
+- [x] **P5.127 Donki's and Miser's small items.** From `FEEDBACK.md` (2026-12-29): the badge keeps "99+" on one line; the nook's
+  preference says what it replaces (D672); a page can set the navigation aside, which undocks at once instead of in the resize
+  observer (D673); a brand in the rail and sidebar (D674); "⋯" asks a command's params; no quick items in "More" while the nook
+  is off; a field's `hint` (D675). From Plume: a letter typed in an open popover is not the page's command (D676). Tests in
+  `shell`, `params-ui` and `key-bindings`. The note at the moment the nook is turned on: P5.131.
+- [x] **P5.128 An offer to install the app.** Miser's proposal, and the maintainer's wish that the steps are animated drawings per
+  browser: `@3sln/x3/install-app` (D677, D678), card `install-app.md`. Tests: `install-app` (Node, DOM). The steps follow Apple's and Mozilla's
+  help pages and press guides; **not checked on devices**: each browser's steps, the iOS 26 user agent, and an iPad's Chrome.
+- [x] **P5.129 UX design for agents.** Maintainer's request (2026-12-29): a card on getting good UX from agents, with a quorum of
+  reviewers, their lenses and field notes, from Plume's report (D679). Its other findings went into the design cards (toast,
+  layout, where-actions-go, complex-views, media-empty-states, tooltip).
+- [x] **P5.130 Plume's open code items.** From `FEEDBACK.md`: `<x3-popover beside>` (D685), `@3sln/x3/early-keys` (D686),
+  `@3sln/x3/command-palette/check` (D687), the mark tokens (D688), one line as `.x3-row-text`'s default (D689). Tests: `writing`,
+  `row-menu` (DOM), `theme` (Node).
+- [x] **P5.131 Donki, round 2, and the nook's note.** Escape in a dialog's field, "⋯" and `when`, the destinations under a dialog,
+  the search's own `keys` (D689), and the note at the moment the nook is turned on (D690). Tests: `writing`, `shell`, `nook-hint`.
 - [!] **P6.1 — storia** (SSR, publisher themes, player). Needs maintainer.
 
 - [!] **P6.2 — tomo** (tab bar + nook "More" cell, player). Needs maintainer.
@@ -8692,6 +8709,88 @@ Not ours to fix here; file or note, never edit the sibling repo.
   when an app needs it (storia-player has it); bookmarks; the progress outbox and merge (tomo's ProgressStore) if a
   second app wants it; a real service worker in the DOM suite; migrating tomo and storia onto it (P6, maintainer).~~
   Done elsewhere: the audiobook moved to 3sln/wme (its W1-W15), and x3's copy is deleted (P5.97).
+
+### D672 — P5.127: the nook preference is "Minimal interface (the nook)"
+
+**Decision**: Its description says what goes: the navigation and the page actions. "Show the nook" undersold a switch that replaces most of the interface.
+
+### D673 — P5.127: `sh.page({nav: false})` hides the navigation at every width
+
+**Decision**: One meaning, whatever the width; an app that wants it only on phones updates the page with its own condition. Considered: a value for "only the bar"; left out until two apps want it.
+
+### D674 — P5.127: the brand is a `.x3-shell-brand` child of the shell
+
+**Decision**: It stays where the app put it (a renderer owns that node) and is laid over the top of the rail or sidebar. The bottom bar has no room, so it shows none.
+
+### D675 — P5.127: a field has a `hint`
+
+**Decision**: What a typed step says under its field. The description stays what assistive technology reads with the control.
+
+### D676 — P5.127: plain letters belong to an open popover that has the focus
+
+**Decision**: Commands with a plain letter, digit or symbol as their key do not run then; chords do, and so do commands with `overLayers`, or registered for or placed in a layer. A `popover="manual"` panel is excepted: it is part of the page. A behaviour change for apps that relied on the page's letters there.
+
+### D677 — P5.128: the install offer is a composition with one state cell
+
+**Decision**: `ready`, `manual`, `installed`, `unavailable`. `offer()` asks in a sheet or dialog after an action, once ever (maintainer: the common case); `card(el)` is the same offer in the page. The app picks the moment. Named `install-app`, since `install` is the package's own word. An unclear browser gets nothing. It does not ask for persistent storage: that is the app's data and its moment; the two are independent.
+
+### D678 — P5.128: one parametric drawing for all browsers
+
+**Decision**: Layers of one SVG (page, menu, share sheet, question, home screen) placed by a small table per browser, coloured by tokens, with no vendor logos or screenshots. It plays twice and rests, a press on a step shows it, and it never plays by itself with reduced motion. Considered: an SVG file per browser (eight files to keep alike).
+
+### D679 — P5.129: the agents' card is public guidance with field notes
+
+**Decision**: Cards hold no history; here the notes are the content, so they stay anonymous, each with how it was seen. Maintainer's request.
+
+### D680 — P5.124: `<x3-views>` boxes each view in its shadow root
+
+**Decision**: The app's elements only carry `slot`; the boxes around the slots hide, move and go inert, so a renderer's elements are never touched. `selected` names the view and the order of the views gives the direction. Attributes are read together in a microtask. Movement: a 3rem slide with a fade on a narrow screen, a fade elsewhere, in the time and curve of the dialog's height glide.
+
+- [ ] **Signed off** (@raystubbs)
+
+### D681 — P5.124: the navigator follows Flutter's, without history
+
+**Decision**: `push(builder)` resolves with `pop(value)`; `maybePop` asks `canPop`; plus `popTo` and `replace`. Views under the current one stay in the page, hidden. Escape and a phone's Back step back in a dialog. `onChange` is the only seam for a history bridge (maintainer: history is its own thing). The dialog for content an app renders lives here, not in core, since it carries a navigator.
+
+- [ ] **Signed off** (@raystubbs)
+
+### D682 — P5.124: the pager is scroll snapping
+
+**Decision**: `swipe` on `<x3-views>` lays the views in a native scroll-snap row: finger, speed and nested scrolling are the browser's. One view per swipe. The app renders near views and offers buttons. Not for main destinations: sideways swipes belong to the browser's Back and to wide content.
+
+### D683 — P5.124: the shell gets no transitions of its own
+
+**Decision**: An app puts `<x3-views>` in `main`; opt-in, since two long pages are laid out at once. The View Transitions API was not used: by its specification the page's rendering is held while the new state is made, and the snapshots cover the page while they move, against "never block input". Not measured.
+
+### D684 — P5.124: `<x3-zoom>` lays out larger and really scrolls
+
+**Decision**: From Miser's `zoom.js`, as an element. One finger pans natively (`overscroll-behavior: contain` only while zoomed, so a pager turns at rest); a pinch reads touch events, which go on during a native scroll where pointer events are cancelled; a double tap is two clicks.
+
+### D685 — P5.130: `<x3-popover beside>`
+
+**Decision**: For a card beside a text. The focus stays in the field that has it; Tab enters and leaves at both ends; a letter typed on a button of the card goes to the text, Space and Enter stay the button's. Lazy. It stays a popover on a phone, since a sheet would cover the text.
+
+### D686 — P5.130: `earlyKeys` is called by the app
+
+**Decision**: Only the app knows that a field is coming, so nothing is held by default. Five seconds at most.
+
+### D687 — P5.130: coverage is judged by the palette's own search
+
+**Decision**: `uncovered(ui)` asks the palette for each visible control's name. A separate entry, for tests. An unnamed control is always reported.
+
+### D688 — P5.130: `selection`, `found`, `found-current`
+
+**Decision**: Blue and yellow fills under `fg`, moved to another hue when the accent is within 40°, solved so text on them holds the body floor (the current one 4.5). `::selection` uses the first instead of the accent's soft tint: a visible change in every app.
+
+- [ ] **Signed off** (@raystubbs)
+
+### D689 — P5.130, P5.131: smaller behaviour changes
+
+**Decision**: `.x3-row-text` keeps one line (`--x3-row-lines` for more). Escape in a changed field of a dialog's form drops the draft and cancels the dialog in one press; elsewhere it still takes two. "⋯" leaves out a named command whose `when` does not hold, and hides when empty; a disabled one stays, greyed. Destinations a dialog suspends stay in the navigation. `appSearch.install(ui, {keys})` registers a shortcut with no element.
+
+### D690 — P5.131: a note when the nook is turned on
+
+**Decision**: The first-run bubble with other words, each time it is turned on, after any dialog closes, also for someone who found the nook before. Not when it starts on, nor before the page was used (a stored choice that arrives late), nor with `hint: 'off'`.
 
 ### D337 — P5.52: the nook sits under modals with the page (maintainer's final rule: no re-hosting into the top layer …
 **Decision**: the nook sits under modals with the page (maintainer's final rule: no re-hosting into the top layer or a dialog, inert behind the scrim, own surface keys dead while a modal is open, `overLayers` keys still work). **Why not done:** it removes the nook scope's `layer` mode (P5.42), which the guide's practice nook, the nook scope tests and `nook.scope(..., {layer})` build on; it needs a decision on the guide (practice items would need another host) before it is safe. **Observed today:** a modal with a nook scope re-hosts the overlay into the dialog and the handle is placed against the dialog's box; a plain modal hides the handle (nook off).

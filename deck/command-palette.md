@@ -33,6 +33,21 @@ The filter matches labels, groups, descriptions and aliases, ignoring case and a
 - `showUnavailable: true`: list unavailable commands dimmed, with the reason, for a help view. By default they are hidden.
 - `placeholder`: the field's text.
 
+## Check that it finds everything
+
+Before you take a button off the screen, its command has to be in the palette. `uncovered` lists the visible controls that the palette does not find by their name, for a test that walks your pages:
+
+```js
+import {uncovered} from '@3sln/x3/command-palette/check';
+
+for (const page of pages) {
+  await open(page);
+  assert.deepEqual(uncovered(ui).map(c => c.name), []);   // [{el, name}]
+}
+```
+
+A control counts as found when it runs a listed command, links where one goes, or when the palette lists a command for its name, also one that can't run now. A form's submit buttons and tabs are left out. Put `data-x3-no-command` on what is content and not the app's own, such as a list of someone's documents, or pass `{ignore: (el, name) => boolean}`. `{root}` checks part of a page.
+
 ## Gotchas
 
 - When an [app search](./?c=%2Fapp-search.md) is mounted, it takes Mod+K; the palette keeps Mod+Shift+P.

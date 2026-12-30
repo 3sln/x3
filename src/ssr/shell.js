@@ -18,15 +18,15 @@ const item = (a, i, id) => {
  * `<x3-shell>` with its navigation, the page's header, and `content` as `main`. `destinations`: `{href, label, icon, current}`
  * (icons are keys; `await loadIcons` first for keys outside the core set; `sets` as for `iconSvg`). `title`, `back` (an href),
  * `actions` (the page's "⋯": `{label, href}` links or `{label, form, name, value}` buttons that submit a form of the page,
- * with `description` and `danger`, and `'-'`), `label` (the nav's name), `id` (main's, the skip link's target). The words
+ * with `description` and `danger`, and `'-'`), `brand` (HTML: a `.x3-shell-brand` element), `label` (the nav's name), `id` (main's, the skip link's target). The words
  * (`skip`, `back`, `more`, `moreActions`) default to English; pass the page's own.
  */
-export function shell({destinations = [], title = '', back, actions = [], label, content = '', id = 'main', sets,
+export function shell({destinations = [], title = '', back, actions = [], brand = '', label, content = '', id = 'main', sets,
   skip = 'Skip to content', backLabel = 'Back', more = 'More', moreActions = 'More actions', menu = 'x3-page-actions'} = {}) {
   const icon = k => iconSvg(k, {sets});
   const list = actions.length ? `<x3-menu id="${esc(menu)}" popover label="${esc(moreActions)}">${actions.map((a, i) => item(a, i, menu)).join('')}</x3-menu>` : '';
   const header = head({title, back, backLabel, icon, more: moreActions, menu: list ? menu : null, actions: !!list}).replace('</header>', `${list}</header>`);
-  return `<x3-shell><a class="x3-shell-skip" href="#${esc(id)}">${esc(skip)}</a>`
+  return `<x3-shell><a class="x3-shell-skip" href="#${esc(id)}">${esc(skip)}</a>${brand}`
     + `<nav class="x3-shell-nav"${label ? ` aria-label="${esc(label)}"` : ''}>${navList(destinations, {icon, more})}</nav>`
     + `${header}<main id="${esc(id)}" tabindex="-1">${content}</main></x3-shell>`;
 }

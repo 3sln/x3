@@ -32,6 +32,7 @@ function commands(u, px, ran) {
     c('vol', 'Set volume', [{id: 'vol', label: 'Volume', type: 'range', min: 0, max: 100, step: 5, default: 40}]),
     c('page', 'Jump to page', [{id: 'page', label: 'Page', type: 'number', min: 1, max: 999}]),
     c('note', 'Add note', [{id: 'text', label: 'Note', type: 'text'}]),
+    c('named', 'New deck', [{id: 'name', label: 'Name', type: 'text', hint: 'Name your deck'}]),
     c('two', 'Sleep after', [
       {id: 'then', label: 'Then', type: 'choice', default: 'stop', options: [{value: 'stop', label: 'Stop'}, {value: 'pause', label: 'Pause'}]},
       {id: 'fade', label: 'Fade out', type: 'toggle', default: true},
@@ -259,6 +260,12 @@ for (const [surface, make] of Object.entries(SURFACES)) {
       const i = field(root);
       expect(await until(() => i.value === 'Chapter 4 twist')).to.equal(true);
       expect([i.selectionStart, i.selectionEnd], 'selected: typing replaces it').to.deep.equal([0, 15]);
+    });
+
+    it('a field\'s hint is what its typed step says', async () => {
+      const root = await go('named', 'New deck');
+      expect(await until(() => root.textContent.includes('Name your deck'))).to.equal(true);
+      expect(root.textContent).to.not.include('Type the new value');
     });
 
     it('two choices: steps, each with Back (Backspace in the empty field, or the Back control)', async () => {

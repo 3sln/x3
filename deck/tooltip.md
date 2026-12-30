@@ -28,6 +28,7 @@ You don't write tooltips: an icon-only button with an `aria-label` gets one, sho
 
 ## Gotchas
 
+- Give none to a row that already says the same in words.
 - Put the label on the control itself, not on a wrapper.
 - A toggle's label names the action, not its state: keep `aria-label="Bold"` and set `aria-pressed`.
 - Touch users never see tooltips, so nothing they need may live only in one.

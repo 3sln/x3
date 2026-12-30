@@ -22,7 +22,7 @@ slug: media-empty-states
 
 ## Errors
 
-- **Say what failed and offer the fix.** "Couldn't load your messages" with **Retry**, not an error code.
+- **Say what failed and offer the fix.** "Couldn't load your messages" with **Retry**, not an error code. A warning says which thing, where, and what gives it away, and leads there: "Chapter 3 names the thief: 'Mara's gloves'", not "The secret is told".
 - **Keep what is already shown.** A failed refresh leaves the content up and says so in a [toast](./?c=%2Ftoast.md) or a [callout](./?c=%2Fstatus.md); replace the content only when there is nothing to show.
 
 ## The content state
